@@ -94,7 +94,7 @@ export function mensajeDeError(error: unknown, porDefecto = "Ocurrió un error i
   const err = error as AxiosError<ErrorApi>;
 
   if (!err.response) {
-    return "No se pudo conectar con el servidor. Verifica que el backend esté corriendo.";
+    return "No se pudo conectar con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.";
   }
 
   const detalle = err.response.data?.detail;
