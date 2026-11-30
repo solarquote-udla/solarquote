@@ -377,6 +377,9 @@ export function TerrenoPage() {
   // orientación del norte del terreno (0 si no está definida).
 
   const norte = gradosOrientacion !== null && !Number.isNaN(gradosOrientacion) ? gradosOrientacion : 0;
+  // La flecha y la rosa solo muestran un ángulo válido: con "400" escrito, el campo marca el error
+  const nortePlano =
+    gradosOrientacion !== null && gradosOrientacion >= 0 && gradosOrientacion < 360 ? gradosOrientacion : null;
 
   function clicDibujoMapa(c: Coordenadas) {
     if (!coordenadas) {
@@ -691,7 +694,7 @@ export function TerrenoPage() {
                 pasoAjuste={ajustarAlMetro ? 1 : null}
                 onAgregarPunto={agregarAlBorrador}
                 onCerrarBorrador={cerrarBorrador}
-                norte={gradosOrientacion !== null && !Number.isNaN(gradosOrientacion) ? gradosOrientacion : null}
+                norte={nortePlano}
               />
 
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-acero-500">
@@ -922,7 +925,7 @@ export function TerrenoPage() {
               <p className="mt-2 text-sm text-acero-700">¿Hacia dónde apunta el norte en tu plano?</p>
               <div className="mt-3 flex items-start gap-4">
                 <Brujula
-                  grados={gradosOrientacion !== null && !Number.isNaN(gradosOrientacion) ? gradosOrientacion : null}
+                  grados={nortePlano}
                   onCambiar={(g) => {
                     setOrientacion(String(g));
                     setTocados((t) => ({ ...t, orientacion: true }));

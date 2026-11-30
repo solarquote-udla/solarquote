@@ -82,6 +82,16 @@ describe("Paso 1: norte del plano", () => {
     expect(grados()).toBe("5");
   });
 
+  it("con un valor fuera de rango la flecha no reporta un ángulo inválido", async () => {
+    conNorte(0);
+    existente();
+    await listo();
+    fireEvent.change(screen.getByLabelText(/^Grados/), { target: { value: "400" } });
+    expect(flecha().getAttribute("aria-valuenow")).toBeNull();
+    expect(flecha().getAttribute("aria-valuetext")).toBe("Sin definir");
+    expect(screen.getByTestId("norte-plano").textContent).toBe("N?");
+  });
+
   it("escribir los grados mueve la flecha y se guarda", async () => {
     conNorte(0);
     existente();
