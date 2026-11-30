@@ -308,7 +308,8 @@ def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado]
     girados = [(r.cx * cos_t - r.cy * sin_t, r.cx * sin_t + r.cy * cos_t) for r in paneles]
 
     advertencias: list[str] = []
-    descartados = len(rects) - len(paneles) - repetidos
+    # Los girados aparte y los repetidos ya tienen su propio aviso
+    descartados = len(rects) - len(paneles) - repetidos - girados_aparte
     tipos: Counter = Counter()
     sueltos = 0
     escalonados = 0

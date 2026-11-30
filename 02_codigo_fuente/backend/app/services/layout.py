@@ -134,6 +134,24 @@ def huella_actual(db: Session, proyecto: Proyecto, guardada: str | None = None) 
     return actual
 
 
+def actualizar_huella_anterior(db: Session, proyecto: Proyecto) -> None:
+    """
+    Pasa la huella de un layout anterior al #109 (calculada con la
+    latitud) a la de hoy, si nada más cambió.
+
+    Se llama justo antes de cambiar la latitud del proyecto: después ya no
+    se podría reconocer, porque la huella vieja se calculó con la latitud
+    que había al generar (revisión de Esteban del #112).
+    """
+    layout = obtener_layout(db, proyecto.id)
+    if layout is None:
+        return
+    terreno = obtener_terreno(db, proyecto.id)
+    equipo = obtener_configuracion(db, proyecto.id)
+    if layout.huella == _datos_huella(proyecto, terreno, equipo, con_latitud=True):
+        layout.huella = calcular_huella(proyecto, terreno, equipo)
+
+
 # ─── Generar ────────────────────────────────────────────────────────
 
 

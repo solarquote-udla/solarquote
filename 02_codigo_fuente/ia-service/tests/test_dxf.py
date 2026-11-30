@@ -163,3 +163,11 @@ def test_panel_repetido_en_la_misma_posicion_se_cuenta_una_vez_y_se_avisa():
     assert [(b.paneles_largo, b.paneles_ancho, b.repeticiones) for b in r.bloques] == [(4, 12, 1)]
     assert any("3 paneles repetidos en la misma posición" in a for a in r.advertencias)
     assert not any("no tienen el tamaño de un panel" in a for a in r.advertencias)
+
+
+def test_paneles_girados_aparte_no_se_cuentan_tambien_como_descartados():
+    """Revisión del #112: un panel girado aparte tiene su aviso y no debe sumarse a los rectángulos de otro tamaño."""
+    girados = [(200 + i * 5, 200, 45.0) for i in range(2)]
+    r = interpretar_dxf(_dxf(list(_bloque(0, 0, 4, 12)) + girados))
+    assert any("Se ignoraron 2 paneles dibujados con otra orientación" in a for a in r.advertencias)
+    assert not any("no tienen el tamaño de un panel" in a for a in r.advertencias)

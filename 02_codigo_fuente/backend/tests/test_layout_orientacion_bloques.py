@@ -271,7 +271,7 @@ def test_layout_con_la_huella_anterior_sigue_al_dia(api, proyecto, db):
     from app.models.layout import Layout
     from app.models.proyecto import Proyecto
     from app.services.equipo import obtener_configuracion
-    from app.services.layout import _datos_huella
+    from app.services.layout import _datos_huella, calcular_huella
     from app.services.terreno import obtener_terreno
 
     pid, h = proyecto
@@ -281,6 +281,13 @@ def test_layout_con_la_huella_anterior_sigue_al_dia(api, proyecto, db):
     layout.huella = _datos_huella(proyecto_db, obtener_terreno(db, pid), obtener_configuracion(db, pid), con_latitud=True)
     db.flush()
 
+    assert api.get(f"/api/proyectos/{pid}/layout", headers=h).json()["desactualizado"] is False
+    # Corregir la latitud después tampoco lo desactualiza: la huella vieja se pasa a la de hoy
+    assert api.patch(f"/api/proyectos/{pid}", headers=h, json={"latitud": -1.5}).status_code == 200
+    db.expire_all()
+    assert db.query(Layout).filter(Layout.proyecto_id == pid).one().huella == calcular_huella(
+        db.get(Proyecto, pid), obtener_terreno(db, pid), obtener_configuracion(db, pid)
+    )
     assert api.get(f"/api/proyectos/{pid}/layout", headers=h).json()["desactualizado"] is False
     # Si después cambia algo de verdad (el terreno), sí queda desactualizado
     api.patch(f"/api/proyectos/{pid}/terreno", headers=h, json={"vertices": [[0, 0], [90, 0], [90, 60], [0, 60]]})
