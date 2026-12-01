@@ -172,11 +172,17 @@ def actualizar_proyecto(db: Session, proyecto: Proyecto, datos: ProyectoActualiz
     """
     Aplica solo los campos enviados.
 
-    Si cambia la latitud, el layout generado queda marcado como
-    desactualizado por su huella (ver services/layout.py): no hay que
-    avisarle desde aquí.
+    La latitud ya no cambia el layout (#109). Si el proyecto tiene un
+    layout generado antes de ese cambio, su huella todavía la incluye: se
+    pasa a la de hoy antes de cambiarla, para que no aparezca desactualizado.
     """
-    for campo, valor in datos.model_dump(exclude_unset=True).items():
+    cambios = datos.model_dump(exclude_unset=True)
+    if "latitud" in cambios and cambios["latitud"] != proyecto.latitud:
+        # Importado aquí: services/layout depende de este módulo
+        from app.services.layout import actualizar_huella_anterior
+
+        actualizar_huella_anterior(db, proyecto)
+    for campo, valor in cambios.items():
         if isinstance(valor, str):
             valor = valor.strip() or None
         setattr(proyecto, campo, valor)
