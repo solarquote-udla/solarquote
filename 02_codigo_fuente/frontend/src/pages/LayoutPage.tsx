@@ -38,6 +38,7 @@ import { generarLayout, guardarBloques, obtenerLayout, reagruparLayout } from "@
 import { obtenerProyecto } from "@/services/proyectos";
 import { agregarCamino, eliminarCamino, obtenerTerreno } from "@/services/terreno";
 import {
+  AYUDA_TIPO_CAMINO,
   ETIQUETAS_TIPO_CAMINO,
   TipoCamino,
   type ConfiguracionEquipo,
@@ -1085,7 +1086,7 @@ export function LayoutPage() {
                         onChange={(e) => setCaminoMapa((c) => (c ? { ...c, ancho: e.target.value } : c))}
                       />
                     </Entrada>
-                    <Entrada etiqueta="Tipo de camino">
+                    <Entrada etiqueta="Tipo de camino" ayuda={AYUDA_TIPO_CAMINO[caminoMapa.tipo]}>
                       <select className={CAMPO} value={caminoMapa.tipo} onChange={(e) => setCaminoMapa((c) => (c ? { ...c, tipo: e.target.value as TipoCamino } : c))}>
                         {Object.values(TipoCamino).map((tc) => (
                           <option key={tc} value={tc}>
@@ -1192,7 +1193,7 @@ export function LayoutPage() {
                       <input className={CAMPO} inputMode="decimal" value={formCamino.ancho} onChange={(e) => setFormCamino((f) => (f ? { ...f, ancho: e.target.value } : f))} />
                     </Entrada>
                   </div>
-                  <Entrada etiqueta="Tipo">
+                  <Entrada etiqueta="Tipo" ayuda={AYUDA_TIPO_CAMINO[formCamino.tipo]}>
                     <select className={CAMPO} value={formCamino.tipo} onChange={(e) => setFormCamino((f) => (f ? { ...f, tipo: e.target.value as TipoCamino } : f))}>
                       {Object.values(TipoCamino).map((t) => (
                         <option key={t} value={t}>
@@ -1262,6 +1263,7 @@ export function LayoutPage() {
                 <VistaLayout
                   terreno={terreno.vertices}
                   caminos={terreno.caminos.map((c) => c.vertices)}
+                  caminosGuia={terreno.caminos.map((c) => c.tipo !== TipoCamino.ACCESO)}
                   bloques={dibujo}
                   orientacionNorte={terreno.orientacion_norte}
                   desactualizado={layout?.desactualizado}

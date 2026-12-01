@@ -81,6 +81,40 @@ Dentro de un tramo, llenar desde el inicio es óptimo en una dimensión: el
 único grado de libertad real es el desfase horizontal, y por eso es lo que
 se busca.
 
+Entre dos bloques de una columna siempre queda al menos el pasillo, aunque
+los separe un camino más angosto que él.
+
+## Caminos internos y de mantenimiento
+
+Revisión del 30 de noviembre: un camino de mantenimiento dibujado entre los
+paneles quedaba sin paneles al volver a generar, porque todo camino solo
+restaba área. Ahora el tipo de camino cambia el layout:
+
+| Tipo | Qué hace el layout |
+|---|---|
+| Acceso | Los bloques lo esquivan, como antes |
+| Interno o mantenimiento | Los bloques se pegan a sus dos lados |
+
+- **Columnas ancladas:** los bordes del camino paralelos a las columnas (de
+  al menos el largo de un bloque) fijan dónde empiezan y terminan las
+  columnas de cada lado. Con anclas no se buscan desfases.
+- **Tramos:** el tramo que termina en el camino se llena desde el camino
+  hacia afuera, así el bloque queda pegado y el sobrante va al otro extremo.
+- **Capacidad:** se eligen primero los bloques más cercanos al camino y, a
+  igual distancia, los más cercanos a su centro. La planta queda a los dos
+  lados del camino y no se mueve al volver a generar.
+- **Orientación:** alineados al terreno, se prueba primero la dirección de
+  esos caminos. Al norte con un camino inclinado, los bloques no pueden
+  quedar pegados y se avisa.
+- **Avisos:** camino inclinado respecto de los bloques y camino sin paneles
+  a sus lados.
+- Si el camino es más angosto que el pasillo, manda el pasillo.
+
+Verificación: `test_layout_caminos_guia` (el caso de la prueba de Joseph:
+terreno girado 40°, camino de mantenimiento y 200 kWp dan 6 bloques, 3 a
+cada lado y todos pegados; camino en L; 20 terrenos y caminos al azar sin
+bloques fuera, sobre un camino ni más cerca que el pasillo).
+
 ## Configuración eléctrica
 
 - Paneles por string: el máximo permitido, `floor(Vmax / Voc)`, con mínimo
@@ -106,8 +140,8 @@ Rendimiento: un terreno irregular de ~75 ha con dos caminos cruzados
 
 ## Layout desactualizado
 
-El layout guarda una huella SHA-256 de terreno, caminos, orientación,
-latitud, panel e inversor. Si cualquiera cambia, la respuesta trae
+El layout guarda una huella SHA-256 de terreno, caminos (y cuáles son
+internos o de mantenimiento), orientación, panel y potencia objetivo. Si cualquiera cambia, la respuesta trae
 `desactualizado: true` y la pantalla pide volver a generar. No se borra
 automáticamente: el Gerente puede querer compararlo.
 

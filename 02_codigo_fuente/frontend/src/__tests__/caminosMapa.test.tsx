@@ -168,6 +168,16 @@ describe("Paso 3: caminos dibujados en el mapa", () => {
     expect(await screen.findByText(/4,3 m de ancho · 80 m de largo/)).toBeTruthy();
   });
 
+  it("el tipo de camino dice qué hacen los bloques con él", async () => {
+    paso3();
+    await listo();
+    boton("Dibujar en el mapa");
+    const tipo = screen.getByLabelText(/^Tipo de camino/);
+    expect(screen.getByText("Entrada desde la calle: los bloques lo esquivan.")).toBeTruthy();
+    fireEvent.change(tipo, { target: { value: "mantenimiento" } });
+    expect(screen.getByText("Paso para limpieza y revisión: los bloques se pegan a sus dos lados.")).toBeTruthy();
+  });
+
   it("deshacer, cancelar y un ancho inválido no guardan nada", async () => {
     paso3();
     await listo();

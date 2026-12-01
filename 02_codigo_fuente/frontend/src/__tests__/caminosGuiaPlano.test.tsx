@@ -1,0 +1,32 @@
+/**
+ * Los caminos internos y de mantenimiento se distinguen en el plano: los
+ * bloques se pegan a ellos (revisión del 30 de noviembre).
+ */
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { VistaLayout } from "@/components/VistaLayout";
+
+afterEach(cleanup);
+
+const TERRENO: [number, number][] = [[0, 0], [100, 0], [100, 60], [0, 60]];
+const ACCESO: [number, number][] = [[0, 28], [100, 28], [100, 32], [0, 32]];
+const MANTENIMIENTO: [number, number][] = [[48, 0], [52, 0], [52, 60], [48, 60]];
+
+describe("Plano: caminos guía", () => {
+  it("el de mantenimiento va punteado y la leyenda distingue los dos", () => {
+    const { container } = render(
+      <VistaLayout terreno={TERRENO} caminos={[ACCESO, MANTENIMIENTO]} caminosGuia={[false, true]} bloques={[]} orientacionNorte={0} />,
+    );
+    expect(container.querySelectorAll('polygon[data-guia="si"]')).toHaveLength(1);
+    expect(screen.getByText("Camino de acceso")).toBeTruthy();
+    expect(screen.getByText("Camino interno o de mantenimiento")).toBeTruthy();
+  });
+
+  it("sin caminos guía la leyenda queda como antes", () => {
+    const { container } = render(<VistaLayout terreno={TERRENO} caminos={[ACCESO]} bloques={[]} orientacionNorte={0} />);
+    expect(container.querySelectorAll('polygon[data-guia="si"]')).toHaveLength(0);
+    expect(screen.getByText("Camino")).toBeTruthy();
+    expect(screen.queryByText("Camino interno o de mantenimiento")).toBeNull();
+  });
+});

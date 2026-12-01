@@ -29,7 +29,7 @@ import { obtenerEquipo } from "@/services/equipo";
 import { confirmarYCotizar, obtenerLayout } from "@/services/layout";
 import { obtenerProyecto } from "@/services/proyectos";
 import { obtenerTerreno } from "@/services/terreno";
-import type { ConfiguracionEquipo, Layout, Proyecto, Terreno } from "@/types/api";
+import { TipoCamino, type ConfiguracionEquipo, type Layout, type Proyecto, type Terreno } from "@/types/api";
 import { limitesDe } from "@/utils/geometria";
 import { colorInversor } from "@/utils/inversores";
 
@@ -207,6 +207,7 @@ export function ConfirmacionPage() {
                 <VistaLayout
                   terreno={terreno.vertices}
                   caminos={terreno.caminos.map((c) => c.vertices)}
+                  caminosGuia={terreno.caminos.map((c) => c.tipo !== TipoCamino.ACCESO)}
                   bloques={layout.bloques.map((b, i) => ({ ...b, clave: i }))}
                   orientacionNorte={terreno.orientacion_norte}
                   desactualizado={layout.desactualizado}

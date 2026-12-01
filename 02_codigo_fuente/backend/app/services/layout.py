@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.models.equipo import ConfiguracionEquipo
 from app.models.layout import BloqueLayout, Layout
 from app.models.proyecto import Proyecto
-from app.models.terreno import Terreno
+from app.models.terreno import Camino, Terreno, TipoCamino
 from app.schemas.layout import (
     BloqueLeer,
     CapacidadLeer,
@@ -61,6 +61,15 @@ def obtener_layout(db: Session, proyecto_id: int) -> Layout | None:
 # ─── Huella de las entradas ─────────────────────────────────────────
 
 
+def _es_guia(camino: Camino) -> bool:
+    """Interno o de mantenimiento: los bloques se pegan a él. El de acceso solo se esquiva."""
+    return camino.tipo != TipoCamino.ACCESO
+
+
+def _caminos_ordenados(terreno: Terreno) -> list[Camino]:
+    return sorted(terreno.caminos, key=lambda c: c.id)
+
+
 def _datos_huella(
     proyecto: Proyecto,
     terreno: Terreno | None,
@@ -90,6 +99,12 @@ def _datos_huella(
             "potencia_objetivo_kwp": equipo.potencia_objetivo_kwp,
         },
     }
+    # Desde el 30 de noviembre el tipo de camino cambia el layout (los
+    # bloques se pegan a los internos y de mantenimiento). Solo entra si hay
+    # alguno, así la huella de un terreno sin caminos guía no cambia.
+    guias = [c.vertices for c in _caminos_ordenados(terreno) if _es_guia(c)] if terreno is not None else []
+    if guias:
+        datos["caminos_guia"] = guias
     if con_latitud:
         datos["latitud"] = float(proyecto.latitud) if proyecto.latitud is not None else None
     serializado = json.dumps(datos, sort_keys=True, separators=(",", ":"))
@@ -174,9 +189,10 @@ def generar(db: Session, proyecto: Proyecto, datos: LayoutGenerar) -> Layout:
     if faltan:
         raise FaltanDatos(f"Antes de generar el layout define {' y '.join(faltan)}.")
 
+    caminos = _caminos_ordenados(terreno)
     resultado = generar_layout(
         terreno.vertices,
-        [c.vertices for c in terreno.caminos],
+        [c.vertices for c in caminos],
         PanelLayout(
             largo_mm=equipo.panel_largo_mm,
             ancho_mm=equipo.panel_ancho_mm,
@@ -196,6 +212,8 @@ def generar(db: Session, proyecto: Proyecto, datos: LayoutGenerar) -> Layout:
         ),
         orientacion_norte=terreno.orientacion_norte,
         orientacion_bloques=datos.orientacion_bloques,
+        caminos_guia=[_es_guia(c) for c in caminos],
+        nombres_caminos=[c.nombre for c in caminos],
     )
     asignacion = asignar_inversores(
         [(b.vertices, b.paneles) for b in resultado.bloques],
