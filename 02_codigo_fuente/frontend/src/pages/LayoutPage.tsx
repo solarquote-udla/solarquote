@@ -979,9 +979,10 @@ export function LayoutPage() {
                     <option value="terreno">Alineado al terreno</option>
                   </select>
                 </Entrada>
-                {layout?.paneles_por_orientacion && !layout.desactualizado && (
+                {/* Solo cuando importa: sin capacidad pedida o si no se alcanzó (revisión del 30 de noviembre) */}
+                {layout?.paneles_por_orientacion && !layout.desactualizado && (!layout.capacidad || !layout.capacidad.cabe) && (
                   <p role="status" className="mt-1 text-xs text-acero-500">
-                    Con este terreno entran {numero(layout.paneles_por_orientacion.norte, 0)} paneles siguiendo el norte y{" "}
+                    Con este terreno entran como máximo {numero(layout.paneles_por_orientacion.norte, 0)} paneles siguiendo el norte y{" "}
                     {numero(layout.paneles_por_orientacion.terreno, 0)} alineados al terreno.
                   </p>
                 )}
@@ -1429,10 +1430,9 @@ export function LayoutPage() {
               </ul>
               {layout.analisis_inversores && layout.analisis_inversores.estado !== "normal" && (
                 <p className="mt-3 text-xs text-amber-800">
-                  Relación DC/AC {numero(layout.analisis_inversores.relacion_dc_ac, 2)} con {numero(layout.total_paneles, 0)} paneles:{" "}
                   {layout.analisis_inversores.estado === "reserva"
-                    ? "los inversores dejan reserva para ampliaciones."
-                    : `los inversores recortarían la producción; con el modelo del inversor 1 se sugieren ${layout.analisis_inversores.sugeridos}.`}{" "}
+                    ? "Los inversores tienen más potencia que estos paneles: queda espacio para agregar paneles más adelante."
+                    : `Estos paneles tienen ${numero(layout.analisis_inversores.relacion_dc_ac, 1)} veces la potencia de los inversores: en las horas de más sol se perdería energía. Se sugieren ${layout.analisis_inversores.sugeridos} inversores.`}{" "}
                   <Link to={rutaPaso(proyecto.id, 2)} className="font-semibold underline">
                     Ajustar en el Paso 2
                   </Link>

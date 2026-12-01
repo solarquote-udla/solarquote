@@ -56,6 +56,8 @@ import {
 
 /** Ángulo de las aletas de los soportes A y V de HEXtructure (ficha Hex001). Igual que ANGULO_MONTAJE_HEXTRUCTURE. */
 const ANGULO_MONTAJE = 7.5;
+/** Desde este porcentaje del terreno útil, "¿Caben en el terreno?" avisa que quedan justos. */
+const OCUPACION_JUSTA = 80;
 
 // Los campos numéricos se editan como texto: así el usuario puede borrar
 // un valor o escribir "52,3" con coma sin que el input lo rechace a mitad.
@@ -731,7 +733,7 @@ export function EquipoPage() {
                 <p className="mt-1 rounded-lg border border-acero-200 bg-acero-50 px-3 py-2 text-sm text-acero-800" aria-label="Ángulo de montaje">
                   {numero(ANGULO_MONTAJE, 1)}°
                 </p>
-                <p className="mt-1 text-xs text-acero-400">Aletas de los soportes A y V (ficha Hex001)</p>
+                <p className="mt-1 text-xs text-acero-400">Inclinación fija de la estructura HEXtructure (ficha Hex001)</p>
               </div>
             </div>
 
@@ -753,36 +755,29 @@ export function EquipoPage() {
             ) : null}
           </section>
 
-          <section className="rounded-xl border border-acero-200 bg-superficie p-5" aria-label="Paneles en el terreno">
-            <h2 className="text-sm font-semibold text-acero-700">¿Caben en el terreno?</h2>
-            {!panelesObjetivo ? (
-              <p className="mt-2 text-sm text-acero-500">Escribe la potencia objetivo para ver si los paneles caben en el terreno.</p>
-            ) : !ocupacion ? (
-              <p className="mt-2 text-sm text-acero-500">
-                {numero(panelesObjetivo, 0)} paneles. Dibuja el terreno en el Paso 1 para compararlos con su área.
-              </p>
-            ) : (
-              <>
-                <dl className="mt-3 space-y-2">
-                  <Fila nombre="Paneles necesarios" valor={`${numero(ocupacion.paneles, 0)} (kWp × 1000 ÷ Wp)`} />
-                  <Fila nombre="Superficie de los paneles" valor={`${numero(ocupacion.areaPanelesM2, 0)} m²`} />
-                  <Fila nombre="Área útil del terreno" valor={`${numero(ocupacion.areaTerrenoM2, 0)} m²`} />
-                </dl>
-                {ocupacion.cabe ? (
-                  <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-xs text-green-800">
-                    Los paneles ocupan el {numero(ocupacion.porcentaje, 0)} % del terreno útil. El número final lo da el Paso 3:
-                    los pasillos y la forma del terreno reducen lo que entra.
-                  </p>
-                ) : (
-                  <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
-                    No caben: {numero(ocupacion.paneles, 0)} paneles ocupan {numero(ocupacion.areaPanelesM2, 0)} m² y el terreno útil
-                    tiene {numero(ocupacion.areaTerrenoM2, 0)} m². Aun sin pasillos, entran como máximo{" "}
-                    {numero(ocupacion.maximoPaneles, 0)} paneles ({numero((ocupacion.maximoPaneles * (potenciaPanel ?? 0)) / 1000, 1)} kWp).
-                  </p>
-                )}
-              </>
-            )}
-          </section>
+          {/* Solo cuando importa: no caben o quedan muy justos (revisión del 30 de noviembre) */}
+          {ocupacion && (!ocupacion.cabe || ocupacion.porcentaje >= OCUPACION_JUSTA) && (
+            <section className="rounded-xl border border-acero-200 bg-superficie p-5" aria-label="Paneles en el terreno">
+              <h2 className="text-sm font-semibold text-acero-700">¿Caben en el terreno?</h2>
+              <dl className="mt-3 space-y-2">
+                <Fila nombre="Paneles necesarios" valor={numero(ocupacion.paneles, 0)} />
+                <Fila nombre="Superficie de los paneles" valor={`${numero(ocupacion.areaPanelesM2, 0)} m²`} />
+                <Fila nombre="Área útil del terreno" valor={`${numero(ocupacion.areaTerrenoM2, 0)} m²`} />
+              </dl>
+              {ocupacion.cabe ? (
+                <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Los paneles ocupan el {numero(ocupacion.porcentaje, 0)} % del terreno útil. Con los pasillos y la forma del terreno
+                  puede que no entren todos: el número final lo da el Paso 3.
+                </p>
+              ) : (
+                <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                  No caben: {numero(ocupacion.paneles, 0)} paneles ocupan {numero(ocupacion.areaPanelesM2, 0)} m² y el terreno útil
+                  tiene {numero(ocupacion.areaTerrenoM2, 0)} m². Aun sin pasillos, entran como máximo{" "}
+                  {numero(ocupacion.maximoPaneles, 0)} paneles ({numero((ocupacion.maximoPaneles * (potenciaPanel ?? 0)) / 1000, 1)} kWp).
+                </p>
+              )}
+            </section>
+          )}
         </div>
 
         {/* ─── Inversores ────────────────────────────────── */}
@@ -803,30 +798,41 @@ export function EquipoPage() {
                 ].join(" ")}
               >
                 <p className="font-semibold">
-                  Relación DC/AC: {numero(analisis.relacion, 2)} ({numero(analisis.potenciaDcKwp, 1)} kWp ÷{" "}
-                  {numero(analisis.potenciaAcKw, 1)} kW)
+                  Paneles {numero(analisis.potenciaDcKwp, 1)} kWp · Inversores {numero(analisis.potenciaAcKw, 1)} kW
                 </p>
                 <p className="mt-1 text-xs">
                   {analisis.estado === "reserva"
-                    ? "Los inversores suman más que los paneles: queda reserva para ampliaciones."
+                    ? "Los inversores tienen más potencia que los paneles: no se pierde energía y queda espacio para agregar paneles más adelante."
                     : analisis.estado === "recorte"
-                      ? `Los paneles superan a los inversores en más de un ${numero((RELACION_DC_AC_MAXIMA - 1) * 100, 0)} %: en las horas de más sol recortarían la producción.`
-                      : `Dentro de lo habitual (de 1 a ${numero(RELACION_DC_AC_MAXIMA, 1)}).`}
+                      ? `Los paneles tienen ${numero(analisis.relacion, 1)} veces la potencia de los inversores. Lo normal es hasta ${numero(RELACION_DC_AC_MAXIMA, 1)} veces: con más, en las horas de más sol los inversores no alcanzan a convertir toda la energía y se pierde una parte.`
+                      : "Potencia equilibrada: los inversores convierten toda la energía de los paneles."}
                 </p>
                 {analisis.admitidos !== null && analisis.paneles > analisis.admitidos && (
                   <p className="mt-1 text-xs">
-                    Las entradas admiten {numero(analisis.admitidos, 0)} paneles (MPPT × strings × paneles por string) y hay{" "}
-                    {numero(analisis.paneles, 0)}: faltan entradas.
+                    Además, los inversores no tienen entradas suficientes para {numero(analisis.paneles, 0)} paneles: les caben{" "}
+                    {numero(analisis.admitidos, 0)}.
                   </p>
                 )}
-                <p className="mt-2 text-xs">
-                  Con el modelo del inversor 1 se sugieren <strong>{analisis.sugeridos}</strong>:{" "}
-                  {numero(analisis.potenciaDcKwp, 1)} kWp ÷ ({numero(potencias[0] ?? 0, 0)} kW × {numero(RELACION_DC_AC_MAXIMA, 1)}) ={" "}
-                  {numero(analisis.porPotencia, 2)}
-                  {analisis.porEntradas !== null &&
-                    `; ${numero(analisis.paneles, 0)} paneles ÷ ${numero(analisis.admiteModelo ?? 0, 0)} que admite cada uno = ${numero(analisis.porEntradas, 2)}`}
-                  . Se toma el mayor, hacia arriba. Es una referencia: los inversores los define la ingeniería del proyecto.
-                </p>
+                {analisis.sugeridos > inversores.length && (
+                  <p className="mt-2 text-xs font-medium">
+                    Sugerencia: {analisis.sugeridos} inversores de {numero(potencias[0] ?? 0, 0)} kW.
+                  </p>
+                )}
+                <details className="mt-2 text-xs">
+                  <summary className="cursor-pointer select-none opacity-80 hover:opacity-100">Ver cálculo</summary>
+                  <p className="mt-1">
+                    Relación DC/AC = {numero(analisis.potenciaDcKwp, 1)} kWp ÷ {numero(analisis.potenciaAcKw, 1)} kW ={" "}
+                    {numero(analisis.relacion, 2)}. Lo habitual en plantas grandes es de 1 a {numero(RELACION_DC_AC_MAXIMA, 1)}.
+                  </p>
+                  <p className="mt-1">
+                    Inversores sugeridos con el modelo del inversor 1: {numero(analisis.potenciaDcKwp, 1)} kWp ÷ (
+                    {numero(potencias[0] ?? 0, 0)} kW × {numero(RELACION_DC_AC_MAXIMA, 1)}) = {numero(analisis.porPotencia, 2)}
+                    {analisis.porEntradas !== null &&
+                      `; por entradas, ${numero(analisis.paneles, 0)} paneles ÷ ${numero(analisis.admiteModelo ?? 0, 0)} que admite cada uno = ${numero(analisis.porEntradas, 2)}`}
+                    . Se toma el mayor, hacia arriba: {analisis.sugeridos}.
+                  </p>
+                  <p className="mt-1">Es una referencia: los inversores los define la ingeniería del proyecto.</p>
+                </details>
                 {analisis.sugeridos > inversores.length && analisis.sugeridos <= MAX_INVERSORES && (
                   <button
                     type="button"
@@ -839,8 +845,7 @@ export function EquipoPage() {
               </div>
             ) : (
               <p className="mt-3 text-xs text-acero-400">
-                Con la potencia objetivo y la potencia de cada inversor se calcula la relación DC/AC (kWp de paneles ÷ kW de
-                inversores) y cuántos inversores conviene usar.
+                Escribe la potencia objetivo y la de cada inversor para ver si los inversores alcanzan para los paneles.
               </p>
             )}
 

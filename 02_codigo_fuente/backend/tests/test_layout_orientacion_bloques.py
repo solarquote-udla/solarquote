@@ -301,3 +301,20 @@ def test_layout_con_la_huella_anterior_sigue_al_dia(api, proyecto, db):
     # Si después cambia algo de verdad (el terreno), sí queda desactualizado
     api.patch(f"/api/proyectos/{pid}/terreno", headers=h, json={"vertices": [[0, 0], [90, 0], [90, 60], [0, 60]]})
     assert api.get(f"/api/proyectos/{pid}/layout", headers=h).json()["desactualizado"] is True
+
+
+def test_la_comparacion_de_orientaciones_solo_sale_si_importa(api, proyecto):
+    """Revisión del 30 de noviembre: con una capacidad que entra de sobra, comparar orientaciones solo confunde."""
+    pid, h = proyecto
+    maximo = api.post(f"/api/proyectos/{pid}/layout", headers=h, json=PARAMETROS).json()
+    assert any(a.startswith("Alineando los bloques con el terreno entrarían") for a in maximo["advertencias"])
+
+    con_capacidad = api.post(f"/api/proyectos/{pid}/layout", headers=h, json={**PARAMETROS, "capacidad_deseada_kwp": 20}).json()
+    assert con_capacidad["capacidad"]["cabe"] is True
+    assert not any("entrarían" in a for a in con_capacidad["advertencias"])
+    # La cuenta sigue en la respuesta, por si se quiere mostrar
+    assert con_capacidad["paneles_por_orientacion"]["terreno"] > con_capacidad["paneles_por_orientacion"]["norte"]
+
+    no_entra = api.post(f"/api/proyectos/{pid}/layout", headers=h, json={**PARAMETROS, "capacidad_deseada_kwp": 100000}).json()
+    assert no_entra["capacidad"]["cabe"] is False
+    assert any(a.startswith("Alineando los bloques con el terreno entrarían") for a in no_entra["advertencias"])

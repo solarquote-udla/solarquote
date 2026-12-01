@@ -87,7 +87,18 @@ describe("Layout guardado", () => {
     paso3();
     const selector = (await screen.findByLabelText("Orientación de los bloques")) as HTMLSelectElement;
     await waitFor(() => expect(selector.value).toBe("terreno"));
-    expect(screen.getByText(/entran 0 paneles siguiendo el norte y 1\.680 alineados al terreno/)).toBeTruthy();
+    expect(screen.getByText(/entran como máximo 0 paneles siguiendo el norte y 1\.680 alineados al terreno/)).toBeTruthy();
+  });
+
+  it("con una capacidad que entra, no muestra la comparación", async () => {
+    vi.mocked(layout.obtenerLayout).mockResolvedValueOnce({
+      ...LAYOUT("norte", { norte: 1152, terreno: 1272 }),
+      capacidad: { deseada_kwp: 200, paneles_necesarios: 286, cabe: true, maxima_kwp: 806, instalada_kwp: 201.6, remanente_kwp: 604.4 },
+    } as never);
+    paso3();
+    await screen.findByLabelText("Orientación de los bloques");
+    await waitFor(() => expect(screen.getByText(/201,6/)).toBeTruthy());
+    expect(screen.queryByText(/alineados al terreno\./)).toBeNull();
   });
 
   it("un layout de antes de este cambio no muestra la comparación", async () => {
