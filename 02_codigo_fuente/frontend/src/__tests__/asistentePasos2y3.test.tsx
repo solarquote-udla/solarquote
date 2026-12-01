@@ -170,7 +170,8 @@ describe("Paso 3", () => {
     }],
     ["capacidad deseada sin volver a generar", () =>
       fireEvent.change(screen.getByPlaceholderText("Máxima"), { target: { value: "316" } })],
-    ["pasillo sin volver a generar", () => fireEvent.change(screen.getByLabelText(/^Pasillo/), { target: { value: "3" } })],
+    ["pasillo entre columnas sin volver a generar", () => fireEvent.change(screen.getByLabelText("Pasillo entre columnas (m)"), { target: { value: "3" } })],
+    ["pasillo dentro de la columna sin volver a generar", () => fireEvent.change(screen.getByLabelText("Pasillo dentro de la columna (m)"), { target: { value: "1,5" } })],
     ["Editar datos del encabezado", () => {
       fireEvent.click(screen.getByText("Editar datos"));
       fireEvent.change(screen.getByDisplayValue("San Pablo"), { target: { value: "Otro" } });
