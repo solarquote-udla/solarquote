@@ -19,6 +19,7 @@ from app.services.calculo_layout import (
     LayoutImposible,
     PanelLayout,
     ParametrosLayout,
+    anclas_de_columnas,
     columnas_ancladas,
     generar_layout,
 )
@@ -148,6 +149,49 @@ def test_un_camino_mas_angosto_que_el_pasillo_respeta_el_pasillo():
     assert 31 in columnas and 42 in columnas and 41 not in columnas
 
 
+# ─── Revisión de Esteban del #116: no perder terreno ───────────────
+
+PANEL_580 = PanelLayout(largo_mm=2278, ancho_mm=1134, potencia_wp=580, angulo_montaje=7.5)
+PARAMETROS_MAXIMO = ParametrosLayout(paneles_largo=4, pasillo_este_oeste_m=2, pasillo_norte_sur_m=2)
+# Camino de 4 m con un borde de 60 m (x = 38) y el otro achaflanado, de 5 m
+ACHAFLANADO = [[38, -1], [42, -1], [42, 4], [38, 61]]
+
+
+def test_un_camino_con_un_solo_borde_largo_no_pierde_el_otro_lado():
+    """El repro de Esteban: antes salían 12 bloques (564 paneles) y se perdía todo desde x = 38."""
+    acceso = generar_layout(rectangulo(100, 60), [ACHAFLANADO], PANEL_580, PARAMETROS_MAXIMO, orientacion_norte=0, caminos_guia=[False])
+    guia = generar_layout(rectangulo(100, 60), [ACHAFLANADO], PANEL_580, PARAMETROS_MAXIMO, orientacion_norte=0, caminos_guia=[True])
+    assert guia.total_paneles >= acceso.total_paneles == 1504
+    izquierda = [b for b in guia.bloques if max(x for x, _ in b.vertices) <= 38 + TOCA]
+    derecha = [b for b in guia.bloques if min(x for x, _ in b.vertices) >= 42 - TOCA]
+    assert len(izquierda) + len(derecha) == len(guia.bloques)
+    # Pegados a los dos lados: la columna izquierda termina en 38 y la derecha empieza en 42
+    assert any(abs(max(x for x, _ in b.vertices) - 38) < TOCA for b in izquierda)
+    assert any(abs(min(x for x, _ in b.vertices) - 42) < TOCA for b in derecha)
+
+
+def test_el_lado_corto_se_ancla_donde_termina_el_camino():
+    assert anclas_de_columnas(Polygon(ACHAFLANADO), 9) == [(38, "fin"), (42, "inicio")]
+
+
+def test_un_ancla_sin_pareja_no_deja_un_lado_sin_columnas():
+    assert [c for c in columnas_ancladas([(38, "fin")], 0, 100, 9, 11) if c >= 38]
+    assert [c for c in columnas_ancladas([(42, "inicio")], 0, 100, 9, 11) if c < 42]
+
+
+def test_un_camino_casi_paralelo_no_deja_la_columna_vacia():
+    """
+    Un borde inclinado 1,5° se ancla en su punto más alejado: la columna de
+    al lado no lo pisa y tiene bloques en casi toda la altura. Anclado a la
+    mitad del borde, la columna lo pisaba en la mitad de abajo y quedaba vacía.
+    """
+    camino = _camino([[20, -5], [23.7, 140]])
+    guia = generar_layout(rectangulo(80, 135), [camino], PANEL_700, PARAMETROS_MAXIMO, orientacion_norte=0, caminos_guia=[True])
+    pegada = [b for b in guia.bloques if abs(max(x for x, _ in b.vertices) - min(x for x, _ in Polygon(camino).exterior.coords)) < TOCA]
+    altura = sum(max(y for _, y in b.vertices) - min(y for _, y in b.vertices) for b in pegada)
+    assert altura >= 0.7 * 135
+
+
 def test_sin_paneles_junto_a_un_camino_se_avisa():
     # Dos caminos de mantenimiento en los extremos y solo 6 bloques: uno queda solo
     caminos = [_camino([[15, -5], [15, 205]]), _camino([[185, -5], [185, 205]])]
@@ -182,13 +226,19 @@ def test_terrenos_y_caminos_al_azar_dan_bloques_validos(semilla):
         pasillo_norte_sur_m=pasillo_ns,
         capacidad_deseada_kwp=azar.choice([None, 50, 200]),
     )
+    orientacion = azar.choice(["norte", "terreno"])
     try:
         r = generar_layout(
             terreno, caminos, PANEL_700, parametros,
-            orientacion_norte=0, orientacion_bloques=azar.choice(["norte", "terreno"]), caminos_guia=guias,
+            orientacion_norte=0, orientacion_bloques=orientacion, caminos_guia=guias,
         )
     except LayoutImposible:
         return
+    # Pegarse a los caminos no puede costar más de un cuarto de los paneles
+    # que entran esquivándolos (revisión de Esteban: antes se perdía medio terreno)
+    if parametros.capacidad_deseada_kwp is None:
+        esquivando = generar_layout(terreno, caminos, PANEL_700, parametros, orientacion_norte=0, orientacion_bloques=orientacion)
+        assert r.total_paneles >= 0.75 * esquivando.total_paneles
     # Los vértices se redondean al mm: se achica cada bloque 2 mm
     bloques = [Polygon(b.vertices).buffer(-0.002, join_style=2) for b in r.bloques]
     terreno_p = Polygon(terreno)

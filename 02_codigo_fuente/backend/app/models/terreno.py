@@ -48,10 +48,12 @@ class TipoCamino(str, enum.Enum):
     """
     Clasificación del camino según su función en la instalación.
 
-    No afecta el cálculo de área — todo camino resta igual — pero
-    HEXtructure necesita distinguirlos al revisar el diseño, y el
-    Módulo 2 los usará para decidir por dónde puede circular el
-    equipo de montaje.
+    En el área todo camino resta igual, pero el tipo cambia dónde
+    quedan los bloques (revisión del 30 de noviembre): el de acceso solo
+    se esquiva y los internos y de mantenimiento son pasillos de la
+    planta, así que los bloques se pegan a sus dos lados (ver
+    services/calculo_layout.py). El Módulo 2 los usará además para
+    decidir por dónde puede circular el equipo de montaje.
     """
 
     ACCESO = "acceso"              # entrada al predio desde la vía pública

@@ -97,7 +97,11 @@ restaba área. Ahora el tipo de camino cambia el layout:
 
 - **Columnas ancladas:** los bordes del camino paralelos a las columnas (de
   al menos el largo de un bloque) fijan dónde empiezan y terminan las
-  columnas de cada lado. Con anclas no se buscan desfases.
+  columnas de cada lado. Con anclas no se buscan desfases. Un borde casi
+  paralelo se ancla en su punto más alejado del camino; si el camino tiene
+  un solo borde largo, el otro lado se ancla donde termina el camino, y
+  ningún tramo entre anclas queda sin columnas (revisión de Esteban del
+  #116: un camino achaflanado hacía perder medio terreno).
 - **Tramos:** el tramo que termina en el camino se llena desde el camino
   hacia afuera, así el bloque queda pegado y el sobrante va al otro extremo.
 - **Capacidad:** se eligen primero los bloques más cercanos al camino y, a

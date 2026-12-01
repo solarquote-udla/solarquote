@@ -524,20 +524,34 @@ def anclas_de_columnas(guia: BaseGeometry, largo_minimo: float) -> list[tuple[fl
     Cada ancla es (x, "fin") si el camino queda a la derecha del borde
     (las columnas de ese lado terminan en x) o (x, "inicio") si queda a la
     izquierda (empiezan en x). Los bordes más cortos que `largo_minimo`
-    no anclan: son las puntas del camino, no sus lados.
+    no anclan: son las puntas del camino, no sus lados. Si un camino
+    tiene un solo lado que ancla, el otro se toma donde termina el camino.
     """
     anclas: set[tuple[float, str]] = set()
     for poligono in _poligonos(guia):
+        propias: set[tuple[float, str]] = set()
         coords = list(poligono.exterior.coords)
         for (x0, y0), (x1, y1) in zip(coords, coords[1:]):
             largo = math.hypot(x1 - x0, y1 - y0)
             if largo < largo_minimo or not _paralelo(x1 - x0, y1 - y0, largo):
                 continue
             x, y = (x0 + x1) / 2, (y0 + y1) / 2
+            # Un borde casi paralelo (hasta 2°) se ancla en su punto más
+            # alejado del camino, para que la columna no lo pise en ningún tramo.
             if poligono.contains(Point(x + 0.05, y)):
-                anclas.add((round(x, 6), "fin"))
+                propias.add((round(min(x0, x1), 6), "fin"))
             elif poligono.contains(Point(x - 0.05, y)):
-                anclas.add((round(x, 6), "inicio"))
+                propias.add((round(max(x0, x1), 6), "inicio"))
+        # Un camino con un solo borde largo (el otro achaflanado o muy
+        # corto) ancla el otro lado donde termina el camino, para que las
+        # columnas de ese lado no caigan encima de él (revisión del #116).
+        tipos = {tipo for _, tipo in propias}
+        minx, _, maxx, _ = poligono.bounds
+        if tipos == {"fin"}:
+            propias.add((round(maxx, 6), "inicio"))
+        elif tipos == {"inicio"}:
+            propias.add((round(minx, 6), "fin"))
+        anclas |= propias
     return sorted(anclas)
 
 
@@ -550,16 +564,24 @@ def columnas_ancladas(
 ) -> list[float]:
     """
     Dónde empieza cada columna para que las que tocan un camino guía
-    queden pegadas a él. Entre dos anclas, las columnas salen del camino
-    hacia afuera; si hay camino a los dos lados, desde el izquierdo. Lo
-    que queda entre los dos bordes de un mismo camino se salta.
+    queden pegadas a él.
+
+    Entre dos anclas, las columnas salen del camino hacia afuera: desde
+    una ancla "inicio" hacia la derecha, o desde una "fin" hacia la
+    izquierda. Ningún tramo se salta (revisión de Esteban del #116): un
+    camino con un borde corto (achaflanado o con un segmento chico) deja
+    un ancla sin pareja, y antes se perdían todas las columnas de ese
+    lado. Lo que queda entre los dos bordes de un mismo camino también se
+    llena: si es más angosto que una columna no entra nada, y si es un
+    camino ancho que no cruza todo el terreno, los tramos esquivan la
+    parte que sí ocupa.
 
     Entre dos columnas siempre queda al menos el pasillo: si un camino es
     más angosto que el pasillo, las columnas de su derecha se corren hasta
     completarlo.
     """
     separacion = paso_x - ancho_franja
-    columnas: list[float] = []
+    candidatas: list[float] = []
     limites = [(-math.inf, None), *anclas, (math.inf, None)]
     fin_anterior = -math.inf
     for (a, tipo_a), (b, tipo_b) in zip(limites, limites[1:]):
@@ -568,20 +590,25 @@ def columnas_ancladas(
         if tipo_a == "inicio":
             a = max(a, fin_anterior + separacion)
         izquierda, derecha = max(a, minx), min(b, maxx)
-        if tipo_a == "inicio":
+        # Desde la izquierda si el tramo empieza en un camino (o detrás de
+        # su borde izquierdo); desde la derecha si termina en uno.
+        if tipo_a == "inicio" or (tipo_a == "fin" and tipo_b != "fin"):
             x = izquierda
             while x + ancho_franja <= derecha + _EPS:
-                columnas.append(x)
+                candidatas.append(x)
                 x += paso_x
-        elif tipo_b == "fin":
+        else:
             x = derecha - ancho_franja
             while x >= izquierda - _EPS:
-                columnas.append(x)
+                candidatas.append(x)
                 x -= paso_x
-    return sorted(columnas)
-
-
-# ─── Capacidad y eléctrica ──────────────────────────────────────────
+    # Dos tramos vecinos pueden dejar columnas más cerca que el pasillo
+    # (las dos tocan la misma ancla): se queda la de la izquierda.
+    columnas: list[float] = []
+    for x in sorted(candidatas):
+        if not columnas or x >= columnas[-1] + ancho_franja + separacion - _EPS:
+            columnas.append(x)
+    return columnas
 
 
 def _recortar_a_capacidad(
