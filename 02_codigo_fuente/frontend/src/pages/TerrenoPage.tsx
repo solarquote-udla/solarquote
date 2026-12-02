@@ -38,6 +38,7 @@ import { FormularioCliente } from "@/components/FormularioCliente";
 import { MapaUbicacion, type DibujoMapa } from "@/components/MapaUbicacion";
 import { useCambiosSinGuardar } from "@/hooks/useCambiosSinGuardar";
 import { useAccionUnica } from "@/hooks/useAccionUnica";
+import { useAvisos } from "@/hooks/useAvisos";
 import { mensajeDeError } from "@/services/api";
 import { listarClientes } from "@/services/clientes";
 import { buscarDireccion, type ResultadoDireccion } from "@/services/geocodificacion";
@@ -196,7 +197,7 @@ export function TerrenoPage() {
   const [angulosRectos, setAngulosRectos] = useState(true);
 
   const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const setError = useAvisos().error;
 
   // ─── Mapa (al estilo de Smart Design) ─────────────────
   const [vista, setVista] = useState<"mapa" | "plano">("mapa");
@@ -572,12 +573,6 @@ export function TerrenoPage() {
   return (
     <div className="mx-auto max-w-7xl">
       <EncabezadoProyecto paso={1} proyecto={proyecto} />
-
-      {error && (
-        <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
         {/* ─── Mapa y plano ─────────────────────────────── */}

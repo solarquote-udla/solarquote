@@ -21,6 +21,7 @@ import {
 
 import { AppLayout } from "@/components/AppLayout";
 import { RutaProtegida } from "@/components/RutaProtegida";
+import { ContenedorAvisos } from "@/components/ContenedorAvisos";
 import { AuthProvider } from "@/context/AuthProvider";
 import { TemaProvider } from "@/context/TemaProvider";
 import { CambiarPasswordPage } from "@/pages/CambiarPasswordPage";
@@ -69,6 +70,7 @@ function Raiz() {
     <TemaProvider>
       <AuthProvider>
         <Outlet />
+        <ContenedorAvisos />
       </AuthProvider>
     </TemaProvider>
   );

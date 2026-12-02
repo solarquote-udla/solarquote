@@ -16,6 +16,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { AvisoNoCompacto } from "@/components/AvisoNoCompacto";
 import { EstadoProyectoBadge } from "@/components/EstadoProyectoBadge";
 import { MapaLayout } from "@/components/MapaLayout";
 import { PestanasPlano3D } from "@/components/PestanasPlano3D";
@@ -23,6 +24,7 @@ import { VistaLayout } from "@/components/VistaLayout";
 import { rutaPaso } from "@/components/asistente";
 import { FormularioCondiciones } from "@/components/FormularioCondiciones";
 import { useAccionUnica } from "@/hooks/useAccionUnica";
+import { useAvisos } from "@/hooks/useAvisos";
 import { useCondicionesProforma } from "@/hooks/useCondicionesProforma";
 import { mensajeDeError } from "@/services/api";
 import { obtenerEquipo } from "@/services/equipo";
@@ -62,7 +64,7 @@ export function ConfirmacionPage() {
 
   const [acepta, setAcepta] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const setError = useAvisos().error;
 
   useEffect(() => {
     if (!idValido) return;
@@ -175,11 +177,6 @@ export function ConfirmacionPage() {
           </Link>
         </div>
       )}
-      {error && (
-        <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
@@ -289,15 +286,15 @@ export function ConfirmacionPage() {
           {/* ─── Proporción antisísmica ──────────────── */}
           {layout &&
             fuera.map((t) => (
-              <div key={t.tipo} className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-                <p className="font-semibold">Tipo {t.tipo}: bloque no compacto</p>
-                <p className="mt-1 text-xs">
-                  {t.repeticiones} bloque{t.repeticiones === 1 ? "" : "s"} de {t.paneles_largo} × {t.paneles_ancho}: para un
-                  bloque antisísmico se recomienda A = 3 × L = {3 * t.paneles_largo} (±{" "}
-                  {numero(layout.parametros.tolerancia_proporcion * 100, 0)} %). Es una recomendación: ajústalo o
-                  confírmalo si el cliente lo pide así.
-                </p>
-              </div>
+              <AvisoNoCompacto
+                key={t.tipo}
+                tipo={t.tipo}
+                repeticiones={t.repeticiones}
+                largo={t.paneles_largo}
+                ancho={t.paneles_ancho}
+                tolerancia={layout.parametros.tolerancia_proporcion}
+                accion={t.repeticiones === 1 ? "editarlo en el Paso 3" : "editarlos en el Paso 3"}
+              />
             ))}
 
           {/* ─── Equipo ──────────────────────────────── */}

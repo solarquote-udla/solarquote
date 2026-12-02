@@ -294,15 +294,15 @@ describe("Paso 3: bloques por inversor", () => {
   it("con un solo inversor no hay nada que reagrupar ni que elegir", async () => {
     await abrirPaso3(1);
     expect((screen.getByText("Reagrupar") as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByText("Ajustar B"));
+    fireEvent.click(screen.getByText(/^Editar bloques? B$/));
     expect(screen.queryByDisplayValue("Inversor 1")).toBeNull();
   });
 
   it("en modo edición un bloque se pasa a otro inversor y se guarda con su nuevo inversor", async () => {
     vi.mocked(layout.guardarBloques).mockResolvedValue(LAYOUT() as never);
     await abrirPaso3();
-    // "Ajustar B" abre la edición con el bloque B (el tercero) elegido
-    fireEvent.click(screen.getByText("Ajustar B"));
+    // "Editar bloques B" abre la edición con el bloque B (el tercero) elegido
+    fireEvent.click(screen.getByText(/^Editar bloques? B$/));
     const guardar = screen.getByText("Guardar cambios") as HTMLButtonElement;
     expect(guardar.disabled).toBe(true);
 

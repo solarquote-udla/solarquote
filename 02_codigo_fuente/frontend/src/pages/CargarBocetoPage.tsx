@@ -17,6 +17,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { useAccionUnica } from "@/hooks/useAccionUnica";
 import { useCambiosSinGuardar } from "@/hooks/useCambiosSinGuardar";
+import { useAvisos } from "@/hooks/useAvisos";
 import { mensajeDeError } from "@/services/api";
 import { cargarBoceto, EXTENSIONES_ADMITIDAS, obtenerBoceto } from "@/services/bocetos";
 import { listarClientes } from "@/services/clientes";
@@ -58,8 +59,9 @@ export function CargarBocetoPage() {
   const [archivo, setArchivo] = useState<File | null>(null);
   const [arrastrando, setArrastrando] = useState(false);
   const [paso, setPaso] = useState<Paso | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const avisos = useAvisos();
+  const setError = avisos.error;
+  const setAviso = avisos.aviso;
 
   const entrada = useRef<HTMLInputElement>(null);
   const cancelador = useRef<AbortController | null>(null);
@@ -196,16 +198,6 @@ export function CargarBocetoPage() {
         Sube el plano que envió el cliente. SolarQuote detecta los bloques de paneles y tú los revisas antes de cotizar.
       </p>
 
-      {error && (
-        <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-      {aviso && (
-        <div role="status" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          {aviso}
-        </div>
-      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <section className="lg:col-span-2">

@@ -8,6 +8,8 @@ import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createMemoryRouter, Link, Outlet, RouterProvider } from "react-router-dom";
 
+import { ContenedorAvisos } from "@/components/ContenedorAvisos";
+
 export const PROYECTO = {
   id: 5, nombre: "San Pablo", cliente: { id: 9, nombre: "Cliente" }, ubicacion: null, latitud: 0.19, longitud: null,
   estado: "en_diseno", notas: null, tiene_terreno: true, tiene_equipo: true, tiene_layout: false, tiene_boceto: false,
@@ -44,6 +46,7 @@ export function montar(pagina: ReactNode, ruta: string, patrones: string[]) {
           <>
             <Link to="/historial">MENU HISTORIAL</Link>
             <Outlet />
+            <ContenedorAvisos />
           </>
         ),
         children: [
