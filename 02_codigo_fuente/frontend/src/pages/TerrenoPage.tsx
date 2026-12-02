@@ -46,6 +46,7 @@ import { actualizarProyecto, crearProyecto, obtenerProyecto } from "@/services/p
 import { actualizarTerreno, crearTerreno, obtenerTerreno } from "@/services/terreno";
 import type { ClienteListado, Proyecto, ProyectoActualizar, Punto, Terreno } from "@/types/api";
 import { bordeCampo } from "@/utils/campo";
+import { leerCoordenadas } from "@/utils/coordenadas";
 import { formatearArea, formatearMetros, limitesDe, rectangulo } from "@/utils/geometria";
 import {
   ajustarAngulo,
@@ -426,7 +427,6 @@ export function TerrenoPage() {
   }, [coordenadas, norte, vertices, caminos, borrador, dibujando, dibujoEnMapa, angulosRectos, orientacion]);
 
   function editarVertice(indice: number, eje: 0 | 1, valor: number) {
-    if (Number.isNaN(valor)) return;
     cambiarContorno(vertices.map((p, i) => (i === indice ? (eje === 0 ? [valor, p[1]] : [p[0], valor]) : p)));
   }
 
@@ -436,6 +436,14 @@ export function TerrenoPage() {
     const texto = datos.ubicacion.trim();
     setErrorBusqueda(null);
     setResultados(null);
+    // Coordenadas pegadas (de Google Maps o de un plano): el punto va exacto ahí
+    const coordenadasEscritas = leerCoordenadas(texto);
+    if (coordenadasEscritas) {
+      setDatos((d) => ({ ...d, latitud: String(coordenadasEscritas.latitud), longitud: String(coordenadasEscritas.longitud) }));
+      setVista("mapa");
+      setEnfoque((n) => n + 1);
+      return;
+    }
     if (texto.length < 3) {
       setErrorBusqueda("Escribe al menos 3 letras de la dirección o el lugar.");
       return;
@@ -764,7 +772,7 @@ export function TerrenoPage() {
                     className={CAMPO}
                     value={datos.ubicacion}
                     maxLength={255}
-                    placeholder="Ej. Ibarra, Imbabura"
+                    placeholder="Ej. Ibarra, Imbabura o -1.0657, -80.6528"
                     onChange={(e) => setDatos((d) => ({ ...d, ubicacion: e.target.value }))}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
@@ -898,7 +906,12 @@ export function TerrenoPage() {
                         <td className="text-xs text-acero-400">{i + 1}</td>
                         {[x, y].map((valor, eje) => (
                           <td key={eje} className="py-0.5 pr-1">
-                            <input type="number" step="0.01" className={CAMPO} value={valor} onChange={(e) => editarVertice(i, eje as 0 | 1, e.target.valueAsNumber)} aria-label={`Vértice ${i + 1}, ${eje === 0 ? "x" : "y"}`} />
+                            <CoordenadaEditable
+                              key={`${i}-${eje}-${valor}`}
+                              valor={valor}
+                              etiqueta={`Vértice ${i + 1}, ${eje === 0 ? "x" : "y"}`}
+                              onCambiar={(nuevo) => editarVertice(i, eje as 0 | 1, nuevo)}
+                            />
                           </td>
                         ))}
                         <td>
@@ -1112,5 +1125,43 @@ function Brujula({ grados, onCambiar }: { grados: number | null; onCambiar: (gra
         </text>
       </g>
     </svg>
+  );
+}
+
+/**
+ * Una coordenada del contorno, editable como texto (revisión del 1 de
+ * diciembre: el campo numérico no dejaba borrar el valor y había que
+ * llegar al número con las flechas). Se aplica al salir del campo o con
+ * Enter, con coma o punto; si no es un número, vuelve al anterior.
+ */
+function CoordenadaEditable({ valor, etiqueta, onCambiar }: { valor: number; etiqueta: string; onCambiar: (valor: number) => void }) {
+  const inicial = String(valor);
+  const [texto, setTexto] = useState(inicial);
+  const numero = Number(texto.trim().replace(",", "."));
+  const invalido = texto.trim() === "" || !Number.isFinite(numero);
+
+  function aplicar() {
+    if (invalido) {
+      setTexto(inicial);
+      return;
+    }
+    if (Math.abs(numero - valor) > 1e-9) onCambiar(Math.round(numero * 100) / 100);
+  }
+
+  return (
+    <input
+      className={`${CAMPO_BASE} ${bordeCampo(invalido ? "invalido" : undefined)}`}
+      inputMode="decimal"
+      value={texto}
+      aria-label={etiqueta}
+      onChange={(e) => setTexto(e.target.value)}
+      onBlur={aplicar}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          aplicar();
+        }
+      }}
+    />
   );
 }
