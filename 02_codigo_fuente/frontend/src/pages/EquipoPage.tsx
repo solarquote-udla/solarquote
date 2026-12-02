@@ -28,6 +28,7 @@ import { EncabezadoProyecto } from "@/components/EncabezadoProyecto";
 import { rutaPaso } from "@/components/asistente";
 import { useCambiosSinGuardar } from "@/hooks/useCambiosSinGuardar";
 import { useAccionUnica } from "@/hooks/useAccionUnica";
+import { useAvisos } from "@/hooks/useAvisos";
 import { erroresDeCampo, mensajeDeError } from "@/services/api";
 import { guardarEquipo, obtenerEquipo } from "@/services/equipo";
 import { listarInversores } from "@/services/inversores";
@@ -322,13 +323,14 @@ export function EquipoPage() {
   const [presetAplicado, setPresetAplicado] = useState<PanelCatalogo | null>(null);
 
   const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const avisos = useAvisos();
+  const setError = avisos.error;
   // Errores por campo: los de la pantalla se muestran al dejar el campo o
   // al intentar guardar; los del servidor, hasta que se corrige el campo.
   const [tocados, setTocados] = useState<Set<string>>(new Set());
   const [intentoGuardar, setIntentoGuardar] = useState(false);
   const [erroresServidor, setErroresServidor] = useState<Errores>({});
-  const [aviso, setAviso] = useState<string | null>(null);
+  const setAviso = avisos.exito;
 
   const cargarEnFormulario = useCallback((c: ConfiguracionEquipo | null) => {
     setGuardado(c);
@@ -590,18 +592,6 @@ export function EquipoPage() {
           if (actual) setGuardado(actual);
         }}
       />
-
-      {(error || aviso) && (
-        <div
-          role={error ? "alert" : "status"}
-          className={[
-            "mt-4 rounded-lg border px-4 py-3 text-sm",
-            error ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-800",
-          ].join(" ")}
-        >
-          {error ?? aviso}
-        </div>
-      )}
 
       <form
         onSubmit={(e) => {

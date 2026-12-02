@@ -24,6 +24,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
+import { AvisoNoCompacto } from "@/components/AvisoNoCompacto";
 import { BarraPaso } from "@/components/BarraPaso";
 import { EncabezadoProyecto } from "@/components/EncabezadoProyecto";
 import { rutaPaso } from "@/components/asistente";
@@ -32,6 +33,7 @@ import { PestanasPlano3D, type VistaLayout as VistaDelLayout } from "@/component
 import { VistaLayout, type BloqueDibujo } from "@/components/VistaLayout";
 import { useCambiosSinGuardar } from "@/hooks/useCambiosSinGuardar";
 import { useAccionUnica } from "@/hooks/useAccionUnica";
+import { useAvisos } from "@/hooks/useAvisos";
 import { mensajeDeError } from "@/services/api";
 import { obtenerEquipo } from "@/services/equipo";
 import { generarLayout, guardarBloques, obtenerLayout, reagruparLayout } from "@/services/layout";
@@ -362,8 +364,9 @@ export function LayoutPage() {
         };
   }, [largoValido, parametros.A, parametros.tolerancia]);
   const [generando, setGenerando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const avisos = useAvisos();
+  const setError = avisos.error;
+  const setAviso = avisos.exito;
   const [confirmarRegenerar, setConfirmarRegenerar] = useState(false);
 
   // ─── Edición manual (SQ-64) ──────────────────────────
@@ -533,7 +536,9 @@ export function LayoutPage() {
       setLayout(nuevo);
       setBorrador(null);
       setSeleccionado(null);
-      setAviso(`Edición guardada: ${cambios} cambio(s). Tipos, potencia y eléctrica recalculados.`);
+      setAviso(
+        `Edición guardada (${cambios === 1 ? "1 cambio" : `${cambios} cambios`}). Se recalcularon los tipos de bloque, la potencia y la configuración eléctrica.`,
+      );
     } catch (e) {
       setError(mensajeDeError(e, "No se pudo guardar la edición"));
     } finally {
@@ -716,7 +721,7 @@ export function LayoutPage() {
     }
   }
 
-  /** "Ajustar B8" del prototipo: abre la edición con el primer bloque de ese tipo elegido. */
+  /** "Editar bloques B" ("Ajustar B8" del prototipo): abre la edición con el primer bloque de ese tipo elegido. */
   function ajustarTipo(tipo: string) {
     if (!layout) return;
     const indice = layout.bloques.findIndex((b) => b.tipo === tipo);
@@ -847,12 +852,6 @@ export function LayoutPage() {
         </div>
       )}
 
-      {error && (
-        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
-      )}
-      {aviso && !error && (
-        <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{aviso}</div>
-      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {/* ─── Parámetros y plano ───────────────────────── */}
@@ -1364,28 +1363,26 @@ export function LayoutPage() {
           )}
 
           {/* ─── Proporción antisísmica (prototipo) ──────── */}
-          {layout && !borrador && fueraDeProporcion.map((t) => {
-            const ideal = 3;
-            return (
-              <div key={t.tipo} className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-                <p className="font-semibold">Tipo {t.tipo}: bloque no compacto</p>
-                <p className="mt-1 text-xs">
-                  {t.repeticiones} bloque{t.repeticiones === 1 ? "" : "s"} de {t.paneles_largo} × {t.paneles_ancho}: para
-                  un bloque antisísmico se recomienda A = {ideal} × L = {ideal * t.paneles_largo} (±
-                  {numero(layout.parametros.tolerancia_proporcion * 100, 0)} %). Es una recomendación: ajústalo o
-                  confírmalo si el cliente lo pide así.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => ajustarTipo(t.tipo)}
-                  disabled={layout.desactualizado}
-                  className="mt-2 rounded-md border border-amber-400 px-2.5 py-1 text-xs font-medium hover:bg-amber-100 disabled:opacity-50"
-                >
-                  Ajustar {t.tipo}
-                </button>
-              </div>
-            );
-          })}
+          {layout && !borrador && fueraDeProporcion.map((t) => (
+            <AvisoNoCompacto
+              key={t.tipo}
+              tipo={t.tipo}
+              repeticiones={t.repeticiones}
+              largo={t.paneles_largo}
+              ancho={t.paneles_ancho}
+              tolerancia={layout.parametros.tolerancia_proporcion}
+              accion={t.repeticiones === 1 ? "editarlo" : "editarlos"}
+            >
+              <button
+                type="button"
+                onClick={() => ajustarTipo(t.tipo)}
+                disabled={layout.desactualizado}
+                className="mt-2 rounded-md border border-amber-400 px-2.5 py-1 text-xs font-medium hover:bg-amber-100 disabled:opacity-50"
+              >
+                {t.repeticiones === 1 ? `Editar bloque ${t.tipo}` : `Editar bloques ${t.tipo}`}
+              </button>
+            </AvisoNoCompacto>
+          ))}
 
           {borrador && (
             <p className="rounded-lg bg-solar-50 px-3 py-2 text-xs text-solar-800">

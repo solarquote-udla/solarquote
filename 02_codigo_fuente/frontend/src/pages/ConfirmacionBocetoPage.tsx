@@ -16,11 +16,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { AvisoNoCompacto } from "@/components/AvisoNoCompacto";
 import { EstadoProyectoBadge } from "@/components/EstadoProyectoBadge";
 import { FormularioCondiciones } from "@/components/FormularioCondiciones";
 import { useAccionUnica } from "@/hooks/useAccionUnica";
 import { useCondicionesProforma } from "@/hooks/useCondicionesProforma";
 import { useCambiosSinGuardar } from "@/hooks/useCambiosSinGuardar";
+import { useAvisos } from "@/hooks/useAvisos";
 import { mensajeDeError } from "@/services/api";
 import { confirmarYCotizarBoceto, guardarBloquesBoceto, obtenerArchivoBoceto, obtenerBoceto } from "@/services/bocetos";
 import { obtenerProyecto } from "@/services/proyectos";
@@ -211,7 +213,7 @@ export function ConfirmacionBocetoPage() {
   const [acepta, setAcepta] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const setError = useAvisos().error;
 
   useEffect(() => {
     if (!idValido) return;
@@ -399,12 +401,6 @@ export function ConfirmacionBocetoPage() {
           </Link>
         </div>
       )}
-      {error && (
-        <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
         <div className="space-y-6 lg:col-span-3">
           <VistaOriginal proyectoId={proyecto.id} boceto={boceto} />
@@ -582,14 +578,15 @@ export function ConfirmacionBocetoPage() {
 
           {/* ─── Proporción antisísmica ──────────────── */}
           {fuera.map((e) => (
-            <div key={e.fila.clave} className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-              <p className="font-semibold">Tipo {e.nombre}: bloque no compacto</p>
-              <p className="mt-1 text-xs">
-                {e.valores!.B} bloque{e.valores!.B === 1 ? "" : "s"} de {e.valores!.L} × {e.valores!.A}: para un bloque
-                antisísmico se recomienda A = 3 × L = {3 * e.valores!.L} (± {numero(boceto.tolerancia_proporcion * 100, 0)}{" "}
-                %). Es una recomendación: ajústalo o confírmalo si el cliente lo pide así.
-              </p>
-            </div>
+            <AvisoNoCompacto
+              key={e.fila.clave}
+              tipo={e.nombre}
+              repeticiones={e.valores!.B}
+              largo={e.valores!.L}
+              ancho={e.valores!.A}
+              tolerancia={boceto.tolerancia_proporcion}
+              accion={e.valores!.B === 1 ? "corregirlo en la tabla" : "corregirlos en la tabla"}
+            />
           ))}
 
           {/* ─── Condiciones de la proforma ──────────── */}
