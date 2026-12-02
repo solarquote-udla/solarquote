@@ -1168,17 +1168,21 @@ def generar_layout(
             "Se pidió alinear los bloques con el terreno, pero así no entra ningún bloque: se usó "
             "el norte. La orientación del layout queda como Norte."
         )
+    # La comparación entre orientaciones solo importa si se busca el máximo
+    # o si la capacidad pedida no entra (revisión del 30 de noviembre: con
+    # 200 kWp en un terreno de 1.200 paneles, el aviso solo confundía).
+    comparacion = None
     if orientacion_usada == "terreno":
         angulo, mejor = terreno_elegido[1], terreno_elegido[2]
         giro = _girar_180(angulo - angulo_norte)
-        advertencias.append(
+        comparacion = (
             f"Bloques alineados con el terreno, girados {abs(giro):.1f}° respecto del norte: "
             f"entran {paneles_terreno} paneles; siguiendo el norte entrarían {paneles_norte}."
         )
     else:
         angulo, mejor = angulo_norte, bloques_norte
         if paneles_terreno > paneles_norte:
-            advertencias.append(
+            comparacion = (
                 f"Alineando los bloques con el terreno entrarían {paneles_terreno} paneles, "
                 f"{paneles_terreno - paneles_norte} más que siguiendo el norte. Cámbialo en "
                 f"«Orientación de los bloques»."
@@ -1225,6 +1229,8 @@ def generar_layout(
             remanente_kwp=round(maxima_kwp - instalada, 2),
         )
 
+    if comparacion and (capacidad is None or not capacidad.cabe):
+        advertencias.append(comparacion)
     advertencias.extend(
         avisos_de_caminos(guias, mejor, angulo, poligono_terreno, largo_planta, max(separacion_eo, separacion_ns))
     )
