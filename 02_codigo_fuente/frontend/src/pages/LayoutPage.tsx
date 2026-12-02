@@ -6,7 +6,7 @@
  * proporción antisísmica. Agregar o quitar un camino deja el layout
  * desactualizado hasta volver a generarlo.
  *
- * El usuario elige L, el pasillo, la tolerancia de proporción y,
+ * El usuario elige L, los dos pasillos, la tolerancia de proporción y,
  * opcionalmente, una capacidad en kWp. El backend distribuye los bloques
  * y devuelve todo calculado; esta pantalla solo lo muestra. Igual que en
  * terreno y equipo, ninguna cifra se recalcula en el navegador.
@@ -116,7 +116,10 @@ const CAMPO =
 const PARAMETROS_DEFECTO = {
   L: "4",
   A: "",
-  pasillo: "2",
+  // Pasillo entre columnas de bloques (separación este-oeste) y entre
+  // bloques de una misma columna (norte-sur), en metros.
+  pasilloColumnas: "2",
+  pasilloDentro: "2",
   tolerancia: "20",
   kwp: "",
   aMinimo: "1",
@@ -130,6 +133,8 @@ type Parametros = typeof PARAMETROS_DEFECTO;
 /** Igual que PANELES_LARGO_MAXIMO y PANELES_ANCHO_MAXIMO del backend. */
 const L_MAXIMO = 40;
 const A_MAXIMO = 500;
+/** Igual que el límite de los pasillos en schemas/layout.py. */
+const PASILLO_MAXIMO = 20;
 
 
 type Direccion = "horizontal" | "vertical";
@@ -227,8 +232,8 @@ function desdeLayout(l: Layout | null, objetivoKwp: number | null = null): Param
   return {
     L: String(l.parametros.paneles_largo),
     A: l.parametros.paneles_ancho == null ? "" : String(l.parametros.paneles_ancho),
-    // Hasta que exista una pantalla con los dos pasillos, se editan juntos.
-    pasillo: String(l.parametros.pasillo_este_oeste_m),
+    pasilloColumnas: String(l.parametros.pasillo_este_oeste_m),
+    pasilloDentro: String(l.parametros.pasillo_norte_sur_m),
     tolerancia: String(Math.round(l.parametros.tolerancia_proporcion * 100)),
     kwp: usarObjetivo
       ? objetivo
@@ -253,7 +258,8 @@ function aNumero(valor: string): number | null {
 function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } {
   const largo = aNumero(p.L);
   const ancho = aNumero(p.A);
-  const pasillo = aNumero(p.pasillo);
+  const pasilloColumnas = aNumero(p.pasilloColumnas);
+  const pasilloDentro = aNumero(p.pasilloDentro);
   const tolerancia = aNumero(p.tolerancia);
   const kwp = aNumero(p.kwp);
   const aMinimo = aNumero(p.aMinimo);
@@ -271,7 +277,13 @@ function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } 
     if (valor === null || Number.isNaN(valor) || valor < 0 || valor > 50)
       return { error: `Revisa ${nombre}: debe ser un número entre 0 y 50 cm.` };
   }
-  if (pasillo === null || Number.isNaN(pasillo)) return { error: "Revisa el pasillo: debe ser un número en metros." };
+  for (const [valor, nombre] of [
+    [pasilloColumnas, "el pasillo entre columnas"],
+    [pasilloDentro, "el pasillo dentro de la columna"],
+  ] as const) {
+    if (valor === null || Number.isNaN(valor) || valor < 0 || valor > PASILLO_MAXIMO)
+      return { error: `Revisa ${nombre}: debe ser un número entre 0 y ${PASILLO_MAXIMO} m.` };
+  }
   if (tolerancia === null || Number.isNaN(tolerancia)) return { error: "Revisa la tolerancia: debe ser un porcentaje." };
   if (kwp !== null && Number.isNaN(kwp)) return { error: "Revisa la capacidad deseada: debe ser un número en kWp." };
   if (aMinimo === null || !Number.isInteger(aMinimo) || aMinimo < 1)
@@ -285,9 +297,8 @@ function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } 
       paneles_ancho: ancho,
       separacion_paneles_largo_m: (sepLargo as number) / 100,
       separacion_paneles_ancho_m: (sepAncho as number) / 100,
-      // Hasta que exista una pantalla con los dos pasillos, se editan juntos.
-      pasillo_este_oeste_m: pasillo,
-      pasillo_norte_sur_m: pasillo,
+      pasillo_este_oeste_m: pasilloColumnas as number,
+      pasillo_norte_sur_m: pasilloDentro as number,
       tolerancia_proporcion: tolerancia / 100,
       capacidad_deseada_kwp: kwp,
       paneles_ancho_minimo: aMinimo,
@@ -324,6 +335,70 @@ function Entrada({ etiqueta, ayuda, children }: { etiqueta: string; ayuda?: stri
       <div className="mt-1">{children}</div>
       {ayuda && <span className="mt-1 block font-normal text-acero-400">{ayuda}</span>}
     </label>
+  );
+}
+
+/**
+ * Los dos pasillos (pedido del 28 de noviembre; backend en el #114): entre
+ * una columna de bloques y la siguiente, y entre bloques de la misma
+ * columna. Se nombran por lo que separan y no por un punto cardinal,
+ * porque alineados al terreno las columnas giran con el terreno. El
+ * dibujo usa los mismos colores que la ayuda de cada campo.
+ */
+function CamposPasillos({
+  columnas,
+  dentro,
+  alNorte,
+  onColumnas,
+  onDentro,
+}: {
+  columnas: string;
+  dentro: string;
+  alNorte: boolean;
+  onColumnas: (valor: string) => void;
+  onDentro: (valor: string) => void;
+}) {
+  return (
+    <fieldset className="rounded-lg border border-acero-200 p-3 sm:col-span-3 xl:col-span-2">
+      <legend className="px-1 text-xs font-medium text-acero-600">Pasillos</legend>
+      <div className="flex items-start gap-3">
+        <svg viewBox="0 0 80 92" className="h-24 w-20 shrink-0" role="img" aria-label="Dibujo de los dos pasillos">
+          {[
+            [6, 8],
+            [6, 52],
+            [46, 8],
+            [46, 52],
+          ].map(([x, y]) => (
+            <rect key={`${x}-${y}`} x={x} y={y} width="28" height="34" rx="2" className="fill-solar-100 stroke-solar-500" strokeWidth="1" />
+          ))}
+          <line x1="35" y1="25" x2="45" y2="25" className="stroke-amber-500" strokeWidth="2.5" />
+          <line x1="20" y1="43" x2="20" y2="51" className="stroke-sky-500" strokeWidth="2.5" />
+          {alNorte && (
+            <text x="40" y="6" textAnchor="middle" className="fill-acero-500 text-[7px] font-bold">
+              N
+            </text>
+          )}
+        </svg>
+        <div className="grid flex-1 gap-3 sm:grid-cols-2 xl:grid-cols-1">
+          <label className="block text-xs font-medium text-acero-600">
+            Pasillo entre columnas (m)
+            <input className={`mt-1 ${CAMPO}`} inputMode="decimal" aria-label="Pasillo entre columnas (m)" value={columnas} onChange={(e) => onColumnas(e.target.value)} />
+            <span className="mt-1 flex items-center gap-1.5 font-normal text-acero-400">
+              <span className="inline-block h-2 w-3 rounded-sm bg-amber-500" aria-hidden="true" />
+              {alNorte ? "Este-oeste: de una columna de bloques a la siguiente" : "De una columna de bloques a la siguiente"}
+            </span>
+          </label>
+          <label className="block text-xs font-medium text-acero-600">
+            Pasillo dentro de la columna (m)
+            <input className={`mt-1 ${CAMPO}`} inputMode="decimal" aria-label="Pasillo dentro de la columna (m)" value={dentro} onChange={(e) => onDentro(e.target.value)} />
+            <span className="mt-1 flex items-center gap-1.5 font-normal text-acero-400">
+              <span className="inline-block h-2 w-3 rounded-sm bg-sky-500" aria-hidden="true" />
+              {alNorte ? "Norte-sur: entre bloques de la misma columna" : "Entre bloques de la misma columna"}
+            </span>
+          </label>
+        </div>
+      </div>
+    </fieldset>
   );
 }
 
@@ -870,9 +945,6 @@ export function LayoutPage() {
               <Entrada etiqueta="Paneles en el ancho (A)" ayuda={`Vacío = compacto (${aCompactoTexto})`}>
                 <input className={CAMPO} inputMode="numeric" aria-label="Paneles en el ancho (A)" placeholder={aCompactoTexto} value={parametros.A} onChange={(e) => actualizar("A", e.target.value)} />
               </Entrada>
-              <Entrada etiqueta="Pasillo (m)" ayuda="Entre bloques">
-                <input className={CAMPO} inputMode="decimal" value={parametros.pasillo} onChange={(e) => actualizar("pasillo", e.target.value)} />
-              </Entrada>
               <Entrada etiqueta="Tolerancia (%)" ayuda="Sobre A = 3 × L">
                 <input className={CAMPO} inputMode="decimal" value={parametros.tolerancia} onChange={(e) => actualizar("tolerancia", e.target.value)} />
               </Entrada>
@@ -888,6 +960,13 @@ export function LayoutPage() {
               <Entrada etiqueta="Separación entre paneles (cm)" ayuda="Clamp intermedio">
                 <input className={CAMPO} inputMode="decimal" aria-label="Separación entre paneles (cm)" value={parametros.sepAncho} onChange={(e) => actualizar("sepAncho", e.target.value)} />
               </Entrada>
+              <CamposPasillos
+                columnas={parametros.pasilloColumnas}
+                dentro={parametros.pasilloDentro}
+                alNorte={parametros.orientacion === "norte"}
+                onColumnas={(v) => actualizar("pasilloColumnas", v)}
+                onDentro={(v) => actualizar("pasilloDentro", v)}
+              />
               <div className="sm:col-span-2">
                 <Entrada etiqueta="Orientación de los bloques" ayuda="Alineado al terreno prueba cada lado y se queda con el que más paneles mete">
                   <select
@@ -1481,8 +1560,8 @@ export function LayoutPage() {
                     valor={`${numero((layout.parametros.separacion_paneles_largo_m ?? 0) * 100, 1)} cm a lo largo · ${numero((layout.parametros.separacion_paneles_ancho_m ?? 0) * 100, 1)} cm entre paneles`}
                   />
                   <Fila nombre="Medidas en planta" valor={`${numero(layout.largo_bloque_m)} × ${numero(layout.ancho_bloque_m)} m`} />
-                  <Fila nombre="Separación este-oeste" valor={`${numero(layout.separacion_este_oeste_m)} m`} />
-                  <Fila nombre="Separación norte-sur" valor={`${numero(layout.separacion_norte_sur_m)} m`} />
+                  <Fila nombre="Pasillo entre columnas" valor={`${numero(layout.separacion_este_oeste_m)} m`} />
+                  <Fila nombre="Pasillo dentro de la columna" valor={`${numero(layout.separacion_norte_sur_m)} m`} />
                 </dl>
               </Tarjeta>
 
