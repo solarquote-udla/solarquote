@@ -61,6 +61,7 @@ describe("Paso 1: cambios sin guardar", () => {
     ["vértice editado", () => {
       fireEvent.click(screen.getByText(/Editar coordenadas/));
       escribir(screen.getByLabelText("Vértice 2, x"), "90");
+      fireEvent.blur(screen.getByLabelText("Vértice 2, x"));
     }],
   ];
   const salidas: [string, () => void][] = [
