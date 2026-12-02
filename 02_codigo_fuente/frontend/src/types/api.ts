@@ -326,6 +326,13 @@ export const ETIQUETAS_TIPO_CAMINO: Record<TipoCamino, string> = {
   [TipoCamino.MANTENIMIENTO]: "Mantenimiento",
 };
 
+/** Qué hace el layout con cada tipo de camino (calculo_layout.py, revisión del 30 de noviembre). */
+export const AYUDA_TIPO_CAMINO: Record<TipoCamino, string> = {
+  [TipoCamino.ACCESO]: "Entrada desde la calle: los bloques lo esquivan.",
+  [TipoCamino.INTERNO]: "Circulación dentro de la planta: los bloques se pegan a sus dos lados.",
+  [TipoCamino.MANTENIMIENTO]: "Paso para limpieza y revisión: los bloques se pegan a sus dos lados.",
+};
+
 /** Espejo de `CaminoCrear` */
 export interface CaminoCrear {
   nombre: string | null;

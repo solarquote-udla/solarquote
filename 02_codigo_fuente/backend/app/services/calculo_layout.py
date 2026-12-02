@@ -70,6 +70,27 @@ Dentro de un tramo, llenar desde el inicio es óptimo para una sola
 dimensión; el único grado de libertad real es el desfase horizontal, y
 por eso es el que se busca.
 
+Caminos internos y de mantenimiento
+-----------------------------------
+Un camino de acceso solo resta área: los bloques lo esquivan. Un camino
+interno o de mantenimiento es un pasillo que el usuario traza dentro de
+la planta, así que los bloques se pegan a sus dos lados (revisión de
+Joseph del 30 de noviembre: al volver a generar, los bloques se iban a
+otro lado y el camino quedaba sin paneles):
+
+- Sus bordes paralelos a las columnas anclan las columnas: de un lado
+  terminan en el borde y del otro empiezan en él. Con anclas no se
+  busca desfase: la posición la decide el camino.
+- Sus bordes de través: el tramo que termina en el camino se llena desde
+  el camino hacia afuera, así el bloque queda pegado y lo que sobra va
+  al otro extremo.
+- Con una capacidad pedida, se eligen primero los bloques más cercanos
+  al camino y, entre ellos, los más cercanos a su centro: la planta
+  queda a los dos lados del camino y no se mueve al volver a generar.
+- Alineados al terreno, se prueba primero la dirección de esos caminos.
+  Si los bloques quedan inclinados respecto del camino (por ejemplo,
+  al norte con un camino diagonal), no pueden pegarse y se avisa.
+
 Separaciones
 ------------
 Entre bloques, el pasillo, uno este-oeste (entre franjas) y otro
@@ -138,6 +159,11 @@ DESFASES = 24
 # Tolerancia geométrica en metros. Evita que un bloque apoyado justo en el
 # borde se descarte por ruido de punto flotante.
 _EPS = 1e-6
+# Un borde de camino cuenta como paralelo a las columnas o de través si
+# se aparta menos que esto, en grados.
+TOLERANCIA_PARALELO_GRADOS = 2.0
+# Distancia para decir que un bloque toca un camino o el borde de un tramo.
+_TOCA = 1e-3
 
 # Por debajo de esto un obstáculo es ruido numérico, no superficie.
 _AREA_MINIMA = 1e-6
@@ -391,13 +417,22 @@ def _llenar_tramo(
     paneles_ancho: int,
     paneles_ancho_minimo: int = 1,
     separacion_paneles_m: float = 0.0,
+    desde_arriba: bool = False,
 ) -> list[tuple[float, float, int]]:
     """
     Bloques que entran en un tramo vertical: (y_inicio, y_fin, A).
 
     Completos primero; con lo que sobra, uno más corto si entran al
-    menos `paneles_ancho_minimo` paneles en A.
+    menos `paneles_ancho_minimo` paneles en A. `desde_arriba` llena desde
+    el final del tramo (el bloque queda pegado a un camino que está
+    arriba) y deja lo que sobra abajo.
     """
+    if desde_arriba:
+        abajo = _llenar_tramo(
+            inicio, fin, alto_bloque, lado_menor_m, separacion, paneles_ancho,
+            paneles_ancho_minimo, separacion_paneles_m,
+        )
+        return [(inicio + fin - y1, inicio + fin - y0, a) for y0, y1, a in abajo]
     resultado = []
     y = inicio
     while y + alto_bloque <= fin + _EPS:
@@ -422,13 +457,44 @@ def _distribuir(
     paneles_ancho: int,
     paneles_ancho_minimo: int = 1,
     separacion_paneles_m: float = 0.0,
+    *,
+    columnas: Sequence[float] | None = None,
+    guia: BaseGeometry | None = None,
 ) -> list[_BloqueLocal]:
+    """
+    Bloques del área útil, columna por columna.
+
+    `columnas`: dónde empieza cada columna; sin ellas, una grilla desde
+    el borde con el desfase dado. `guia`: caminos internos y de
+    mantenimiento, a los que se pegan los bloques en cada columna.
+    """
     minx, miny, maxx, maxy = util.bounds
     bloques: list[_BloqueLocal] = []
 
-    x = minx + desfase
-    while x + ancho_franja <= maxx + _EPS:
+    if columnas is None:
+        columnas = []
+        x = minx + desfase
+        while x + ancho_franja <= maxx + _EPS:
+            columnas.append(x)
+            x += paso_x
+
+    for x in columnas:
+        piezas_guia = []
+        if guia is not None:
+            franja = box(x + _EPS, miny - 1, x + ancho_franja - _EPS, maxy + 1)
+            piezas_guia = [(p.bounds[1], p.bounds[3]) for p in _poligonos(franja.intersection(guia))]
+        ultimo = -math.inf
         for inicio, fin in _tramos_libres(util, x, x + ancho_franja, miny, maxy):
+            # Entre dos bloques de la columna siempre queda al menos el
+            # pasillo, aunque los separe un camino más angosto que él.
+            inicio = max(inicio, ultimo + separacion_y)
+            encima = [arriba_guia for abajo_guia, arriba_guia in piezas_guia if abs(abajo_guia - fin) < _TOCA]
+            abajo = any(abs(arriba_guia - inicio) < _TOCA for _, arriba_guia in piezas_guia)
+            arriba = bool(encima)
+            if arriba:
+                # El tramo de arriba empieza en el borde superior del camino:
+                # si el camino es más angosto que el pasillo, manda el pasillo.
+                fin = min(fin, max(encima) - separacion_y)
             for y0, y1, a in _llenar_tramo(
                 inicio,
                 fin,
@@ -438,14 +504,111 @@ def _distribuir(
                 paneles_ancho,
                 paneles_ancho_minimo,
                 separacion_paneles_m,
+                desde_arriba=arriba and not abajo,
             ):
                 bloques.append(_BloqueLocal(x, y0, x + ancho_franja, y1, a))
-        x += paso_x
+                ultimo = max(ultimo, y1)
 
     return bloques
 
 
-# ─── Capacidad y eléctrica ──────────────────────────────────────────
+def _paralelo(dx: float, dy: float, largo: float) -> bool:
+    """El borde (dx, dy) va en la dirección de las columnas (eje Y)."""
+    return abs(dx) <= largo * math.sin(math.radians(TOLERANCIA_PARALELO_GRADOS))
+
+
+def anclas_de_columnas(guia: BaseGeometry, largo_minimo: float) -> list[tuple[float, str]]:
+    """
+    Bordes de los caminos guía paralelos a las columnas, en el marco local.
+
+    Cada ancla es (x, "fin") si el camino queda a la derecha del borde
+    (las columnas de ese lado terminan en x) o (x, "inicio") si queda a la
+    izquierda (empiezan en x). Los bordes más cortos que `largo_minimo`
+    no anclan: son las puntas del camino, no sus lados. Si un camino
+    tiene un solo lado que ancla, el otro se toma donde termina el camino.
+    """
+    anclas: set[tuple[float, str]] = set()
+    for poligono in _poligonos(guia):
+        propias: set[tuple[float, str]] = set()
+        coords = list(poligono.exterior.coords)
+        for (x0, y0), (x1, y1) in zip(coords, coords[1:]):
+            largo = math.hypot(x1 - x0, y1 - y0)
+            if largo < largo_minimo or not _paralelo(x1 - x0, y1 - y0, largo):
+                continue
+            x, y = (x0 + x1) / 2, (y0 + y1) / 2
+            # Un borde casi paralelo (hasta 2°) se ancla en su punto más
+            # alejado del camino, para que la columna no lo pise en ningún tramo.
+            if poligono.contains(Point(x + 0.05, y)):
+                propias.add((round(min(x0, x1), 6), "fin"))
+            elif poligono.contains(Point(x - 0.05, y)):
+                propias.add((round(max(x0, x1), 6), "inicio"))
+        # Un camino con un solo borde largo (el otro achaflanado o muy
+        # corto) ancla el otro lado donde termina el camino, para que las
+        # columnas de ese lado no caigan encima de él (revisión del #116).
+        tipos = {tipo for _, tipo in propias}
+        minx, _, maxx, _ = poligono.bounds
+        if tipos == {"fin"}:
+            propias.add((round(maxx, 6), "inicio"))
+        elif tipos == {"inicio"}:
+            propias.add((round(minx, 6), "fin"))
+        anclas |= propias
+    return sorted(anclas)
+
+
+def columnas_ancladas(
+    anclas: Sequence[tuple[float, str]],
+    minx: float,
+    maxx: float,
+    ancho_franja: float,
+    paso_x: float,
+) -> list[float]:
+    """
+    Dónde empieza cada columna para que las que tocan un camino guía
+    queden pegadas a él.
+
+    Entre dos anclas, las columnas salen del camino hacia afuera: desde
+    una ancla "inicio" hacia la derecha, o desde una "fin" hacia la
+    izquierda. Ningún tramo se salta (revisión de Esteban del #116): un
+    camino con un borde corto (achaflanado o con un segmento chico) deja
+    un ancla sin pareja, y antes se perdían todas las columnas de ese
+    lado. Lo que queda entre los dos bordes de un mismo camino también se
+    llena: si es más angosto que una columna no entra nada, y si es un
+    camino ancho que no cruza todo el terreno, los tramos esquivan la
+    parte que sí ocupa.
+
+    Entre dos columnas siempre queda al menos el pasillo: si un camino es
+    más angosto que el pasillo, las columnas de su derecha se corren hasta
+    completarlo.
+    """
+    separacion = paso_x - ancho_franja
+    candidatas: list[float] = []
+    limites = [(-math.inf, None), *anclas, (math.inf, None)]
+    fin_anterior = -math.inf
+    for (a, tipo_a), (b, tipo_b) in zip(limites, limites[1:]):
+        if tipo_a == "fin":
+            fin_anterior = a
+        if tipo_a == "inicio":
+            a = max(a, fin_anterior + separacion)
+        izquierda, derecha = max(a, minx), min(b, maxx)
+        # Desde la izquierda si el tramo empieza en un camino (o detrás de
+        # su borde izquierdo); desde la derecha si termina en uno.
+        if tipo_a == "inicio" or (tipo_a == "fin" and tipo_b != "fin"):
+            x = izquierda
+            while x + ancho_franja <= derecha + _EPS:
+                candidatas.append(x)
+                x += paso_x
+        else:
+            x = derecha - ancho_franja
+            while x >= izquierda - _EPS:
+                candidatas.append(x)
+                x -= paso_x
+    # Dos tramos vecinos pueden dejar columnas más cerca que el pasillo
+    # (las dos tocan la misma ancla): se queda la de la izquierda.
+    columnas: list[float] = []
+    for x in sorted(candidatas):
+        if not columnas or x >= columnas[-1] + ancho_franja + separacion - _EPS:
+            columnas.append(x)
+    return columnas
 
 
 def _recortar_a_capacidad(
@@ -455,9 +618,15 @@ def _recortar_a_capacidad(
     lado_menor_m: float,
     paneles_ancho_minimo: int = 1,
     separacion_paneles_m: float = 0.0,
+    guia: BaseGeometry | None = None,
 ) -> list[_BloqueLocal]:
     """
     Se queda con los bloques justos para la capacidad pedida.
+
+    Con caminos guía (internos o de mantenimiento, ya recortados al
+    terreno), el centro es el camino: primero los bloques más cercanos a
+    él y, a igual distancia, los más cercanos a su centro. Así la planta
+    queda a los dos lados del camino (revisión del 30 de noviembre).
 
     Elige primero los bloques completos (los de más paneles en A) y, entre
     ellos, los más cercanos al centro de la planta; después los demás, con
@@ -481,14 +650,20 @@ def _recortar_a_capacidad(
         return []
 
     completo = max(b.paneles_ancho for b in candidatos)
-    peso = sum(b.paneles_ancho for b in candidatos)
-    cx = sum((b.x0 + b.x1) / 2 * b.paneles_ancho for b in candidatos) / peso
-    cy = sum((b.y0 + b.y1) / 2 * b.paneles_ancho for b in candidatos) / peso
+    con_guia = guia is not None and not guia.is_empty
+    if con_guia:
+        centro = guia.centroid
+        cx, cy = centro.x, centro.y
+    else:
+        peso = sum(b.paneles_ancho for b in candidatos)
+        cx = sum((b.x0 + b.x1) / 2 * b.paneles_ancho for b in candidatos) / peso
+        cy = sum((b.y0 + b.y1) / 2 * b.paneles_ancho for b in candidatos) / peso
 
-    def prioridad(b: _BloqueLocal) -> tuple[bool, float, float, float]:
+    def prioridad(b: _BloqueLocal) -> tuple[bool, float, float, float, float]:
         distancia = math.hypot((b.x0 + b.x1) / 2 - cx, (b.y0 + b.y1) / 2 - cy)
+        al_camino = box(b.x0, b.y0, b.x1, b.y1).distance(guia) if con_guia else 0.0
         # Redondeo al centímetro: dos bloques a la misma distancia se ordenan por posición
-        return (b.paneles_ancho < completo, round(distancia, 2), b.x0, b.y0)
+        return (b.paneles_ancho < completo, round(al_camino, 2), round(distancia, 2), b.x0, b.y0)
 
     resultado = []
     faltan = paneles_necesarios
@@ -501,9 +676,14 @@ def _recortar_a_capacidad(
             faltan -= paneles
         else:
             a = max(math.ceil(faltan / paneles_largo), piso)
-            resultado.append(
-                _BloqueLocal(b.x0, b.y0, b.x1, b.y0 + medida_fila(a, lado_menor_m, separacion_paneles_m), a)
-            )
+            alto = medida_fila(a, lado_menor_m, separacion_paneles_m)
+            # Si el bloque está pegado a un camino por arriba, se acorta por abajo
+            pegado_arriba = con_guia and box(b.x0, b.y1 - _TOCA, b.x1, b.y1).distance(guia) < _TOCA
+            pegado_abajo = con_guia and box(b.x0, b.y0, b.x1, b.y0 + _TOCA).distance(guia) < _TOCA
+            if pegado_arriba and not pegado_abajo:
+                resultado.append(_BloqueLocal(b.x0, b.y1 - alto, b.x1, b.y1, a))
+            else:
+                resultado.append(_BloqueLocal(b.x0, b.y0, b.x1, b.y0 + alto, a))
             faltan = 0
     return resultado
 
@@ -749,6 +929,57 @@ def angulos_del_terreno(terreno: Sequence[Sequence[float]]) -> list[float]:
     return [round(a, 6) for a in angulos]
 
 
+def angulos_de_caminos(caminos: Sequence[Polygon]) -> list[float]:
+    """Giros que ponen las columnas en la dirección de los caminos guía (las dos posiciones del bloque)."""
+    angulos: list[float] = []
+    for camino in caminos:
+        for angulo in angulos_del_terreno(list(camino.exterior.coords)[:-1]):
+            if all(min(abs(angulo - a), 180 - abs(angulo - a)) >= 0.5 for a in angulos):
+                angulos.append(angulo)
+    return angulos
+
+
+def avisos_de_caminos(
+    guias: Sequence[tuple[str, Polygon]],
+    bloques: Sequence[_BloqueLocal],
+    angulo: float,
+    terreno: Polygon,
+    largo_minimo: float,
+    pasillo: float,
+) -> list[str]:
+    """
+    Avisos de los caminos guía: inclinados respecto de los bloques (no
+    pueden quedar pegados) o sin paneles a sus lados.
+    """
+    avisos = []
+    cajas = [box(b.x0, b.y0, b.x1, b.y1) for b in bloques]
+    for nombre, camino in guias:
+        dentro = camino.intersection(terreno)
+        if dentro.is_empty:
+            continue
+        local = rotate(camino, angulo, origin=(0, 0))
+        alineado = False
+        for poligono in _poligonos(local):
+            coords = list(poligono.exterior.coords)
+            for (x0, y0), (x1, y1) in zip(coords, coords[1:]):
+                largo = math.hypot(x1 - x0, y1 - y0)
+                if largo >= largo_minimo and (_paralelo(x1 - x0, y1 - y0, largo) or _paralelo(y1 - y0, x1 - x0, largo)):
+                    alineado = True
+        if not alineado:
+            avisos.append(
+                f"«{nombre}» va inclinado respecto de los bloques: no pueden quedar pegados a él. "
+                f"Con «Alineado al terreno» los bloques siguen la dirección del camino."
+            )
+            continue
+        local_dentro = rotate(dentro, angulo, origin=(0, 0))
+        if cajas and min(c.distance(local_dentro) for c in cajas) > pasillo + 0.05:
+            avisos.append(
+                f"«{nombre}» no tiene paneles a sus lados: con la capacidad pedida, los bloques "
+                f"quedan junto a los otros caminos internos o de mantenimiento."
+            )
+    return avisos
+
+
 def _mejor_desfase(
     util_local: BaseGeometry,
     *,
@@ -761,12 +992,22 @@ def _mejor_desfase(
     paneles_ancho_minimo: int,
     separacion_paneles_m: float,
     paneles_largo: int,
+    guia: BaseGeometry | None = None,
 ) -> tuple[list[_BloqueLocal], tuple[int, int]]:
-    """El desfase de la primera franja que ubica más paneles, en el marco ya girado."""
+    """
+    El desfase de la primera franja que ubica más paneles, en el marco ya
+    girado. Si un camino guía corre a lo largo de las columnas, las
+    columnas se anclan a sus bordes y no se busca desfase.
+    """
     paso_x = largo_planta + separacion_eo
+    anclas = anclas_de_columnas(guia, largo_planta) if guia is not None else []
+    columnas = None
+    if anclas:
+        minx, _, maxx, _ = util_local.bounds
+        columnas = columnas_ancladas(anclas, minx, maxx, largo_planta, paso_x)
     mejor: list[_BloqueLocal] = []
     mejor_clave = (0, 0)
-    for k in range(DESFASES):
+    for k in range(1 if anclas else DESFASES):
         candidatos = _distribuir(
             util_local,
             desfase=paso_x * k / DESFASES,
@@ -778,6 +1019,8 @@ def _mejor_desfase(
             paneles_ancho=a_ideal,
             paneles_ancho_minimo=paneles_ancho_minimo,
             separacion_paneles_m=separacion_paneles_m,
+            columnas=columnas,
+            guia=guia,
         )
         paneles = sum(paneles_largo * b.paneles_ancho for b in candidatos)
         cortos = sum(1 for b in candidatos if b.paneles_ancho != a_ideal)
@@ -797,8 +1040,14 @@ def generar_layout(
     orientacion_norte: float | None = None,
     latitud: float | None = None,
     orientacion_bloques: str = "norte",
+    caminos_guia: Sequence[bool] | None = None,
+    nombres_caminos: Sequence[str | None] | None = None,
 ) -> ResultadoLayout:
     """
+    `caminos_guia`: por cada camino, si es interno o de mantenimiento (los
+    bloques se pegan a él) o de acceso (solo se esquiva). Sin la lista,
+    todos se esquivan, como antes. `nombres_caminos` es para los avisos.
+
     `orientacion_bloques`: "norte" (filas de norte a sur) o "terreno"
     (alineados con el lado del terreno que más paneles ubica). El
     resultado dice la que se usó: si se pidió "terreno" y así no entra
@@ -854,6 +1103,16 @@ def generar_layout(
     util = util.buffer(0)
     area_util = util.area
 
+    # Caminos internos y de mantenimiento: los bloques se pegan a ellos
+    guias = [
+        (nombre or f"Camino {i + 1}", Polygon(c).buffer(0))
+        for i, (c, es_guia, nombre) in enumerate(
+            zip(caminos, caminos_guia or [False] * len(caminos), nombres_caminos or [None] * len(caminos))
+        )
+        if es_guia
+    ]
+    guia = unary_union([g for _, g in guias]) if guias else None
+
     if orientacion_norte is None:
         advertencias.append(
             "El terreno no tiene orientación del norte: se tomó la parte superior "
@@ -875,20 +1134,30 @@ def generar_layout(
     def probar(giro: float) -> tuple[list[_BloqueLocal], tuple[int, int]]:
         # Norte (o el giro) a θ° en sentido horario desde +Y; girar θ°
         # antihorario lo lleva a +Y. Al final se deshace con −θ.
-        return _mejor_desfase(rotate(util, giro, origin=(0, 0)), **medidas)
+        guia_local = rotate(guia, giro, origin=(0, 0)) if guia is not None else None
+        return _mejor_desfase(rotate(util, giro, origin=(0, 0)), guia=guia_local, **medidas)
 
     # ─── Las dos orientaciones: norte y alineada al terreno ──────
     bloques_norte, clave_norte = probar(angulo_norte)
-    terreno_elegido: tuple[tuple[int, int, float], float, list[_BloqueLocal]] | None = None
-    for giro in angulos_del_terreno(terreno):
-        bloques_giro, clave_giro = probar(giro)
-        if not bloques_giro:
-            continue
-        # Más paneles, menos bloques fuera de medida y, a igualdad, el giro
-        # más cercano al norte.
-        clave = (clave_giro[0], clave_giro[1], -abs(_girar_180(giro - angulo_norte)))
-        if terreno_elegido is None or clave > terreno_elegido[0]:
-            terreno_elegido = (clave, giro, bloques_giro)
+
+    def mejor_giro(giros: Sequence[float]) -> tuple[tuple[int, int, float], float, list[_BloqueLocal]] | None:
+        elegido = None
+        for giro in giros:
+            bloques_giro, clave_giro = probar(giro)
+            if not bloques_giro:
+                continue
+            # Más paneles, menos bloques fuera de medida y, a igualdad, el giro
+            # más cercano al norte.
+            clave = (clave_giro[0], clave_giro[1], -abs(_girar_180(giro - angulo_norte)))
+            if elegido is None or clave > elegido[0]:
+                elegido = (clave, giro, bloques_giro)
+        return elegido
+
+    # Con caminos guía, alinear con el terreno es alinear con esos caminos:
+    # es la única forma de que los bloques queden pegados a ellos.
+    terreno_elegido = mejor_giro(angulos_de_caminos([g for _, g in guias])) if guias else None
+    if terreno_elegido is None:
+        terreno_elegido = mejor_giro(angulos_del_terreno(terreno))
     paneles_norte = clave_norte[0]
     paneles_terreno = terreno_elegido[0][0] if terreno_elegido else 0
 
@@ -935,8 +1204,11 @@ def generar_layout(
         necesarios = math.ceil(parametros.capacidad_deseada_kwp * 1000 / panel.potencia_wp - _EPS)
         cabe = necesarios <= total_maximo
         if cabe:
+            guia_recortada = None
+            if guia is not None:
+                guia_recortada = rotate(guia.intersection(poligono_terreno), angulo, origin=(0, 0))
             mejor = _recortar_a_capacidad(
-                mejor, necesarios, L, lado_menor, parametros.paneles_ancho_minimo, sep_ancho
+                mejor, necesarios, L, lado_menor, parametros.paneles_ancho_minimo, sep_ancho, guia_recortada
             )
         else:
             advertencias.append(
@@ -952,6 +1224,10 @@ def generar_layout(
             instalada_kwp=round(instalada, 2),
             remanente_kwp=round(maxima_kwp - instalada, 2),
         )
+
+    advertencias.extend(
+        avisos_de_caminos(guias, mejor, angulo, poligono_terreno, largo_planta, max(separacion_eo, separacion_ns))
+    )
 
     # ─── Volver a coordenadas del terreno ────────────────────────
     bloques = []

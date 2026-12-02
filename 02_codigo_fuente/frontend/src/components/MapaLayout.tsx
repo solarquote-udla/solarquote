@@ -17,7 +17,7 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useEffect, useMemo, useRef } from "react";
 
-import type { Punto } from "@/types/api";
+import { ETIQUETAS_TIPO_CAMINO, TipoCamino, type Punto } from "@/types/api";
 import { corredor } from "@/utils/caminos";
 import { colorInversor } from "@/utils/inversores";
 import { crearMapaSatelital, iconoTexto } from "@/utils/mapaSatelital";
@@ -32,6 +32,8 @@ export interface BloqueMapa {
 export interface CaminoMapa {
   vertices: Punto[];
   nombre: string | null;
+  /** Interno o de mantenimiento: los bloques se pegan a él y va punteado en azul */
+  tipo?: TipoCamino;
 }
 
 export interface DibujoCamino {
@@ -146,9 +148,12 @@ export function MapaLayout({ ubicacion, orientacionNorte, terreno, caminos, bloq
     }
     for (const c of caminos) {
       if (c.vertices.length < 3) continue;
-      L.polygon(c.vertices.map(aGeo), { color: "#64748b", weight: 1, fillColor: GRIS_CAMINO, fillOpacity: 0.75 })
-        .bindTooltip(c.nombre ?? "Camino", { sticky: true })
-        .addTo(capa);
+      const guia = c.tipo !== undefined && c.tipo !== TipoCamino.ACCESO;
+      const estilo = guia
+        ? { color: "#0284c7", weight: 2, dashArray: "6 4", fillColor: "#bae6fd", fillOpacity: 0.75 }
+        : { color: "#64748b", weight: 1, fillColor: GRIS_CAMINO, fillOpacity: 0.75 };
+      const etiqueta = [c.nombre ?? "Camino", c.tipo ? ETIQUETAS_TIPO_CAMINO[c.tipo] : null].filter(Boolean).join(" · ");
+      L.polygon(c.vertices.map(aGeo), estilo).bindTooltip(etiqueta, { sticky: true }).addTo(capa);
     }
     for (const b of bloques) {
       const color = colorInversor(b.inversor).hex;

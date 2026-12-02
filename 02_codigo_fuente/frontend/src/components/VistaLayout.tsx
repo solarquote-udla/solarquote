@@ -46,6 +46,8 @@ export interface BloqueDibujo {
 interface Props {
   terreno: Punto[];
   caminos: Punto[][];
+  /** Por cada camino, si es interno o de mantenimiento (los bloques se pegan a él): va punteado */
+  caminosGuia?: boolean[];
   bloques: BloqueDibujo[];
   /** Grados del norte en sentido horario desde +Y. Null = sin definir. */
   orientacionNorte: number | null;
@@ -91,6 +93,7 @@ const MAX_LEYENDA = 6;
 export function VistaLayout({
   terreno,
   caminos,
+  caminosGuia,
   bloques,
   orientacionNorte,
   desactualizado,
@@ -167,9 +170,13 @@ export function VistaLayout({
 
           <polygon points={puntos(terreno)} className="fill-acero-50 stroke-acero-500" strokeWidth={2} vectorEffect="non-scaling-stroke" />
 
-          {caminos.map((c, i) => (
-            <polygon key={`c${i}`} points={puntos(c)} className="fill-acero-300/70 stroke-acero-500" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-          ))}
+          {caminos.map((c, i) =>
+            caminosGuia?.[i] ? (
+              <polygon key={`c${i}`} points={puntos(c)} data-guia="si" className="fill-sky-200/70 stroke-sky-600" strokeWidth={1.5} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
+            ) : (
+              <polygon key={`c${i}`} points={puntos(c)} className="fill-acero-300/70 stroke-acero-500" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            ),
+          )}
 
           <g opacity={desactualizado ? 0.35 : 1}>
             {bloques.map((b) => (
@@ -252,8 +259,13 @@ export function VistaLayout({
           </span>
         )}
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-sm bg-acero-300" /> Camino
+          <span className="inline-block h-3 w-3 rounded-sm bg-acero-300" /> {caminosGuia?.some(Boolean) ? "Camino de acceso" : "Camino"}
         </span>
+        {caminosGuia?.some(Boolean) && (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-3 w-3 rounded-sm border border-dashed border-sky-600 bg-sky-200" /> Camino interno o de mantenimiento
+          </span>
+        )}
       </div>
     </div>
   );
