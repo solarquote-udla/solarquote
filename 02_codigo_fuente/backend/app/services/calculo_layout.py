@@ -1113,11 +1113,9 @@ def generar_layout(
     ]
     guia = unary_union([g for _, g in guias]) if guias else None
 
-    if orientacion_norte is None:
-        advertencias.append(
-            "El terreno no tiene orientación del norte: se tomó la parte superior "
-            "del plano como norte. Defínela en la pestaña Terreno para un layout fiel."
-        )
+    # Sin orientación, el norte es la parte superior del plano. Desde el 1 de
+    # diciembre el Paso 1 arranca en 0° y no se avisa: el aviso salía en
+    # terrenos dibujados en el mapa, donde el norte ya está arriba.
     angulo_norte = orientacion_norte or 0.0
     medidas = {
         "largo_planta": largo_planta,
@@ -1168,25 +1166,13 @@ def generar_layout(
             "Se pidió alinear los bloques con el terreno, pero así no entra ningún bloque: se usó "
             "el norte. La orientación del layout queda como Norte."
         )
-    # La comparación entre orientaciones solo importa si se busca el máximo
-    # o si la capacidad pedida no entra (revisión del 30 de noviembre: con
-    # 200 kWp en un terreno de 1.200 paneles, el aviso solo confundía).
-    comparacion = None
+    # La comparación entre orientaciones no va en los avisos (revisión del 1
+    # de diciembre: repetía lo que dice la pantalla bajo el selector). Las
+    # cuentas siguen en el resultado (paneles_norte y paneles_terreno).
     if orientacion_usada == "terreno":
         angulo, mejor = terreno_elegido[1], terreno_elegido[2]
-        giro = _girar_180(angulo - angulo_norte)
-        comparacion = (
-            f"Bloques alineados con el terreno, girados {abs(giro):.1f}° respecto del norte: "
-            f"entran {paneles_terreno} paneles; siguiendo el norte entrarían {paneles_norte}."
-        )
     else:
         angulo, mejor = angulo_norte, bloques_norte
-        if paneles_terreno > paneles_norte:
-            comparacion = (
-                f"Alineando los bloques con el terreno entrarían {paneles_terreno} paneles, "
-                f"{paneles_terreno - paneles_norte} más que siguiendo el norte. Cámbialo en "
-                f"«Orientación de los bloques»."
-            )
 
     if not mejor:
         sugerencia = (
@@ -1229,8 +1215,6 @@ def generar_layout(
             remanente_kwp=round(maxima_kwp - instalada, 2),
         )
 
-    if comparacion and (capacidad is None or not capacidad.cabe):
-        advertencias.append(comparacion)
     advertencias.extend(
         avisos_de_caminos(guias, mejor, angulo, poligono_terreno, largo_planta, max(separacion_eo, separacion_ns))
     )

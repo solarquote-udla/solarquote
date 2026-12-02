@@ -6,6 +6,7 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { hayCambiosPendientes } from "@/hooks/useCambiosSinGuardar";
 import { TerrenoPage } from "@/pages/TerrenoPage";
 import * as proyectos from "@/services/proyectos";
 import * as terreno from "@/services/terreno";
@@ -46,9 +47,19 @@ describe("Paso 1: norte del plano", () => {
     expect(screen.queryByRole("button", { name: /^Norte/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Este/ })).toBeNull();
     expect(screen.queryByText("ORIENTACIÓN NORTE")).toBeNull();
-    // Sin definir: la flecha y la rosa del plano lo dicen
-    expect(flecha().getAttribute("aria-valuetext")).toBe("Sin definir");
-    expect(screen.getByTestId("norte-plano").textContent).toBe("N?");
+    // Un terreno guardado sin norte arranca con el norte arriba (0°), sin marcar cambios
+    expect(flecha().getAttribute("aria-valuetext")).toBe("0°");
+    expect(screen.getByTestId("norte-plano").textContent).toBe("N");
+    expect(hayCambiosPendientes()).toBe(false);
+  });
+
+  it("un proyecto nuevo también arranca con el norte arriba y lo guarda", async () => {
+    vi.mocked(proyectos.crearProyecto).mockResolvedValue(PROYECTO as never);
+    vi.mocked(terreno.crearTerreno).mockResolvedValue(TERRENO(rect(100, 60)) as never);
+    montar(<TerrenoPage />, "/generar", ["/generar"]);
+    await listo();
+    fireEvent.click(screen.getByRole("tab", { name: "Plano" }));
+    expect(grados()).toBe("0");
   });
 
   it("en el mapa no se pregunta el norte", async () => {
