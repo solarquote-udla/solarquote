@@ -39,6 +39,9 @@ describe("leerCoordenadas", () => {
     ["-1.065716 -80.652829", { latitud: -1.065716, longitud: -80.652829 }],
     ["-1,065716; -80,652829", { latitud: -1.065716, longitud: -80.652829 }],
     ["-1,065716 -80,652829", { latitud: -1.065716, longitud: -80.652829 }],
+    // Coma sin espacio entre dos números con punto decimal: es separador
+    ["-1.065716,-80.652829", { latitud: -1.065716, longitud: -80.652829 }],
+    ["-1, -80", { latitud: -1, longitud: -80 }],
     // Como lo muestra Google Maps
     [`1°03'54.9"S 80°39'08.4"W`, { latitud: -1.065250, longitud: -80.652333 }],
     [`0°21'00"N 78°07'30"O`, { latitud: 0.35, longitud: -78.125 }],
@@ -46,7 +49,8 @@ describe("leerCoordenadas", () => {
     expect(leerCoordenadas(texto)).toEqual(esperado);
   });
 
-  it.each(["Montecristi, Manabí", "Ibarra", "95, -80", "-1.06", "1, 2, 3", ""])("%j no son coordenadas", (texto) => {
+  // Revisión de Esteban: un solo número con coma decimal no se parte en dos ("0,19" no es 0 y 19)
+  it.each(["Montecristi, Manabí", "Ibarra", "95, -80", "-1.06", "1, 2, 3", "", "0,19", "1,5", "-0,2196", "-78,512", "-1.06,-80"])("%j no son coordenadas", (texto) => {
     expect(leerCoordenadas(texto)).toBeNull();
   });
 });

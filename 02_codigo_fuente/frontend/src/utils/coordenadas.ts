@@ -27,8 +27,9 @@ function desdeGms(parte: string): number | null {
  * diciembre: el buscador de direcciones no entiende coordenadas y llevaba
  * al lugar con nombre más cercano, a cientos de metros). Acepta lo que
  * copia Google Maps: "-1.065716, -80.652829" o "1°03'54.9\"S 80°39'08.4\"W";
- * también "-1,065716; -80,652829" o con un espacio. Devuelve null si el
- * texto no son dos coordenadas válidas.
+ * también "-1.065716,-80.652829", "-1,065716; -80,652829" o con un espacio.
+ * Devuelve null si el texto no son dos coordenadas válidas; un solo número
+ * con coma decimal ("0,19") no lo es.
  */
 export function leerCoordenadas(texto: string): { latitud: number; longitud: number } | null {
   const limpio = texto.trim();
@@ -41,12 +42,16 @@ export function leerCoordenadas(texto: string): { latitud: number; longitud: num
     longitud = desdeGms(gms[2]);
   } else {
     const numero = "(-?\\d{1,3}(?:[.,]\\d+)?)";
-    const conPunto = limpio.match(/^(-?\d{1,3}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)$/);
+    const conPunto = limpio.match(/^(-?\d{1,3}(?:\.\d+)?)(\s*,\s*|\s+)(-?\d{1,3}(?:\.\d+)?)$/);
+    // Una coma pegada a los dos números puede ser la coma decimal de un solo
+    // número ("0,19" no es latitud 0 y longitud 19, revisión de Esteban):
+    // sin espacio, la coma solo separa si los dos números traen punto decimal.
+    const ambigua = conPunto !== null && conPunto[2] === "," && !(conPunto[1].includes(".") && conPunto[3].includes("."));
     const conComa = limpio.match(new RegExp(`^${numero}\\s*;\\s*${numero}$`)) ?? limpio.match(new RegExp(`^${numero}\\s+${numero}$`));
-    const partes = conPunto ?? conComa;
+    const partes = conPunto && !ambigua ? [conPunto[1], conPunto[3]] : conComa ? [conComa[1], conComa[2]] : null;
     if (partes) {
-      latitud = Number(partes[1].replace(",", "."));
-      longitud = Number(partes[2].replace(",", "."));
+      latitud = Number(partes[0].replace(",", "."));
+      longitud = Number(partes[1].replace(",", "."));
     }
   }
 
