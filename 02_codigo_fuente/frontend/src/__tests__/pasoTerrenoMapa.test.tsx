@@ -25,7 +25,6 @@ const CON_UBICACION = { ...PROYECTO, latitud: PUNTO_DEL_MAPA.latitud, longitud: 
 
 const listo = () => screen.findByText("MEDIDAS DEL TERRENO");
 const boton = (texto: string | RegExp) => fireEvent.click(screen.getByRole("button", { name: texto }));
-const valor = (etiqueta: RegExp) => (screen.getByLabelText(etiqueta) as HTMLInputElement).value;
 const lados = () =>
   within(screen.getByRole("list", { name: "Medidas de los lados" }))
     .getAllByRole("textbox")
@@ -64,24 +63,22 @@ describe("Paso 1: terreno sobre el mapa", () => {
     expect(screen.getByTestId("lados-mapa").textContent).toBe("100 m | 60 m | 100 m | 60 m");
     expect(screen.queryByLabelText(/^Ancho \(m\)/)).toBeNull();
     expect(lados()).toEqual(["100", "60", "100", "60"]);
-    expect(screen.getAllByText("90°")).toHaveLength(4);
-    // En el mapa el norte no se pregunta; en el plano queda en 0°, arriba
-    expect(screen.queryByText("¿Hacia dónde apunta el norte en tu plano?")).toBeNull();
+    // Sin marcas de "90°" junto a los lados (revisión del 2 de diciembre)
+    expect(screen.queryByText("90°")).toBeNull();
+    // El norte no se pregunta: el plano lo muestra arriba
     fireEvent.click(screen.getByRole("tab", { name: "Plano" }));
-    expect(valor(/^Grados/)).toBe("0");
+    expect(screen.queryByText(/apunta el norte/)).toBeNull();
     expect(screen.getByTestId("norte-plano").dataset.grados).toBe("0");
   });
 
-  it("sin ajuste a 90° el punto queda donde se marcó", async () => {
+  it("no hay casilla de 90°: las esquinas casi rectas se enderezan siempre", async () => {
     montar(<TerrenoPage />, "/generar", ["/generar"]);
     await listo();
-
-    fireEvent.click(screen.getByLabelText("Ajustar a 90°"));
+    expect(screen.queryByLabelText("Ajustar a 90°")).toBeNull();
     boton("Dibujar terreno en el mapa");
     for (let i = 0; i < 4; i++) boton("CLIC DIBUJO");
     boton("Cerrar contorno");
-
-    expect(lados()[1]).toBe("60.02");
+    expect(lados()[1]).toBe("60");
   });
 
   it("cancelar el dibujo no cambia el terreno", async () => {

@@ -460,6 +460,20 @@ def test_filtros_del_listado_de_usuarios(api, db):
     assert nombres(estado="inactivo") >= {"Operario Retirado"}
 
 
+def test_listado_no_se_cae_por_un_correo_viejo_que_ya_no_valida(api, db):
+    # Un correo con un dominio de uso especial (por ejemplo, sembrado por un
+    # script antiguo o una migración, antes de que se validara igual que el
+    # resto de la API) no debe tumbar la lista completa de usuarios.
+    gerente = crear_usuario(db)
+    crear_usuario(db, nombre="Cuenta Vieja", email="cuenta-vieja@local.test")
+    sesion = cabecera(gerente)
+
+    r = api.get("/api/usuarios", headers=sesion)
+
+    assert r.status_code == 200
+    assert "cuenta-vieja@local.test" in {u["email"] for u in r.json()}
+
+
 def test_sin_acceso_total_no_se_puede_tocar_a_un_gerente(api, db):
     gerente = crear_usuario(db)
     # Puede administrar al personal de producción porque tiene sus mismos permisos
