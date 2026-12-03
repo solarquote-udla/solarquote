@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PlantaCotizacion } from "@/components/PlantaCotizacion";
 import * as servicio from "@/services/planta";
 import type { PlantaCotizacion as Planta } from "@/services/planta";
+import { TipoCamino } from "@/types/api";
 
 import { rect, TERRENO } from "./utilidades";
 
@@ -109,5 +110,18 @@ describe("Planta del proyecto en el historial", () => {
     abrir(new Error("red"));
 
     expect(await screen.findByText("No se pudo cargar la planta del proyecto.")).toBeTruthy();
+  });
+
+  it("distingue el camino de acceso del interno o de mantenimiento, como en el Paso 3", async () => {
+    const caminos = [
+      { clave: "a", nombre: null, tipo: TipoCamino.ACCESO, vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] },
+      { clave: "b", nombre: null, tipo: TipoCamino.MANTENIMIENTO, vertices: [[2, 0], [3, 0], [3, 1], [2, 1]] },
+    ];
+    const { container } = abrir({ ...PLANTA, terreno: TERRENO(rect(100, 60), caminos) as never });
+
+    await screen.findByText("96 (62,4 kWp)");
+    expect(container.querySelectorAll('polygon[data-guia="si"]')).toHaveLength(1);
+    expect(screen.getByText("Camino de acceso")).toBeTruthy();
+    expect(screen.getByText("Camino interno o de mantenimiento")).toBeTruthy();
   });
 });
