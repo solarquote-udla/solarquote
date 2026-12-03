@@ -30,6 +30,18 @@ TOLERANCIA_AREA = 0.01
 # Mínimo de vértices para que una figura cerrada encierre superficie.
 MIN_VERTICES = 3
 
+# Cota práctica de tamaño: la finca más grande de referencia (Envasur)
+# tiene 0,59 ha; Ecuahielos, unas pocas. 100 ha ya es muchísimo más que
+# cualquier proyecto real. Sin este tope, un cuadrado de 40 × 40 km
+# (centrado en el origen, así que cada coordenada por separado sigue
+# dentro de rangos razonables) pasaba la validación igual y el Paso 3
+# agotaba la memoria del proceso al intentar teselarlo con paneles.
+AREA_MAXIMA_M2 = 1_000_000  # 100 ha
+# Lado máximo del rectángulo que encierra la figura. Cubre el caso de
+# una franja muy angosta y muy larga: su área puede ser chica, pero el
+# tiling de todas formas recorre esa extensión completa.
+LADO_MAXIMO_M = 2_000
+
 
 class GeometriaInvalida(ValueError):
     """
@@ -84,6 +96,21 @@ def _a_poligono(vertices: list[list[float]], etiqueta: str) -> Polygon:
         raise GeometriaInvalida(
             f"{etiqueta} se cruza consigo mismo. Revisa el orden de los "
             f"vértices: deben recorrer el contorno sin saltos."
+        )
+
+    # Demasiado grande para ser un terreno o un camino real: ver el
+    # comentario de AREA_MAXIMA_M2 y LADO_MAXIMO_M arriba.
+    minx, miny, maxx, maxy = poligono.bounds
+    lado_mayor = max(maxx - minx, maxy - miny)
+    if lado_mayor > LADO_MAXIMO_M:
+        raise GeometriaInvalida(
+            f"{etiqueta} es demasiado grande: mide {lado_mayor / 1000:.1f} km "
+            f"en su lado más largo; el máximo es {LADO_MAXIMO_M / 1000:.0f} km."
+        )
+    if poligono.area > AREA_MAXIMA_M2:
+        raise GeometriaInvalida(
+            f"{etiqueta} es demasiado grande: tiene {poligono.area / 10_000:.1f} ha; "
+            f"el máximo es {AREA_MAXIMA_M2 / 10_000:.0f} ha."
         )
 
     return poligono
