@@ -14,8 +14,16 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.models.terreno import TipoCamino
 from app.services.geometria import MIN_VERTICES, GeometriaInvalida, validar_poligono
 
+# Cada coordenada (x o y), en metros, acotada a ±20 km del origen local:
+# ninguna finca real pasa de eso, y sin este límite un dígito de más al
+# escribir una coordenada a mano (o un plano topográfico mal leído) crea
+# un "terreno" de miles de km² que no revienta al guardarlo, pero sí al
+# generar el layout — tiling de paneles sobre esa área agota la memoria
+# del proceso y no responde (visto con un vértice en 999 999 999).
+LIMITE_COORDENADA_M = 20_000
+Coordenada = Annotated[float, Field(ge=-LIMITE_COORDENADA_M, le=LIMITE_COORDENADA_M)]
 # Un vértice es exactamente [x, y] en metros.
-Vertice = Annotated[list[float], Field(min_length=2, max_length=2)]
+Vertice = Annotated[list[Coordenada], Field(min_length=2, max_length=2)]
 
 # Límite superior de vértices. No hay razón técnica para un tope tan
 # alto; existe para que un cliente defectuoso no envíe un polígono de
