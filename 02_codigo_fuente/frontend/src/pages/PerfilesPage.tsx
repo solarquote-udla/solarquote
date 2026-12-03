@@ -339,7 +339,7 @@ export function PerfilesPage() {
                   </label>
                 </div>
 
-                {soloLectura && (
+                {(perfil?.acceso_total ?? false) && (
                   <p className="mt-4 rounded-lg border border-solar-200 bg-solar-50 px-4 py-3 text-sm text-solar-800">
                     Acceso total: tiene todas las opciones, incluidas las que se agreguen en el futuro. Este perfil no
                     se puede modificar.
