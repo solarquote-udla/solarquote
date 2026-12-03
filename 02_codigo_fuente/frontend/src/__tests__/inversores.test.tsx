@@ -182,6 +182,22 @@ describe("Paso 2: varios inversores", () => {
     expect(screen.getByText("87,4 % = 1.485,37 m² ÷ 1.700 m²")).toBeTruthy();
   });
 
+  it("la ocupación se calcula con la superficie que se ve, no con la exacta", async () => {
+    vi.mocked(terreno.obtenerTerreno).mockResolvedValueOnce({
+      ...TERRENO(rect(100, 100)),
+      areas: { area_bruta: 9, area_caminos: 0, area_util: 9 },
+    } as never);
+    paso2();
+    await screen.findByText("Panel solar");
+    // Como el caso de Esteban: 100 kWp con panel de 700 Wp = 143 paneles
+    const textos = screen.getAllByRole("textbox");
+    ["100", "A", "B", "700", "2278", "1134", "52", "43"].forEach((v, i) => fireEvent.change(textos[i], { target: { value: v } }));
+    // 143 × 2,278 × 1,134 = 369,405 m², que se muestra como 369,41.
+    // Con la exacta saldría 4.104,5 %; con la que se ve, 369,41 ÷ 9 × 100 = 4.104,56 → 4.104,6 %
+    expect(screen.getByText("369,41 m² = 143 × 2,278 m × 1,134 m")).toBeTruthy();
+    expect(screen.getByText("4.104,6 % = 369,41 m² ÷ 9 m²")).toBeTruthy();
+  });
+
   it("una cuenta exacta no dice que se redondeó", async () => {
     vi.mocked(terreno.obtenerTerreno).mockResolvedValueOnce({
       ...TERRENO(rect(100, 100)),

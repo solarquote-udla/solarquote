@@ -332,6 +332,20 @@ function cuentaPaneles(paneles: number, kwp: number, wp: number): string {
   return Math.abs(exacto - paneles) < 1e-9 ? cuenta : `${cuenta} = ${numero(exacto, 2)}, hacia arriba`;
 }
 
+/** Redondeo a 2 decimales, el mismo con que se muestran las superficies. */
+const dosDecimales = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * "Ocupación" con su cuenta, hecha con las mismas superficies que se ven
+ * en pantalla (redondeadas a 2 decimales): así la calculadora da el mismo
+ * décimo (revisión de Esteban del #125).
+ */
+function cuentaOcupacion(areaPanelesM2: number, areaTerrenoM2: number): string {
+  const paneles = dosDecimales(areaPanelesM2);
+  const terreno = dosDecimales(areaTerrenoM2);
+  return `${numero((paneles / terreno) * 100, 1)} % = ${numero(paneles, 2)} m² ÷ ${numero(terreno, 2)} m²`;
+}
+
 export function EquipoPage() {
   const { proyectoId: parametro } = useParams();
   const proyectoId = Number(parametro);
@@ -813,10 +827,7 @@ export function EquipoPage() {
                   valor={`${numero(ocupacion.areaPanelesM2, 2)} m² = ${numero(ocupacion.paneles, 0)} × ${numero((largoMm ?? 0) / 1000, 3)} m × ${numero((anchoMm ?? 0) / 1000, 3)} m`}
                 />
                 <Fila nombre="Área útil del terreno" valor={`${numero(ocupacion.areaTerrenoM2, 2)} m²`} />
-                <Fila
-                  nombre="Ocupación"
-                  valor={`${numero(ocupacion.porcentaje, 1)} % = ${numero(ocupacion.areaPanelesM2, 2)} m² ÷ ${numero(ocupacion.areaTerrenoM2, 2)} m²`}
-                />
+                <Fila nombre="Ocupación" valor={cuentaOcupacion(ocupacion.areaPanelesM2, ocupacion.areaTerrenoM2)} />
               </dl>
               {ocupacion.cabe ? (
                 <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
