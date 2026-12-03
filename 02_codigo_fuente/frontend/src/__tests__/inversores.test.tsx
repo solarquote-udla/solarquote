@@ -167,6 +167,33 @@ describe("Paso 2: varios inversores", () => {
     else expect(screen.queryByText("¿Caben en el terreno?")).toBeNull();
   });
 
+  it("«¿Caben en el terreno?»: cada cuenta coincide con la calculadora y dice si se redondeó", async () => {
+    vi.mocked(terreno.obtenerTerreno).mockResolvedValueOnce({
+      ...TERRENO(rect(100, 100)),
+      areas: { area_bruta: 1700, area_caminos: 0, area_util: 1700 },
+    } as never);
+    paso2();
+    await screen.findByText("Panel solar");
+    llenarPanel("316");
+    // 316.000 ÷ 550 = 574,55: no se instala medio panel, se redondea hacia arriba
+    expect(screen.getByText("575 = 316 kWp × 1.000 ÷ 550 Wp = 574,55, hacia arriba")).toBeTruthy();
+    // 575 × 2,278 × 1,134 = 1.485,37 m²
+    expect(screen.getByText("1.485,37 m² = 575 × 2,278 m × 1,134 m")).toBeTruthy();
+    expect(screen.getByText("87,4 % = 1.485,37 m² ÷ 1.700 m²")).toBeTruthy();
+  });
+
+  it("una cuenta exacta no dice que se redondeó", async () => {
+    vi.mocked(terreno.obtenerTerreno).mockResolvedValueOnce({
+      ...TERRENO(rect(100, 100)),
+      areas: { area_bruta: 1000, area_caminos: 0, area_util: 1000 },
+    } as never);
+    paso2();
+    await screen.findByText("Panel solar");
+    // 330 kWp ÷ 550 Wp = 600 exacto
+    llenarPanel("330");
+    expect(screen.getByText("600 = 330 kWp × 1.000 ÷ 550 Wp")).toBeTruthy();
+  });
+
   it("el inversor es obligatorio: sin sus datos no se guarda", async () => {
     paso2();
     await screen.findByText("Panel solar");

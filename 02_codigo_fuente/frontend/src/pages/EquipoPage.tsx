@@ -321,6 +321,17 @@ function resumenInversores(inversores: FormInversor[]): string {
 }
 
 
+/**
+ * "Paneles necesarios" con su cuenta. Si kWp × 1.000 ÷ Wp no da exacto,
+ * muestra el resultado y que se redondea hacia arriba (no se instala
+ * medio panel), para que la cuenta coincida con la calculadora.
+ */
+function cuentaPaneles(paneles: number, kwp: number, wp: number): string {
+  const cuenta = `${numero(paneles, 0)} = ${numero(kwp, 3)} kWp × 1.000 ÷ ${numero(wp, 1)} Wp`;
+  const exacto = (kwp * 1000) / wp;
+  return Math.abs(exacto - paneles) < 1e-9 ? cuenta : `${cuenta} = ${numero(exacto, 2)}, hacia arriba`;
+}
+
 export function EquipoPage() {
   const { proyectoId: parametro } = useParams();
   const proyectoId = Number(parametro);
@@ -795,16 +806,17 @@ export function EquipoPage() {
               <h2 className="text-sm font-semibold text-acero-700">¿Caben en el terreno?</h2>
               {/* Cada número con su cuenta (revisión con Anita del 1 de diciembre) */}
               <dl className="mt-3 space-y-2">
-                <Fila
-                  nombre="Paneles necesarios"
-                  valor={`${numero(ocupacion.paneles, 0)} = ${numero(objetivoKwp ?? 0, 1)} kWp × 1.000 ÷ ${numero(potenciaPanel ?? 0, 0)} Wp`}
-                />
+                {/* Cada "=" se puede rehacer con calculadora: si hubo redondeo, se dice (revisión de Esteban del #125) */}
+                <Fila nombre="Paneles necesarios" valor={cuentaPaneles(ocupacion.paneles, objetivoKwp ?? 0, potenciaPanel ?? 0)} />
                 <Fila
                   nombre="Superficie de los paneles"
-                  valor={`${numero(ocupacion.areaPanelesM2, 0)} m² = ${numero(ocupacion.paneles, 0)} × ${numero((largoMm ?? 0) / 1000, 3)} m × ${numero((anchoMm ?? 0) / 1000, 3)} m`}
+                  valor={`${numero(ocupacion.areaPanelesM2, 2)} m² = ${numero(ocupacion.paneles, 0)} × ${numero((largoMm ?? 0) / 1000, 3)} m × ${numero((anchoMm ?? 0) / 1000, 3)} m`}
                 />
-                <Fila nombre="Área útil del terreno" valor={`${numero(ocupacion.areaTerrenoM2, 0)} m²`} />
-                <Fila nombre="Ocupación" valor={`${numero(ocupacion.porcentaje, 0)} %`} />
+                <Fila nombre="Área útil del terreno" valor={`${numero(ocupacion.areaTerrenoM2, 2)} m²`} />
+                <Fila
+                  nombre="Ocupación"
+                  valor={`${numero(ocupacion.porcentaje, 1)} % = ${numero(ocupacion.areaPanelesM2, 2)} m² ÷ ${numero(ocupacion.areaTerrenoM2, 2)} m²`}
+                />
               </dl>
               {ocupacion.cabe ? (
                 <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
