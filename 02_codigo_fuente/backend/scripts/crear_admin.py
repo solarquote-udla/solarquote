@@ -20,7 +20,7 @@ from pathlib import Path
 # Permite importar `app` cuando se ejecuta el script directamente
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from pydantic import TypeAdapter, ValidationError  # noqa: E402
+from pydantic import EmailStr, TypeAdapter, ValidationError  # noqa: E402
 
 from app.core.database import SessionLocal  # noqa: E402
 from app.core.permisos import CLAVE_GERENTE_GENERAL  # noqa: E402
@@ -42,8 +42,16 @@ def main() -> int:
     if password != confirmacion:
         print("\nError: Las contraseñas no coinciden.")
         return 1
-    if len(nombre) < 2 or "@" not in email:
-        print("\nError: Nombre o correo inválidos.")
+    if len(nombre) < 2:
+        print("\nError: Nombre inválido.")
+        return 1
+    try:
+        TypeAdapter(EmailStr).validate_python(email)
+    except ValidationError as exc:
+        # La misma regla que usa el resto de la API (POST /api/usuarios): si
+        # no se valida aquí, el correo queda guardado pero la API no puede
+        # volver a leerlo (ver UsuarioLeer.email).
+        print(f"\nError: Correo inválido: {exc.errors()[0]['msg']}")
         return 1
     try:
         TypeAdapter(PasswordNueva).validate_python(password)
