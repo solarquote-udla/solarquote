@@ -13,7 +13,7 @@ import { VistaLayout } from "@/components/VistaLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { obtenerPlanta } from "@/services/planta";
 import type { PlantaCotizacion as Planta } from "@/services/planta";
-import { Permiso } from "@/types/api";
+import { Permiso, TipoCamino } from "@/types/api";
 import { formatearArea } from "@/utils/geometria";
 
 const numero = new Intl.NumberFormat("es-EC", { maximumFractionDigits: 2 });
@@ -75,6 +75,7 @@ export function PlantaCotizacion({ cotizacionId }: { cotizacionId: number }) {
             <VistaLayout
               terreno={terreno.vertices}
               caminos={terreno.caminos.map((c) => c.vertices)}
+              caminosGuia={terreno.caminos.map((c) => c.tipo !== TipoCamino.ACCESO)}
               bloques={(layout?.bloques ?? []).map((b, i) => ({ ...b, clave: i }))}
               orientacionNorte={terreno.orientacion_norte}
               inversores={Math.max(layout?.inversores.length ?? 1, 1)}
