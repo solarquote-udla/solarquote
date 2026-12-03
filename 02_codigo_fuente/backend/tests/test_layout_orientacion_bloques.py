@@ -122,18 +122,16 @@ def test_terreno_girado_alineado_entra_como_el_recto():
         assert _paralelo_o_perpendicular(_angulo_lado(b.vertices[0], b.vertices[1]), lado)
 
 
-def test_siguiendo_el_norte_avisa_si_alineado_entran_mas():
+def test_la_comparacion_de_orientaciones_va_en_el_resultado_y_no_en_los_avisos():
+    """Revisión del 1 de diciembre: el aviso repetía lo que dice la pantalla bajo el selector."""
     terreno = _girado(rectangulo(100, 60), 30)
-    r = generar_layout(terreno, [], PANEL_PLANO, ParametrosLayout(paneles_ancho=24), orientacion_norte=0)
-    assert r.orientacion_bloques == "norte"
-    assert r.paneles_terreno > r.paneles_norte
-    assert any("Alineando los bloques con el terreno entrarían" in a for a in r.advertencias)
-
-
-def test_alineado_avisa_cuanto_se_giro_y_cuanto_entra_al_norte():
-    terreno = _girado(rectangulo(100, 60), 30)
-    r = generar_layout(terreno, [], PANEL_PLANO, ParametrosLayout(paneles_ancho=24), orientacion_norte=0, orientacion_bloques="terreno")
-    assert any("Bloques alineados con el terreno, girados" in a and "siguiendo el norte entrarían" in a for a in r.advertencias)
+    norte = generar_layout(terreno, [], PANEL_PLANO, ParametrosLayout(paneles_ancho=24), orientacion_norte=0)
+    alineado = generar_layout(terreno, [], PANEL_PLANO, ParametrosLayout(paneles_ancho=24), orientacion_norte=0, orientacion_bloques="terreno")
+    assert norte.orientacion_bloques == "norte" and alineado.orientacion_bloques == "terreno"
+    assert norte.paneles_terreno > norte.paneles_norte
+    assert alineado.paneles_terreno == norte.paneles_terreno and alineado.paneles_norte == norte.paneles_norte
+    for r in (norte, alineado):
+        assert not any("entrarían" in a or "Bloques alineados" in a for a in r.advertencias)
 
 
 def test_a_igualdad_de_paneles_elige_el_giro_mas_cercano_al_norte():
@@ -303,18 +301,10 @@ def test_layout_con_la_huella_anterior_sigue_al_dia(api, proyecto, db):
     assert api.get(f"/api/proyectos/{pid}/layout", headers=h).json()["desactualizado"] is True
 
 
-def test_la_comparacion_de_orientaciones_solo_sale_si_importa(api, proyecto):
-    """Revisión del 30 de noviembre: con una capacidad que entra de sobra, comparar orientaciones solo confunde."""
+def test_api_la_comparacion_de_orientaciones_esta_en_la_respuesta_y_no_en_los_avisos(api, proyecto):
+    """Revisión del 1 de diciembre: la pantalla la muestra bajo el selector solo cuando importa; en los avisos, nunca."""
     pid, h = proyecto
-    maximo = api.post(f"/api/proyectos/{pid}/layout", headers=h, json=PARAMETROS).json()
-    assert any(a.startswith("Alineando los bloques con el terreno entrarían") for a in maximo["advertencias"])
-
-    con_capacidad = api.post(f"/api/proyectos/{pid}/layout", headers=h, json={**PARAMETROS, "capacidad_deseada_kwp": 20}).json()
-    assert con_capacidad["capacidad"]["cabe"] is True
-    assert not any("entrarían" in a for a in con_capacidad["advertencias"])
-    # La cuenta sigue en la respuesta, por si se quiere mostrar
-    assert con_capacidad["paneles_por_orientacion"]["terreno"] > con_capacidad["paneles_por_orientacion"]["norte"]
-
-    no_entra = api.post(f"/api/proyectos/{pid}/layout", headers=h, json={**PARAMETROS, "capacidad_deseada_kwp": 100000}).json()
-    assert no_entra["capacidad"]["cabe"] is False
-    assert any(a.startswith("Alineando los bloques con el terreno entrarían") for a in no_entra["advertencias"])
+    for capacidad in (None, 20, 100000):
+        r = api.post(f"/api/proyectos/{pid}/layout", headers=h, json={**PARAMETROS, "capacidad_deseada_kwp": capacidad}).json()
+        assert not any("entrarían" in a or "Bloques alineados" in a for a in r["advertencias"])
+        assert r["paneles_por_orientacion"]["terreno"] > r["paneles_por_orientacion"]["norte"]

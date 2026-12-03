@@ -61,6 +61,8 @@ import {
   type Coordenadas,
 } from "@/utils/terrenoMapa";
 
+/** Norte arriba del plano y del mapa: el valor de un terreno nuevo o guardado sin norte. */
+const NORTE_INICIAL = "0";
 const BOTON =
   "rounded-lg border border-acero-300 bg-superficie px-3 py-1.5 text-sm text-acero-700 transition hover:bg-acero-100 disabled:cursor-not-allowed disabled:opacity-40";
 const CAMPO_BASE =
@@ -183,7 +185,9 @@ export function TerrenoPage() {
   // ─── Estado de edición ───────────────────────────────
   const [datos, setDatos] = useState<DatosProyecto>(DATOS_VACIOS);
   const [vertices, setVertices] = useState<Punto[]>([]);
-  const [orientacion, setOrientacion] = useState("");
+  // El norte arranca arriba (0°): sin definir, el layout lo tomaba igual y
+  // avisaba en cada terreno dibujado en el mapa (revisión del 1 de diciembre)
+  const [orientacion, setOrientacion] = useState(NORTE_INICIAL);
   const [notas, setNotas] = useState("");
   const [dimensiones, setDimensiones] = useState({ ancho: "", largo: "" });
   const [verCoordenadas, setVerCoordenadas] = useState(false);
@@ -214,7 +218,7 @@ export function TerrenoPage() {
   const cargarEnEditor = useCallback((terreno: Terreno | null) => {
     setGuardado(terreno);
     setVertices(terreno?.vertices ?? []);
-    setOrientacion(terreno?.orientacion_norte != null ? String(terreno.orientacion_norte) : "");
+    setOrientacion(terreno?.orientacion_norte != null ? String(terreno.orientacion_norte) : NORTE_INICIAL);
     setNotas(terreno?.notas ?? "");
     setDimensiones({ ancho: "", largo: "" });
     const ext = extension(terreno?.vertices ?? []);
@@ -259,7 +263,7 @@ export function TerrenoPage() {
       JSON.stringify([vertices, orientacion.trim(), notas.trim()]) !==
       JSON.stringify([
         guardado?.vertices ?? [],
-        guardado?.orientacion_norte != null ? String(guardado.orientacion_norte) : "",
+        guardado?.orientacion_norte != null ? String(guardado.orientacion_norte) : NORTE_INICIAL,
         guardado?.notas ?? "",
       ]),
     [vertices, orientacion, notas, guardado],

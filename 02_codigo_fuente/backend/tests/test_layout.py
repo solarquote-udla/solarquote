@@ -316,10 +316,13 @@ def test_inclinacion_reduce_el_largo_en_planta():
 # ─── Advertencias y errores ─────────────────────────────────────────
 
 
-def test_advierte_sin_orientacion_y_no_pide_latitud():
-    r = generar_layout(rectangulo(100, 60), [], PANEL_PLANO, ParametrosLayout(paneles_ancho=24))
-    texto = " ".join(r.advertencias)
-    assert "orientación del norte" in texto
+def test_sin_orientacion_usa_el_norte_arriba_sin_avisar():
+    """Revisión del 1 de diciembre: el aviso salía en terrenos dibujados en el mapa, donde el norte ya está arriba."""
+    sin = generar_layout(rectangulo(100, 60), [], PANEL_PLANO, ParametrosLayout(paneles_ancho=24))
+    con = generar_layout(rectangulo(100, 60), [], PANEL_PLANO, ParametrosLayout(paneles_ancho=24), orientacion_norte=0)
+    assert [b.vertices for b in sin.bloques] == [b.vertices for b in con.bloques]
+    texto = " ".join(sin.advertencias)
+    assert "orientación del norte" not in texto
     assert "latitud" not in texto
 
 
