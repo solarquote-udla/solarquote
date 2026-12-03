@@ -110,12 +110,9 @@ class ConfiguracionEquipoGuardar(BaseModel):
         description="Inclinación de la estructura, en grados. Por defecto 7,5°, el de los soportes A y V (ficha Hex001)",
     )
     inversores: list[Inversor] = Field(
-        default_factory=list,
+        min_length=1,
         max_length=MAX_INVERSORES,
-        description=(
-            "Opcional (revisión del 2 de diciembre): no cambian la cotización de la estructura. "
-            "En orden: el primero es el Inversor 1"
-        ),
+        description="En orden: el primero es el Inversor 1",
     )
     potencia_objetivo_kwp: float | None = Field(
         default=None,

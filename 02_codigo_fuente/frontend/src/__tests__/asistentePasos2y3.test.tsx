@@ -143,7 +143,7 @@ describe("Paso 2", () => {
     await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
     expect(await screen.findByText("Configuración guardada.")).toBeTruthy();
     // Con la configuración guardada ya no se pide guardar para ver los resultados
-    expect(screen.queryByText(/Guarda la configuración para ver/)).toBeNull();
+    expect(screen.queryByText(/Al guardar se calcula cuántos paneles van/)).toBeNull();
   });
 });
 

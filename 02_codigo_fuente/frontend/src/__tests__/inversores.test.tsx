@@ -65,7 +65,7 @@ const tarjeta = (n: number) => screen.getByLabelText(`Inversor ${n}`);
 const camposDe = (n: number) => within(tarjeta(n)).getAllByRole("textbox");
 const escribir = (campo: HTMLElement, valor: string) => fireEvent.change(campo, { target: { value: valor } });
 
-/** Potencia objetivo (va primero, aparte de los inversores) y panel (7 campos; el ángulo es fijo), en el orden de la pantalla. */
+/** Potencia objetivo (va primero, aparte de los inversores) y panel (7 campos; el ángulo ya viene en 7,5), en el orden de la pantalla. */
 function llenarPanel(objetivo = "") {
   const textos = screen.getAllByRole("textbox");
   [objetivo, "A", "B", "550", "2278", "1134", "52", "43"].forEach((v, i) => escribir(textos[i], v));
@@ -120,11 +120,14 @@ describe("Paso 2: varios inversores", () => {
     llenarInversor(1);
 
     // 316 kWp ÷ 550 Wp = 575 paneles (316,25 kWp) para 160 kW: relación 1,98; se sugieren 2
-    // El cálculo técnico a la vista (revisión con Anita del 1 de diciembre)
+    // El cálculo técnico a la vista, explicado en palabras sencillas (revisión con Anita del 1 de diciembre)
     const caja = screen.getByLabelText("Relación DC/AC");
     expect(caja.textContent).toContain("Relación DC/AC = 316,3 kWp ÷ 160 kW = 1,98");
-    expect(caja.textContent).toContain("Más de 1,3: en las horas de más sol los inversores recortan la producción.");
-    expect(caja.textContent).toContain("316,3 kWp ÷ (160 kW × 1,3) = 1,52");
+    expect(caja.textContent).toContain(
+      "Mayor que 1,3: en las horas de más sol los paneles producen más de lo que los inversores pueden convertir, y esa parte se pierde (recorte).",
+    );
+    expect(caja.textContent).toContain("Inversores sugeridos con el modelo del inversor 1 (160 kW):");
+    expect(caja.textContent).toContain("Por potencia, con la relación máxima de 1,3: 316,3 kWp ÷ (160 kW × 1,3) = 1,52");
     expect(caja.textContent).toContain("Se toma el mayor, redondeado hacia arriba: 2.");
     expect(screen.queryByText("Ver cálculo")).toBeNull();
     // El terreno de prueba tiene 1 m² útil: avisa que no caben, con la cuenta
@@ -139,7 +142,9 @@ describe("Paso 2: varios inversores", () => {
     ]);
     expect(screen.queryByText("Usar 2 inversores")).toBeNull();
     // 316,3 kWp para 320 kW: los inversores sobran un poco
-    expect(screen.getByText("Menos de 1: los inversores tienen más potencia que los paneles.")).toBeTruthy();
+    expect(
+      screen.getByText("Menor que 1: los inversores tienen más potencia que los paneles. No se pierde energía y queda margen para agregar paneles."),
+    ).toBeTruthy();
     expect(screen.queryByText(/^Sugerencia:/)).toBeNull();
     // Mitad de los paneles para cada uno
     expect(within(tarjeta(1)).getByText("~288 paneles")).toBeTruthy();
@@ -162,14 +167,13 @@ describe("Paso 2: varios inversores", () => {
     else expect(screen.queryByText("¿Caben en el terreno?")).toBeNull();
   });
 
-  it("los inversores son opcionales: sin datos se guarda la lista vacía", async () => {
-    vi.mocked(equipo.guardarEquipo).mockResolvedValue({ ...CONFIG(1), inversores: [] } as never);
+  it("el inversor es obligatorio: sin sus datos no se guarda", async () => {
     paso2();
     await screen.findByText("Panel solar");
     llenarPanel("316");
-    expect(screen.getByText("INVERSORES (OPCIONAL)")).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
-    expect(vi.mocked(equipo.guardarEquipo).mock.calls[0][1].inversores).toEqual([]);
+    expect(equipo.guardarEquipo).not.toHaveBeenCalled();
+    expect(screen.getByText("INVERSORES CONFIGURADOS")).toBeTruthy();
   });
 
   it("el ángulo de montaje viene en 7,5° y se puede cambiar, con validación", async () => {
@@ -188,11 +192,31 @@ describe("Paso 2: varios inversores", () => {
     expect(vi.mocked(equipo.guardarEquipo).mock.calls[0][1].angulo_montaje).toBe(10);
   });
 
-  it("los datos eléctricos del inversor van plegados si están vacíos", async () => {
+  it("con los datos eléctricos, muestra de dónde salen los paneles por string y las entradas", async () => {
+    vi.mocked(equipo.obtenerEquipo).mockResolvedValueOnce({
+      ...CONFIG(1),
+      inversores: [{ ...INVERSOR, vmax_v: 1100, vmin_v: 200, mppts: 6, strings_por_mppt: 2 }],
+      potencia_objetivo_kwp: 316,
+      calculos: { ...CONFIG(1).calculos, strings: [{ compatible: true, paneles_min: 5, paneles_max: 21, motivo: null }] },
+    } as never);
     paso2();
     await screen.findByText("Panel solar");
-    const detalle = screen.getByText("Datos eléctricos (opcional)").closest("details") as HTMLDetailsElement;
-    expect(detalle.open).toBe(false);
+    // 200 V ÷ 43 V = 4,65 (hacia arriba, 5) y 1.100 V ÷ 52 V = 21,15 (hacia abajo, 21)
+    expect(
+      await screen.findByText(
+        "Cada string lleva de 5 a 21 paneles en serie. Mínimo: 200 V ÷ 43 V = 4,65, hacia arriba. Máximo: 1.100 V ÷ 52 V = 21,15, hacia abajo.",
+      ),
+    ).toBeTruthy();
+    // 316 kWp ÷ 580 Wp = 545 paneles; cada inversor admite 6 × 2 × 21 = 252
+    expect(screen.getByLabelText("Relación DC/AC").textContent).toContain(
+      "Por entradas: 545 paneles ÷ 252 paneles por inversor (6 MPPT × 2 strings × 21 paneles) = 2,16",
+    );
+  });
+
+  it("los datos eléctricos dicen para qué sirven", async () => {
+    paso2();
+    await screen.findByText("Panel solar");
+    expect(screen.getByText(/Con los voltajes se calcula cuántos paneles van en serie en cada string/)).toBeTruthy();
   });
 
   it("guarda la lista de inversores y la potencia objetivo", async () => {
@@ -255,10 +279,10 @@ describe("Paso 2: varios inversores", () => {
     ]);
   });
 
-  it("quitar un inversor con datos pide confirmación; como son opcionales, se pueden quitar todos", async () => {
+  it("quitar un inversor con datos pide confirmación; el único no se puede quitar", async () => {
     paso2();
     await screen.findByText("Panel solar");
-    expect((screen.getByLabelText("Quitar inversor 1") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByLabelText("Quitar inversor 1") as HTMLButtonElement).disabled).toBe(true);
 
     llenarInversor(1);
     fireEvent.click(screen.getByText("+ Agregar"));
