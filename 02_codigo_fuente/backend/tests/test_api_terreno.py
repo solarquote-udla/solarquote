@@ -68,6 +68,12 @@ def test_terreno_errores_traducidos(api, h, proyecto):
     assert api.post(ruta(proyecto), headers=h, json={"vertices": [[0, 0], [10, 0]], "caminos": []}).status_code == 422
     assert api.post(ruta(proyecto), headers=h, json={"vertices": [[0, 0], [10, 10], [10, 0], [0, 10]], "caminos": []}).status_code == 422
 
+    # Una coordenada escrita a mano con un dígito de más (999999999 en vez
+    # de 99,9) no debe colarse: generar el layout sobre un "terreno" así
+    # agota la memoria del proceso en vez de fallar rápido.
+    gigante = {"vertices": [[0, 0], [20, 0], [999999999, 10], [0, 10]], "caminos": []}
+    assert api.post(ruta(proyecto), headers=h, json=gigante).status_code == 422
+
     assert api.post(ruta(proyecto), headers=h, json={"vertices": RECT, "caminos": []}).status_code == 201
     # Un proyecto tiene un solo terreno: se modifica con PATCH
     assert api.post(ruta(proyecto), headers=h, json={"vertices": RECT, "caminos": []}).status_code == 409
