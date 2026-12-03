@@ -47,6 +47,22 @@ export function colorInversor(indice: number): ColorInversor {
 /** Igual que RELACION_DC_AC_MAXIMA en backend/app/services/calculo_equipo.py */
 export const RELACION_DC_AC_MAXIMA = 1.3;
 
+/**
+ * Qué significa la relación DC/AC, en palabras sencillas. Lo usan el
+ * Paso 2 (con la potencia objetivo) y el Paso 3 (con los paneles del
+ * layout), para que digan lo mismo.
+ */
+export function textoRelacionDcAc(estado: "reserva" | "normal" | "recorte", maxima = RELACION_DC_AC_MAXIMA): string {
+  const tope = new Intl.NumberFormat("es-EC", { maximumFractionDigits: 1 }).format(maxima);
+  if (estado === "reserva") {
+    return "Menor que 1: los inversores tienen más potencia que los paneles. No se pierde energía y queda margen para agregar paneles.";
+  }
+  if (estado === "recorte") {
+    return `Mayor que ${tope}: en las horas de más sol los paneles producen más de lo que los inversores pueden convertir, y esa parte se pierde (recorte).`;
+  }
+  return `Entre 1 y ${tope}, lo habitual: los paneles casi nunca entregan su potencia máxima (por calor, nubes o polvo), por eso se instalan algo más de kWp que de kW.`;
+}
+
 /** Paneles necesarios para una potencia: kWp × 1000 ÷ Wp, hacia arriba. */
 export function panelesParaPotencia(potenciaKwp: number, potenciaPanelWp: number): number {
   return Math.ceil((potenciaKwp * 1000) / potenciaPanelWp - 1e-9);
