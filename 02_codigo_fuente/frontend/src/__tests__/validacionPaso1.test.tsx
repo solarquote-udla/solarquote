@@ -77,8 +77,6 @@ describe("Paso 1: errores junto al campo", () => {
   });
 
   it.each([
-    [/^Grados/, "360", "Debe estar entre 0 y 359,99 grados."],
-    [/^Grados/, "-1", "Debe estar entre 0 y 359,99 grados."],
     [/^Nombre del proyecto/, "ab", "Debe tener al menos 3 caracteres."],
   ])("%s = %j: muestra «%s» y no guarda", async (etiqueta, valor, mensaje) => {
     existente();
@@ -106,26 +104,15 @@ describe("Paso 1: errores junto al campo", () => {
   it("al corregir los campos avanza", async () => {
     existente();
     await listo();
-    escribir(campo(/^Grados/), "400");
+    escribir(campo(/^Nombre del proyecto/), "ab");
     await siguiente();
-    expect(terreno.actualizarTerreno).not.toHaveBeenCalled();
+    expect(proyectos.actualizarProyecto).not.toHaveBeenCalled();
 
-    escribir(campo(/^Grados/), "30");
+    vi.mocked(proyectos.actualizarProyecto).mockResolvedValue(PROYECTO as never);
+    escribir(campo(/^Nombre del proyecto/), "Envasur");
     await siguiente();
     expect(await screen.findByText("PASO 2")).toBeTruthy();
-    expect(vi.mocked(terreno.actualizarTerreno).mock.calls[0][1].orientacion_norte).toBe(30);
-  });
-
-  it("un norte inválido escrito en el plano lleva de vuelta al plano al intentar avanzar", async () => {
-    existente();
-    await listo();
-    escribir(campo(/^Grados/), "400");
-    pestana("Mapa");
-    expect(screen.queryByLabelText(/^Grados/)).toBeNull();
-    await siguiente();
-    expect(screen.getByRole("tab", { name: "Plano" }).getAttribute("aria-selected")).toBe("true");
-    expect(errorDe(campo(/^Grados/))).toBe("Debe estar entre 0 y 359,99 grados.");
-    expect(terreno.actualizarTerreno).not.toHaveBeenCalled();
+    expect(proyectos.actualizarProyecto).toHaveBeenCalledWith(5, { nombre: "Envasur" });
   });
 
   it("los obligatorios llevan el asterisco rojo", async () => {
@@ -158,15 +145,12 @@ describe("Paso 1: ubicación en el mapa", () => {
     expect(proyectos.actualizarProyecto).toHaveBeenCalledWith(5, { latitud: -0.2298, longitud: -78.5249 });
   });
 
-  it("Quitar ubicación borra el punto y avisa que no se podrá usar el mapa", async () => {
-    vi.mocked(proyectos.obtenerProyecto).mockResolvedValue({ ...PROYECTO, latitud: 0.35, longitud: -78.12 } as never);
+  it("sin ubicación avisa que no se podrá usar el mapa, y ya no hay botón para quitarla", async () => {
+    vi.mocked(proyectos.obtenerProyecto).mockResolvedValue({ ...PROYECTO, latitud: null, longitud: null } as never);
     existente();
     await listo();
-    pestana("Mapa");
-    expect(screen.getByTestId("marcador").textContent).toBe("0.35,-78.12");
-    fireEvent.click(screen.getByText("Quitar ubicación"));
-    expect(screen.getByTestId("marcador").textContent).toBe("sin marcador");
     expect(screen.getByText(/Sin ubicación, el terreno no se puede ver ni dibujar en el mapa/)).toBeTruthy();
+    expect(screen.queryByText("Quitar ubicación")).toBeNull();
   });
 
   it("un proyecto con solo latitud la conserva y pide marcar el punto", async () => {

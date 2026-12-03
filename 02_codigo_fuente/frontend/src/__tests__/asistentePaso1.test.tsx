@@ -56,10 +56,9 @@ describe("Paso 1: cambios sin guardar", () => {
       fireEvent.click(screen.getByText("CLIC EN EL MAPA"));
     }],
     ["largo de un lado", () => cambiarLado(1, "120")],
-    ["norte del plano", () => escribir(campo(/^Grados/), "90")],
     ["notas", () => escribir(campo(/^Notas del terreno/), "x")],
     ["vértice editado", () => {
-      fireEvent.click(screen.getByText(/Editar coordenadas/));
+      fireEvent.click(screen.getByText(/Ingresar por coordenadas/));
       escribir(screen.getByLabelText("Vértice 2, x"), "90");
       fireEvent.blur(screen.getByLabelText("Vértice 2, x"));
     }],
@@ -88,7 +87,8 @@ describe("Paso 1: cambios sin guardar", () => {
   it("empezar a dibujar sin marcar puntos no cuenta como cambio", async () => {
     existente();
     await listo();
-    fireEvent.click(screen.getByText("Redibujar contorno"));
+    fireEvent.click(screen.getByRole("tab", { name: "Mapa" }));
+    fireEvent.click(screen.getByText("Redibujar terreno en el mapa"));
     expect(hayCambiosPendientes()).toBe(false);
   });
 
@@ -207,7 +207,8 @@ describe("Paso 1: guardar y geometría", () => {
   it("Siguiente queda deshabilitado mientras se dibuja", async () => {
     existente();
     await listo();
-    fireEvent.click(screen.getByText("Redibujar contorno"));
+    fireEvent.click(screen.getByRole("tab", { name: "Mapa" }));
+    fireEvent.click(screen.getByText("Redibujar terreno en el mapa"));
     expect((screen.getByText(/Siguiente/).closest("button") as HTMLButtonElement).disabled).toBe(true);
   });
 });
