@@ -54,7 +54,12 @@ import {
   panelesParaPotencia,
 } from "@/utils/inversores";
 
-/** Ángulo de las aletas de los soportes A y V de HEXtructure (ficha Hex001). Igual que ANGULO_MONTAJE_HEXTRUCTURE. */
+/**
+ * Inclinación de la estructura de HEXtructure (ficha Hex001), igual que
+ * ANGULO_MONTAJE_HEXTRUCTURE del backend. Es el valor por defecto: se
+ * puede cambiar si la estructura cambia (revisión con Anita del 1 de
+ * diciembre).
+ */
 const ANGULO_MONTAJE = 7.5;
 /** Desde este porcentaje del terreno útil, "¿Caben en el terreno?" avisa que quedan justos. */
 const OCUPACION_JUSTA = 80;
@@ -87,11 +92,20 @@ type FormInversor = typeof INVERSOR_VACIO;
 type CampoInversor = keyof FormInversor;
 
 type Formulario = typeof PANEL_VACIO & {
+  angulo_montaje: string;
   potencia_objetivo_kwp: string;
   inversores: FormInversor[];
 };
 
-const FORMULARIO_VACIO: Formulario = { ...PANEL_VACIO, potencia_objetivo_kwp: "", inversores: [INVERSOR_VACIO] };
+/** Un inversor sin ningún dato: se ignora, porque los inversores son opcionales. */
+const esVacio = (i: FormInversor) => Object.values(i).every((v) => String(v).trim() === "");
+
+const FORMULARIO_VACIO: Formulario = {
+  ...PANEL_VACIO,
+  angulo_montaje: String(ANGULO_MONTAJE),
+  potencia_objetivo_kwp: "",
+  inversores: [INVERSOR_VACIO],
+};
 
 const CAMPO_BASE = "w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1";
 const CAMPO = `${CAMPO_BASE} ${bordeCampo()}`;
@@ -120,6 +134,7 @@ function desdeConfiguracion(c: ConfiguracionEquipo | null): Formulario {
     panel_ancho_mm: texto(c.panel.ancho_mm),
     panel_voc_v: texto(c.panel.voc_v),
     panel_vmp_v: texto(c.panel.vmp_v),
+    angulo_montaje: texto(c.angulo_montaje ?? ANGULO_MONTAJE),
     potencia_objetivo_kwp: texto(c.potencia_objetivo_kwp),
     inversores: c.inversores.map(inversorAFormulario),
   };
@@ -185,12 +200,17 @@ function erroresDeFormulario(f: Formulario): Errores {
     e.panel_vmp_v = "El Vmp debe ser menor que el Voc. Revisa que no estén intercambiados.";
   }
 
+  const angulo = errorNumero(f.angulo_montaje, 0, 45, "°");
+  if (angulo) e.angulo_montaje = angulo;
+
   const objetivo = aNumero(f.potencia_objetivo_kwp);
   if (objetivo !== null && (Number.isNaN(objetivo) || !(objetivo > 0))) {
     e.potencia_objetivo_kwp = "Debe ser un número mayor que 0, o dejarse vacío.";
   }
 
   f.inversores.forEach((inv, i) => {
+    // Los inversores son opcionales: uno vacío no se valida ni se guarda
+    if (esVacio(inv)) return;
     const clave = (campo: CampoInversor) => `inversores.${i}.${campo}`;
     if (!inv.marca.trim()) e[clave("marca")] = "Escribe la marca.";
     if (!inv.modelo.trim()) e[clave("modelo")] = "Escribe el modelo.";
@@ -235,8 +255,8 @@ function aPeticion(f: Formulario): ConfiguracionEquipoGuardar {
       voc_v: n(f.panel_voc_v),
       vmp_v: n(f.panel_vmp_v),
     },
-    angulo_montaje: ANGULO_MONTAJE,
-    inversores: f.inversores.map(
+    angulo_montaje: n(f.angulo_montaje),
+    inversores: f.inversores.filter((inv) => !esVacio(inv)).map(
       (inv): Inversor => ({
         marca: inv.marca.trim(),
         modelo: inv.modelo.trim(),
@@ -302,7 +322,6 @@ function resumenInversores(inversores: FormInversor[]): string {
   return iguales ? `${inversores.length} inversores ${descripcion}` : `${inversores.length} inversores`;
 }
 
-const esVacio = (i: FormInversor) => JSON.stringify(i) === JSON.stringify(INVERSOR_VACIO);
 
 export function EquipoPage() {
   const { proyectoId: parametro } = useParams();
@@ -407,7 +426,7 @@ export function EquipoPage() {
       return resto;
     });
 
-  function actualizar(campo: CampoPanel | "potencia_objetivo_kwp", valor: string) {
+  function actualizar(campo: CampoPanel | "angulo_montaje" | "potencia_objetivo_kwp", valor: string) {
     limpiarServidor(campo);
     setFormulario((f) => ({ ...f, [campo]: valor }));
     // Editar a mano un dato del panel deja de coincidir con la ficha citada
@@ -548,14 +567,17 @@ export function EquipoPage() {
     objetivoKwp && objetivoKwp > 0 && potenciaPanel && potenciaPanel > 0 ? panelesParaPotencia(objetivoKwp, potenciaPanel) : null;
   const ocupacion =
     panelesObjetivo && largoMm && anchoMm && areaTerreno ? ocupacionTerreno(panelesObjetivo, largoMm, anchoMm, areaTerreno) : null;
+  // Los inversores vacíos no cuentan: son opcionales
+  const conDatos = inversores.filter((inv) => !esVacio(inv));
   const potencias = inversores.map((i) => aNumero(i.potencia_kw));
+  const potenciasConDatos = conDatos.map((i) => aNumero(i.potencia_kw));
   const analisis =
-    panelesObjetivo && potenciaPanel && potencias.every((p) => p !== null && p > 0)
+    panelesObjetivo && potenciaPanel && conDatos.length > 0 && potenciasConDatos.every((p) => p !== null && p > 0)
       ? analizarInversores(
           panelesObjetivo,
           potenciaPanel,
-          inversores.map((inv, k) => ({
-            potenciaKw: potencias[k] as number,
+          conDatos.map((inv, k) => ({
+            potenciaKw: potenciasConDatos[k] as number,
             vmaxV: aNumero(inv.vmax_v),
             vminV: aNumero(inv.vmin_v),
             mppts: aNumero(inv.mppts),
@@ -620,8 +642,7 @@ export function EquipoPage() {
               </Entrada>
             </div>
             <p className="max-w-xl text-xs text-acero-500">
-              Es la potencia de los paneles (DC, en kWp) que pide el cliente. El Paso 3 la usa como capacidad deseada.
-              Los inversores se miden aparte, en kW (AC).
+              Potencia que pidió el cliente, en kWp. Con ella se calcula cuántos paneles hacen falta: kWp × 1.000 ÷ Wp del panel.
             </p>
           </div>
         </section>
@@ -699,7 +720,7 @@ export function EquipoPage() {
 
             {presetAplicado && (
               <p className="mt-2 text-xs text-acero-500">
-                Datos del catálogo de paneles. Si tu lote es de otra potencia, ajusta potencia, Voc y Vmp.
+                Datos de la ficha del panel.
               </p>
             )}
 
@@ -716,10 +737,10 @@ export function EquipoPage() {
               <Entrada etiqueta="Potencia" unidad="Wp" error={visible("panel_potencia_wp")} obligatorio>
                 <input className={clase("panel_potencia_wp")} inputMode="decimal" value={formulario.panel_potencia_wp} onChange={(e) => actualizar("panel_potencia_wp", e.target.value)} onBlur={tocar("panel_potencia_wp")} />
               </Entrada>
-              <Entrada etiqueta="Largo" unidad="mm, dir. L" error={visible("panel_largo_mm")} obligatorio>
+              <Entrada etiqueta="Largo" unidad="mm, lado mayor" error={visible("panel_largo_mm")} obligatorio>
                 <input className={clase("panel_largo_mm")} inputMode="decimal" value={formulario.panel_largo_mm} onChange={(e) => actualizar("panel_largo_mm", e.target.value)} onBlur={tocar("panel_largo_mm")} />
               </Entrada>
-              <Entrada etiqueta="Ancho" unidad="mm, dir. A" error={visible("panel_ancho_mm")} obligatorio>
+              <Entrada etiqueta="Ancho" unidad="mm, lado menor" error={visible("panel_ancho_mm")} obligatorio>
                 <input className={clase("panel_ancho_mm")} inputMode="decimal" value={formulario.panel_ancho_mm} onChange={(e) => actualizar("panel_ancho_mm", e.target.value)} onBlur={tocar("panel_ancho_mm")} />
               </Entrada>
               <Entrada etiqueta="Voc" unidad="V" error={visible("panel_voc_v")} obligatorio>
@@ -729,11 +750,12 @@ export function EquipoPage() {
                 <input className={clase("panel_vmp_v")} inputMode="decimal" value={formulario.panel_vmp_v} onChange={(e) => actualizar("panel_vmp_v", e.target.value)} onBlur={tocar("panel_vmp_v")} />
               </Entrada>
               <div>
-                <p className="text-xs font-medium text-acero-600">Ángulo de montaje</p>
-                <p className="mt-1 rounded-lg border border-acero-200 bg-acero-50 px-3 py-2 text-sm text-acero-800" aria-label="Ángulo de montaje">
-                  {numero(ANGULO_MONTAJE, 1)}°
+                <Entrada etiqueta="Ángulo de montaje" unidad="°" error={visible("angulo_montaje")} obligatorio>
+                  <input className={clase("angulo_montaje")} inputMode="decimal" aria-label="Ángulo de montaje" value={formulario.angulo_montaje} onChange={(e) => actualizar("angulo_montaje", e.target.value)} onBlur={tocar("angulo_montaje")} />
+                </Entrada>
+                <p className="mt-1 text-xs text-acero-400">
+                  Inclinación de la estructura. HEXtructure usa {numero(ANGULO_MONTAJE, 1)}° (ficha Hex001).
                 </p>
-                <p className="mt-1 text-xs text-acero-400">Inclinación fija de la estructura HEXtructure (ficha Hex001)</p>
               </div>
             </div>
 
@@ -759,15 +781,23 @@ export function EquipoPage() {
           {ocupacion && (!ocupacion.cabe || ocupacion.porcentaje >= OCUPACION_JUSTA) && (
             <section className="rounded-xl border border-acero-200 bg-superficie p-5" aria-label="Paneles en el terreno">
               <h2 className="text-sm font-semibold text-acero-700">¿Caben en el terreno?</h2>
+              {/* Cada número con su cuenta (revisión con Anita del 1 de diciembre) */}
               <dl className="mt-3 space-y-2">
-                <Fila nombre="Paneles necesarios" valor={numero(ocupacion.paneles, 0)} />
-                <Fila nombre="Superficie de los paneles" valor={`${numero(ocupacion.areaPanelesM2, 0)} m²`} />
+                <Fila
+                  nombre="Paneles necesarios"
+                  valor={`${numero(ocupacion.paneles, 0)} = ${numero(objetivoKwp ?? 0, 1)} kWp × 1.000 ÷ ${numero(potenciaPanel ?? 0, 0)} Wp`}
+                />
+                <Fila
+                  nombre="Superficie de los paneles"
+                  valor={`${numero(ocupacion.areaPanelesM2, 0)} m² = ${numero(ocupacion.paneles, 0)} × ${numero((largoMm ?? 0) / 1000, 3)} m × ${numero((anchoMm ?? 0) / 1000, 3)} m`}
+                />
                 <Fila nombre="Área útil del terreno" valor={`${numero(ocupacion.areaTerrenoM2, 0)} m²`} />
+                <Fila nombre="Ocupación" valor={`${numero(ocupacion.porcentaje, 0)} %`} />
               </dl>
               {ocupacion.cabe ? (
                 <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  Los paneles ocupan el {numero(ocupacion.porcentaje, 0)} % del terreno útil. Con los pasillos y la forma del terreno
-                  puede que no entren todos: el número final lo da el Paso 3.
+                  Es el espacio si todos los paneles estuvieran juntos, sin pasillos entre bloques. El número final de paneles sale en
+                  el Paso 3.
                 </p>
               ) : (
                 <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -797,43 +827,33 @@ export function EquipoPage() {
                       : "border-green-200 bg-green-50 text-green-800",
                 ].join(" ")}
               >
+                {/* El cálculo técnico a la vista (revisión con Anita del 1 de diciembre) */}
                 <p className="font-semibold">
-                  Paneles {numero(analisis.potenciaDcKwp, 1)} kWp · Inversores {numero(analisis.potenciaAcKw, 1)} kW
+                  Relación DC/AC = {numero(analisis.potenciaDcKwp, 1)} kWp ÷ {numero(analisis.potenciaAcKw, 1)} kW ={" "}
+                  {numero(analisis.relacion, 2)}
                 </p>
                 <p className="mt-1 text-xs">
                   {analisis.estado === "reserva"
-                    ? "Los inversores tienen más potencia que los paneles: no se pierde energía y queda espacio para agregar paneles más adelante."
+                    ? "Menos de 1: los inversores tienen más potencia que los paneles."
                     : analisis.estado === "recorte"
-                      ? `Los paneles tienen ${numero(analisis.relacion, 1)} veces la potencia de los inversores. Lo normal es hasta ${numero(RELACION_DC_AC_MAXIMA, 1)} veces: con más, en las horas de más sol los inversores no alcanzan a convertir toda la energía y se pierde una parte.`
-                      : "Potencia equilibrada: los inversores convierten toda la energía de los paneles."}
+                      ? `Más de ${numero(RELACION_DC_AC_MAXIMA, 1)}: en las horas de más sol los inversores recortan la producción.`
+                      : `Dentro de lo habitual, de 1 a ${numero(RELACION_DC_AC_MAXIMA, 1)}.`}
+                </p>
+                <p className="mt-2 text-xs">
+                  Inversores sugeridos con el modelo del inversor 1: {numero(analisis.potenciaDcKwp, 1)} kWp ÷ (
+                  {numero(potenciasConDatos[0] ?? 0, 0)} kW × {numero(RELACION_DC_AC_MAXIMA, 1)}) = {numero(analisis.porPotencia, 2)}
+                  {analisis.porEntradas !== null &&
+                    `; por entradas, ${numero(analisis.paneles, 0)} paneles ÷ ${numero(analisis.admiteModelo ?? 0, 0)} que admite cada uno = ${numero(analisis.porEntradas, 2)}`}
+                  . Se toma el mayor, redondeado hacia arriba: <strong>{analisis.sugeridos}</strong>.
                 </p>
                 {analisis.admitidos !== null && analisis.paneles > analisis.admitidos && (
                   <p className="mt-1 text-xs">
-                    Además, los inversores no tienen entradas suficientes para {numero(analisis.paneles, 0)} paneles: les caben{" "}
-                    {numero(analisis.admitidos, 0)}.
+                    Entradas: los inversores admiten {numero(analisis.admitidos, 0)} paneles (MPPT × strings por MPPT × paneles por
+                    string) y hay {numero(analisis.paneles, 0)}.
                   </p>
                 )}
-                {analisis.sugeridos > inversores.length && (
-                  <p className="mt-2 text-xs font-medium">
-                    Sugerencia: {analisis.sugeridos} inversores de {numero(potencias[0] ?? 0, 0)} kW.
-                  </p>
-                )}
-                <details className="mt-2 text-xs">
-                  <summary className="cursor-pointer select-none opacity-80 hover:opacity-100">Ver cálculo</summary>
-                  <p className="mt-1">
-                    Relación DC/AC = {numero(analisis.potenciaDcKwp, 1)} kWp ÷ {numero(analisis.potenciaAcKw, 1)} kW ={" "}
-                    {numero(analisis.relacion, 2)}. Lo habitual en plantas grandes es de 1 a {numero(RELACION_DC_AC_MAXIMA, 1)}.
-                  </p>
-                  <p className="mt-1">
-                    Inversores sugeridos con el modelo del inversor 1: {numero(analisis.potenciaDcKwp, 1)} kWp ÷ (
-                    {numero(potencias[0] ?? 0, 0)} kW × {numero(RELACION_DC_AC_MAXIMA, 1)}) = {numero(analisis.porPotencia, 2)}
-                    {analisis.porEntradas !== null &&
-                      `; por entradas, ${numero(analisis.paneles, 0)} paneles ÷ ${numero(analisis.admiteModelo ?? 0, 0)} que admite cada uno = ${numero(analisis.porEntradas, 2)}`}
-                    . Se toma el mayor, hacia arriba: {analisis.sugeridos}.
-                  </p>
-                  <p className="mt-1">Es una referencia: los inversores los define la ingeniería del proyecto.</p>
-                </details>
-                {analisis.sugeridos > inversores.length && analisis.sugeridos <= MAX_INVERSORES && (
+                <p className="mt-2 text-xs opacity-80">Es una referencia: los inversores los define la ingeniería del proyecto.</p>
+                {analisis.sugeridos > conDatos.length && analisis.sugeridos <= MAX_INVERSORES && (
                   <button
                     type="button"
                     onClick={() => agregarInversores(analisis.sugeridos - inversores.length)}
@@ -845,12 +865,13 @@ export function EquipoPage() {
               </div>
             ) : (
               <p className="mt-3 text-xs text-acero-400">
-                Escribe la potencia objetivo y la de cada inversor para ver si los inversores alcanzan para los paneles.
+                Opcional. Con la potencia objetivo y la de cada inversor se calcula la relación DC/AC: kWp de los paneles ÷ kW de
+                los inversores. No cambia la cotización de la estructura.
               </p>
             )}
 
             <div className="mt-5 flex items-center justify-between">
-              <p className="text-xs font-semibold tracking-wider text-acero-400">INVERSORES CONFIGURADOS</p>
+              <p className="text-xs font-semibold tracking-wider text-acero-400">INVERSORES (OPCIONAL)</p>
               <button
                 type="button"
                 onClick={() => agregarInversores()}
@@ -861,6 +882,9 @@ export function EquipoPage() {
               </button>
             </div>
 
+            {inversores.length === 0 && (
+              <p className="mt-3 text-xs text-acero-500">Sin inversores: no son necesarios para cotizar la estructura.</p>
+            )}
             <ul className="mt-3 space-y-3">
               {inversores.map((inv, i) => {
                 const color = colorInversor(i);
@@ -879,7 +903,6 @@ export function EquipoPage() {
                         <button
                           type="button"
                           onClick={() => quitarInversor(i)}
-                          disabled={inversores.length <= 1}
                           className="text-xs text-acero-500 hover:text-red-600 disabled:opacity-40"
                           aria-label={`Quitar inversor ${i + 1}`}
                         >
@@ -918,9 +941,8 @@ export function EquipoPage() {
                       </Entrada>
                     </div>
 
-                    <p className="mt-3 text-xs font-medium text-acero-500">
-                      Datos eléctricos <span className="font-normal text-acero-400">(opcionales: sin Vmax y Vmin no se validan los strings)</span>
-                    </p>
+                    <details className="mt-3" open={Boolean(inv.vmax_v || inv.vmin_v || inv.mppts || inv.strings_por_mppt)}>
+                      <summary className="cursor-pointer select-none text-xs font-medium text-acero-500">Datos eléctricos (opcional)</summary>
                     <div className="mt-2 grid gap-3 sm:grid-cols-4">
                       <Entrada etiqueta="Voltaje máx." unidad="V" error={visible(`inversores.${i}.vmax_v`)}>
                         <input className={clase(`inversores.${i}.vmax_v`)} inputMode="decimal" value={inv.vmax_v} onChange={(e) => actualizarInversor(i, "vmax_v", e.target.value)} onBlur={tocar(`inversores.${i}.vmax_v`)} />
@@ -939,10 +961,11 @@ export function EquipoPage() {
                     {limites && (
                       <p className={`mt-3 text-xs ${limites.compatible ? "text-acero-600" : "text-red-700"}`}>
                         {limites.compatible
-                          ? `Strings de ${limites.paneles_min} a ${limites.paneles_max} paneles: compatible con el panel.`
+                          ? `Cada string puede llevar de ${limites.paneles_min} a ${limites.paneles_max} paneles: Vmin ÷ Vmp y Vmax ÷ Voc.`
                           : `Incompatible con el panel: ${limites.motivo}`}
                       </p>
                     )}
+                    </details>
                   </li>
                 );
               })}
@@ -960,11 +983,7 @@ export function EquipoPage() {
             </div>
           </section>
 
-          {!calculos ? (
-            <div className="rounded-xl border border-dashed border-acero-300 bg-superficie p-5 text-sm text-acero-500">
-              Guarda la configuración para ver los límites de string de cada inversor y los avisos del sistema.
-            </div>
-          ) : (
+          {calculos && (
             calculos.advertencias.length > 0 && (
               <ul className="space-y-2">
                 {calculos.advertencias.map((a) => (

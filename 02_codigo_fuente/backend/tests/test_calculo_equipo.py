@@ -183,9 +183,14 @@ class TestValidacionSchemas:
         )
         assert len(c.inversores) == 3
 
-    def test_al_menos_un_inversor(self):
-        with pytest.raises(ValidationError):
-            ConfiguracionEquipoGuardar(panel=self.PANEL, angulo_montaje=15, inversores=[])
+    def test_los_inversores_son_opcionales(self):
+        """Revisión del 2 de diciembre: no cambian la cotización de la estructura."""
+        assert ConfiguracionEquipoGuardar(panel=self.PANEL, angulo_montaje=15, inversores=[]).inversores == []
+        assert ConfiguracionEquipoGuardar(panel=self.PANEL).inversores == []
+
+    def test_el_angulo_es_7_5_por_defecto_y_se_puede_cambiar(self):
+        assert ConfiguracionEquipoGuardar(panel=self.PANEL).angulo_montaje == 7.5
+        assert ConfiguracionEquipoGuardar(panel=self.PANEL, angulo_montaje=10).angulo_montaje == 10
 
     def test_tope_de_inversores(self):
         with pytest.raises(ValidationError):

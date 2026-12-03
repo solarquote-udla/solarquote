@@ -183,9 +183,17 @@ def test_cambiar_la_cantidad_de_inversores_varias_veces(api, h, pid):
         assert [i["potencia_kw"] for i in respuesta["inversores"]] == [100 + n for n in range(cantidad)]
 
 
-def test_equipo_sin_inversores_es_422(api, h, pid):
+def test_equipo_sin_inversores_se_guarda_y_el_layout_se_genera(api, h, pid):
+    """Revisión del 2 de diciembre: los inversores son opcionales, no cambian la cotización de la estructura."""
     r = api.put(f"/api/proyectos/{pid}/equipo", headers=h, json=equipo())
-    assert r.status_code == 422
+    assert r.status_code == 200, r.text
+    assert r.json()["inversores"] == []
+    assert r.json()["calculos"]["inversores"] is None
+
+    layout = generar(api, h, pid)
+    assert layout["total_paneles"] > 0
+    assert layout["inversores"] == []
+    assert layout["analisis_inversores"] is None
 
 
 # ─── Layout (RF-03) ─────────────────────────────────────────────────

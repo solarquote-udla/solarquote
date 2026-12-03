@@ -120,11 +120,13 @@ describe("Paso 2: varios inversores", () => {
     llenarInversor(1);
 
     // 316 kWp ÷ 550 Wp = 575 paneles (316,25 kWp) para 160 kW: relación 1,98; se sugieren 2
-    // Texto sin tecnicismos; la relación DC/AC queda en "Ver cálculo"
-    expect(screen.getByText("Paneles 316,3 kWp · Inversores 160 kW")).toBeTruthy();
-    expect(screen.getByText(/Los paneles tienen 2 veces la potencia de los inversores\. Lo normal es hasta 1,3 veces/)).toBeTruthy();
-    expect(screen.getByText("Sugerencia: 2 inversores de 160 kW.")).toBeTruthy();
-    expect(screen.getByText(/Relación DC\/AC = 316,3 kWp ÷ 160 kW = 1,98/)).toBeTruthy();
+    // El cálculo técnico a la vista (revisión con Anita del 1 de diciembre)
+    const caja = screen.getByLabelText("Relación DC/AC");
+    expect(caja.textContent).toContain("Relación DC/AC = 316,3 kWp ÷ 160 kW = 1,98");
+    expect(caja.textContent).toContain("Más de 1,3: en las horas de más sol los inversores recortan la producción.");
+    expect(caja.textContent).toContain("316,3 kWp ÷ (160 kW × 1,3) = 1,52");
+    expect(caja.textContent).toContain("Se toma el mayor, redondeado hacia arriba: 2.");
+    expect(screen.queryByText("Ver cálculo")).toBeNull();
     // El terreno de prueba tiene 1 m² útil: avisa que no caben, con la cuenta
     expect(screen.getByText(/No caben: 575 paneles ocupan 1\.485 m² y el terreno útil tiene 1 m²/)).toBeTruthy();
     fireEvent.click(screen.getByText("Usar 2 inversores"));
@@ -136,8 +138,8 @@ describe("Paso 2: varios inversores", () => {
       "160",
     ]);
     expect(screen.queryByText("Usar 2 inversores")).toBeNull();
-    // 316,3 kWp para 320 kW: los inversores sobran un poco y ya no se sugiere nada
-    expect(screen.getByText(/Los inversores tienen más potencia que los paneles: no se pierde energía/)).toBeTruthy();
+    // 316,3 kWp para 320 kW: los inversores sobran un poco
+    expect(screen.getByText("Menos de 1: los inversores tienen más potencia que los paneles.")).toBeTruthy();
     expect(screen.queryByText(/^Sugerencia:/)).toBeNull();
     // Mitad de los paneles para cada uno
     expect(within(tarjeta(1)).getByText("~288 paneles")).toBeTruthy();
@@ -146,7 +148,7 @@ describe("Paso 2: varios inversores", () => {
   it.each([
     // 575 paneles de 2,58 m² ocupan 1.485 m²
     [2000, null],
-    [1700, /Los paneles ocupan el 87 % del terreno útil\. Con los pasillos y la forma del terreno puede que no entren todos/],
+    [1700, /Es el espacio si todos los paneles estuvieran juntos, sin pasillos entre bloques/],
   ])("con %d m² útiles, «¿Caben en el terreno?» solo aparece si quedan justos", async (area, texto) => {
     vi.mocked(terreno.obtenerTerreno).mockResolvedValueOnce({
       ...TERRENO(rect(100, 100)),
@@ -160,6 +162,39 @@ describe("Paso 2: varios inversores", () => {
     else expect(screen.queryByText("¿Caben en el terreno?")).toBeNull();
   });
 
+  it("los inversores son opcionales: sin datos se guarda la lista vacía", async () => {
+    vi.mocked(equipo.guardarEquipo).mockResolvedValue({ ...CONFIG(1), inversores: [] } as never);
+    paso2();
+    await screen.findByText("Panel solar");
+    llenarPanel("316");
+    expect(screen.getByText("INVERSORES (OPCIONAL)")).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
+    expect(vi.mocked(equipo.guardarEquipo).mock.calls[0][1].inversores).toEqual([]);
+  });
+
+  it("el ángulo de montaje viene en 7,5° y se puede cambiar, con validación", async () => {
+    vi.mocked(equipo.guardarEquipo).mockResolvedValue(CONFIG(1) as never);
+    paso2();
+    await screen.findByText("Panel solar");
+    llenarPanel("316");
+    llenarInversor(1);
+    const angulo = screen.getByLabelText("Ángulo de montaje") as HTMLInputElement;
+    expect(angulo.value).toBe("7.5");
+    fireEvent.change(angulo, { target: { value: "60" } });
+    await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
+    expect(equipo.guardarEquipo).not.toHaveBeenCalled();
+    fireEvent.change(angulo, { target: { value: "10" } });
+    await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
+    expect(vi.mocked(equipo.guardarEquipo).mock.calls[0][1].angulo_montaje).toBe(10);
+  });
+
+  it("los datos eléctricos del inversor van plegados si están vacíos", async () => {
+    paso2();
+    await screen.findByText("Panel solar");
+    const detalle = screen.getByText("Datos eléctricos (opcional)").closest("details") as HTMLDetailsElement;
+    expect(detalle.open).toBe(false);
+  });
+
   it("guarda la lista de inversores y la potencia objetivo", async () => {
     vi.mocked(equipo.guardarEquipo).mockResolvedValue(CONFIG(2) as never);
     paso2();
@@ -168,15 +203,15 @@ describe("Paso 2: varios inversores", () => {
     llenarInversor(1);
     fireEvent.click(screen.getByText("+ Agregar"));
     llenarInversor(2, "SMA", "Sunny", "100");
+    expect((screen.getByLabelText("Ángulo de montaje") as HTMLInputElement).value).toBe("7.5");
 
     await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
 
     expect(equipo.guardarEquipo).toHaveBeenCalledOnce();
     const [, datos] = vi.mocked(equipo.guardarEquipo).mock.calls[0];
     expect(datos.potencia_objetivo_kwp).toBe(316);
-    // El ángulo no se escribe: es el de las aletas de la estructura
+    // El ángulo viene en 7,5° por defecto y se puede cambiar (revisión con Anita)
     expect(datos.angulo_montaje).toBe(7.5);
-    expect(screen.getByLabelText("Ángulo de montaje").textContent).toBe("7,5°");
     expect(datos.inversores.map((i) => [i.marca, i.potencia_kw])).toEqual([
       ["Huawei", 160],
       ["SMA", 100],
@@ -220,10 +255,10 @@ describe("Paso 2: varios inversores", () => {
     ]);
   });
 
-  it("quitar un inversor con datos pide confirmación; el único no se puede quitar", async () => {
+  it("quitar un inversor con datos pide confirmación; como son opcionales, se pueden quitar todos", async () => {
     paso2();
     await screen.findByText("Panel solar");
-    expect((screen.getByLabelText("Quitar inversor 1") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByLabelText("Quitar inversor 1") as HTMLButtonElement).disabled).toBe(false);
 
     llenarInversor(1);
     fireEvent.click(screen.getByText("+ Agregar"));
