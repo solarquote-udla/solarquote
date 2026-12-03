@@ -1,36 +1,29 @@
 /**
  * Asistente, Paso 1 — Terreno (RF-01).
  *
- * Como en el prototipo: el plano a la izquierda y, a la derecha, los datos
- * del proyecto, las medidas del terreno y el norte del plano.
- * Sin id en la ruta (/generar) es un proyecto nuevo: "Siguiente" lo crea,
- * guarda el terreno y pasa al Paso 2.
+ * El mapa (o el plano) a la izquierda y, a la derecha, los datos del
+ * proyecto y las medidas del terreno. Sin id en la ruta (/generar) es un
+ * proyecto nuevo: "Siguiente" lo crea, guarda el terreno y pasa al Paso 2.
  *
- * Cuatro formas de ingresar la geometría, porque los datos llegan de
- * formas distintas según el proyecto:
- *   - Empezar con un rectángulo de ancho por largo (solo sin contorno)
- *   - Dibujar el contorno sobre el mapa satelital, con el largo de cada
- *     lado y ángulos de 90° (revisión del 16 de noviembre, Lenin)
- *   - Dibujar el contorno con clics sobre el plano (terrenos irregulares)
- *   - Editar las coordenadas a mano (datos de un levantamiento)
- * Con el contorno definido se editan sus lados, nunca un ancho y largo:
- * convertirlo en rectángulo pierde la forma real (Anita, 25 de noviembre).
+ * Tres formas de ingresar el terreno (revisión del 2 de diciembre: menos
+ * formas de hacer lo mismo, todas explicables):
+ *   - Dibujarlo sobre el mapa satelital: clic en cada esquina; las esquinas
+ *     casi rectas se enderezan a 90°.
+ *   - Un rectángulo de ancho por largo, cuando todavía no hay contorno.
+ *   - Coordenadas de un plano topográfico, en metros desde la primera
+ *     esquina (x al este, y al norte), como el de Envasur.
+ * Con el contorno definido se corrigen sus lados. El plano solo muestra el
+ * contorno con sus medidas. El norte está siempre arriba (0°).
  *
- * El norte solo se pregunta en el plano. En el mapa ya se conoce: arriba.
- *
- * Los caminos se definen en el Paso 3, junto al layout. Aquí solo se
- * muestran si ya existen.
- *
- * El área útil la calcula el backend al guardar (resuelve el cruce entre
- * caminos). Aquí solo se muestra el área del contorno, que es geometría
- * directa y coincide con la "bruta" del backend.
+ * El área se calcula aquí con la fórmula de Gauss (la misma que usa el
+ * backend al guardar) y el perímetro es la suma de los lados.
  */
 
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { BarraPaso } from "@/components/BarraPaso";
-import { EditorPoligonos, type CaminoDibujo } from "@/components/EditorPoligonos";
+import { EditorPoligonos } from "@/components/EditorPoligonos";
 import { EncabezadoProyecto } from "@/components/EncabezadoProyecto";
 import { rutaPaso } from "@/components/asistente";
 import { Campo } from "@/components/Campo";
@@ -50,7 +43,6 @@ import { leerCoordenadas } from "@/utils/coordenadas";
 import { formatearArea, formatearMetros, limitesDe, rectangulo } from "@/utils/geometria";
 import {
   ajustarAngulo,
-  anguloEnVertice,
   aMapa,
   aPlano,
   cambiarLargoLado,
@@ -61,8 +53,6 @@ import {
   type Coordenadas,
 } from "@/utils/terrenoMapa";
 
-/** Norte arriba del plano y del mapa: el valor de un terreno nuevo o guardado sin norte. */
-const NORTE_INICIAL = "0";
 const BOTON =
   "rounded-lg border border-acero-300 bg-superficie px-3 py-1.5 text-sm text-acero-700 transition hover:bg-acero-100 disabled:cursor-not-allowed disabled:opacity-40";
 const CAMPO_BASE =
@@ -100,7 +90,7 @@ function numeroOpcional(valor: string): number | null {
   return Number.isFinite(n) ? n : Number.NaN;
 }
 
-type CampoPaso1 = "nombre" | "cliente" | "ancho" | "largo" | "orientacion";
+type CampoPaso1 = "nombre" | "cliente" | "ancho" | "largo";
 type ErroresPaso1 = Partial<Record<CampoPaso1, string>>;
 
 /** Error de una dimensión del terreno: si se escribe, debe ser mayor que cero. */
@@ -119,7 +109,6 @@ function errorDimension(valor: string): string | undefined {
 function erroresPaso1(
   datos: DatosProyecto,
   dimensiones: { ancho: string; largo: string },
-  orientacion: string,
   { exigeCliente, hayContorno }: { exigeCliente: boolean; hayContorno: boolean },
 ): ErroresPaso1 {
   const errores: ErroresPaso1 = {};
@@ -133,10 +122,6 @@ function erroresPaso1(
     errores.largo = errorDimension(dimensiones.largo);
     if (!errores.ancho && dimensiones.ancho.trim() === "") errores.ancho = "Ingresa el ancho o dibuja el contorno.";
     if (!errores.largo && dimensiones.largo.trim() === "") errores.largo = "Ingresa el largo o dibuja el contorno.";
-  }
-  const grados = numeroOpcional(orientacion);
-  if (grados !== null && (Number.isNaN(grados) || grados < 0 || grados >= 360)) {
-    errores.orientacion = "Debe estar entre 0 y 359,99 grados.";
   }
   for (const campo of Object.keys(errores) as CampoPaso1[]) {
     if (errores[campo] === undefined) delete errores[campo];
@@ -187,7 +172,7 @@ export function TerrenoPage() {
   const [vertices, setVertices] = useState<Punto[]>([]);
   // El norte arranca arriba (0°): sin definir, el layout lo tomaba igual y
   // avisaba en cada terreno dibujado en el mapa (revisión del 1 de diciembre)
-  const [orientacion, setOrientacion] = useState(NORTE_INICIAL);
+
   const [notas, setNotas] = useState("");
   const [dimensiones, setDimensiones] = useState({ ancho: "", largo: "" });
   const [verCoordenadas, setVerCoordenadas] = useState(false);
@@ -196,10 +181,8 @@ export function TerrenoPage() {
   const [dibujando, setDibujando] = useState(false);
   const [borrador, setBorrador] = useState<Punto[]>([]);
   const [lienzo, setLienzo] = useState({ ancho: 100, alto: 60 });
-  const [ajustarAlMetro, setAjustarAlMetro] = useState(true);
   // Dibujo sobre el mapa (Lenin): ajusta a 90° los lados casi rectos
   const [dibujoEnMapa, setDibujoEnMapa] = useState(false);
-  const [angulosRectos, setAngulosRectos] = useState(true);
 
   const [guardando, setGuardando] = useState(false);
   const setError = useAvisos().error;
@@ -218,7 +201,6 @@ export function TerrenoPage() {
   const cargarEnEditor = useCallback((terreno: Terreno | null) => {
     setGuardado(terreno);
     setVertices(terreno?.vertices ?? []);
-    setOrientacion(terreno?.orientacion_norte != null ? String(terreno.orientacion_norte) : NORTE_INICIAL);
     setNotas(terreno?.notas ?? "");
     setDimensiones({ ancho: "", largo: "" });
     const ext = extension(terreno?.vertices ?? []);
@@ -260,22 +242,16 @@ export function TerrenoPage() {
 
   const terrenoCambio = useMemo(
     () =>
-      JSON.stringify([vertices, orientacion.trim(), notas.trim()]) !==
+      JSON.stringify([vertices, notas.trim()]) !==
       JSON.stringify([
         guardado?.vertices ?? [],
-        guardado?.orientacion_norte != null ? String(guardado.orientacion_norte) : NORTE_INICIAL,
         guardado?.notas ?? "",
       ]),
-    [vertices, orientacion, notas, guardado],
+    [vertices, notas, guardado],
   );
 
-  const caminos: CaminoDibujo[] = useMemo(
-    () => (guardado?.caminos ?? []).map((c) => ({ clave: `c${c.id}`, nombre: c.nombre, vertices: c.vertices })),
-    [guardado],
-  );
 
   const area = vertices.length >= 3 ? areaPoligono(vertices) : null;
-  const gradosOrientacion = numeroOpcional(orientacion);
   const latitudNumero = numeroOpcional(datos.latitud);
   const longitudNumero = numeroOpcional(datos.longitud);
   const coordenadas = useMemo(
@@ -286,7 +262,7 @@ export function TerrenoPage() {
     [latitudNumero, longitudNumero],
   );
 
-  const errores = erroresPaso1(datos, dimensiones, orientacion, {
+  const errores = erroresPaso1(datos, dimensiones, {
     exigeCliente: esNuevo && !proyecto,
     hayContorno: vertices.length >= 3,
   });
@@ -363,7 +339,7 @@ export function TerrenoPage() {
 
   /** Agrega un vértice al borrador, ajustado a 90° si corresponde. */
   function agregarAlBorrador(p: Punto) {
-    setBorrador((b) => [...b, angulosRectos ? ajustarAngulo(b[b.length - 2], b[b.length - 1], p) : p]);
+    setBorrador((b) => [...b, ajustarAngulo(b[b.length - 2], b[b.length - 1], p)]);
   }
 
   function cerrarBorrador() {
@@ -372,7 +348,6 @@ export function TerrenoPage() {
     const ext = extension(borrador);
     if (ext) setLienzo({ ancho: Math.max(10, ext.ancho), alto: Math.max(10, ext.largo) });
     // Dibujado sobre el mapa, el norte se conoce: está arriba
-    if (dibujoEnMapa && orientacion.trim() === "") setOrientacion("0");
     setBorrador([]);
     setDibujando(false);
     setDibujoEnMapa(false);
@@ -382,10 +357,9 @@ export function TerrenoPage() {
   // El contorno se mide en metros desde el punto de ubicación, con la
   // orientación del norte del terreno (0 si no está definida).
 
-  const norte = gradosOrientacion !== null && !Number.isNaN(gradosOrientacion) ? gradosOrientacion : 0;
-  // La flecha y la rosa solo muestran un ángulo válido: con "400" escrito, el campo marca el error
-  const nortePlano =
-    gradosOrientacion !== null && gradosOrientacion >= 0 && gradosOrientacion < 360 ? gradosOrientacion : null;
+  // El norte está siempre arriba: en el mapa y en las coordenadas UTM de un
+  // plano topográfico (revisión del 2 de diciembre: sale el norte del plano)
+  const norte = 0;
 
   function clicDibujoMapa(c: Coordenadas) {
     if (!coordenadas) {
@@ -407,7 +381,7 @@ export function TerrenoPage() {
     return {
       contorno: vertices.length >= 3 ? geo(vertices) : [],
       etiquetas: etiquetasDe(vertices, true),
-      caminos: caminos.map((c) => geo(c.vertices)),
+      caminos: [],
       borrador: geo(borrador),
       etiquetasBorrador: etiquetasDe(borrador, false),
       dibujando: dibujando && dibujoEnMapa,
@@ -415,7 +389,7 @@ export function TerrenoPage() {
         if (!coordenadas || borrador.length === 0) return null;
         const ultimo = borrador[borrador.length - 1];
         const crudo = aPlano(coordenadas, c, norte);
-        const p = angulosRectos && !sinAjuste ? ajustarAngulo(borrador[borrador.length - 2], ultimo, crudo) : crudo;
+        const p = !sinAjuste ? ajustarAngulo(borrador[borrador.length - 2], ultimo, crudo) : crudo;
         return { punto: aMapa(coordenadas, p, norte), etiqueta: formatearMetros(Math.hypot(p[0] - ultimo[0], p[1] - ultimo[1])) };
       },
       onClicDibujo: clicDibujoMapa,
@@ -428,7 +402,7 @@ export function TerrenoPage() {
     };
     // Las funciones de arriba solo leen este mismo estado
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [coordenadas, norte, vertices, caminos, borrador, dibujando, dibujoEnMapa, angulosRectos, orientacion]);
+  }, [coordenadas, vertices, borrador, dibujando, dibujoEnMapa]);
 
   function editarVertice(indice: number, eje: 0 | 1, valor: number) {
     cambiarContorno(vertices.map((p, i) => (i === indice ? (eje === 0 ? [valor, p[1]] : [p[0], valor]) : p)));
@@ -479,7 +453,7 @@ export function TerrenoPage() {
   // ─── Siguiente: guarda proyecto y terreno ────────────
 
   function validar():
-    | { proyecto: ProyectoActualizar & { cliente_id?: number }; orientacion: number | null; vertices: Punto[] }
+    | { proyecto: ProyectoActualizar & { cliente_id?: number }; vertices: Punto[] }
     | string
     | null {
     // Los errores de campo se muestran junto a cada campo, sin mensaje general
@@ -490,7 +464,6 @@ export function TerrenoPage() {
     // Sin contorno, el ancho y el largo escritos forman el rectángulo al guardar
     const contorno = dimensionesPendientes ? (rectanguloEscrito() ?? vertices) : vertices;
     if (contorno.length < 3) return "Define el terreno: ingresa ancho y largo, o dibuja su contorno.";
-    const grados = numeroOpcional(orientacion);
     return {
       proyecto: {
         nombre: datos.nombre.trim(),
@@ -498,7 +471,6 @@ export function TerrenoPage() {
         latitud,
         longitud,
       },
-      orientacion: grados,
       vertices: contorno,
     };
   }
@@ -507,7 +479,6 @@ export function TerrenoPage() {
     setError(null);
     setIntentoAvanzar(true);
     // El norte solo se edita en el plano: si tiene un error, se lleva ahí
-    if (errores.orientacion) setVista("plano");
     const valido = validar();
     if (valido === null) return;
     if (typeof valido === "string") {
@@ -543,7 +514,7 @@ export function TerrenoPage() {
         }
       }
 
-      const datosTerreno = { vertices: valido.vertices, orientacion_norte: valido.orientacion, notas: notas.trim() || null };
+      const datosTerreno = { vertices: valido.vertices, orientacion_norte: 0, notas: notas.trim() || null };
       const terrenoDistinto =
         terrenoCambio || JSON.stringify(valido.vertices) !== JSON.stringify(guardado?.vertices ?? []);
       if (!guardado) {
@@ -629,10 +600,6 @@ export function TerrenoPage() {
                     </button>
                   </>
                 )}
-                <label className="ml-auto flex items-center gap-2 text-sm text-acero-600">
-                  <input type="checkbox" checked={angulosRectos} onChange={(e) => setAngulosRectos(e.target.checked)} className="accent-solar-500" />
-                  Ajustar a 90°
-                </label>
               </div>
               <MapaUbicacion
                 valor={coordenadas}
@@ -645,87 +612,27 @@ export function TerrenoPage() {
               />
               <p className="mt-2 text-xs text-acero-500">
                 {dibujando
-                  ? "Haz clic en cada esquina del terreno; clic en la primera para cerrar. Los lados casi rectos se ajustan a 90°."
+                  ? "Haz clic en cada esquina del terreno; clic en la primera para cerrar."
                   : vertices.length >= 3
-                    ? "Arrastra un vértice para moverlo, haz doble clic para quitarlo o clic en el punto blanco de un lado para agregar uno. El punto rojo ubica el terreno: al arrastrarlo, el contorno se mueve con él. El norte está arriba."
-                    : "Busca la dirección a la derecha o haz clic sobre el terreno; el punto se puede arrastrar. Luego dibuja el terreno en el mapa. El norte está arriba."}
+                    ? "Arrastra una esquina para moverla."
+                    : "Busca la dirección y luego dibuja el terreno en el mapa."}
               </p>
             </div>
           ) : (
-            <>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                {!dibujando ? (
-                  <button
-                    type="button"
-                    className={BOTON}
-                    onClick={() => empezarDibujo(false)}
-                  >
-                    {vertices.length ? "Redibujar contorno" : "Dibujar contorno"}
-                  </button>
-                ) : (
-                  <>
-                    <button type="button" className={BOTON} onClick={() => setBorrador((b) => b.slice(0, -1))} disabled={borrador.length === 0}>
-                      Deshacer punto
-                    </button>
-                    <button type="button" className={BOTON} onClick={cerrarBorrador} disabled={borrador.length < 3}>
-                      Cerrar contorno
-                    </button>
-                    <button type="button" className={BOTON} onClick={cancelarDibujo}>
-                      Cancelar dibujo
-                    </button>
-                  </>
-                )}
-                <span className="rounded-lg bg-acero-100 px-3 py-1.5 text-xs text-acero-600">
-                  {dibujando
-                    ? "Haz clic en el plano para marcar cada vértice; clic en el primero para cerrar."
-                    : vertices.length >= 3
-                      ? "Corrige el largo de los lados a la derecha o redibuja el contorno."
-                      : "Empieza con un rectángulo a la derecha o dibuja el contorno con clics."}
-                </span>
-                <label className="ml-auto flex items-center gap-2 text-sm text-acero-600">
-                  <input type="checkbox" checked={angulosRectos} onChange={(e) => setAngulosRectos(e.target.checked)} className="accent-solar-500" />
-                  Ajustar a 90°
-                </label>
-                <label className="flex items-center gap-2 text-sm text-acero-600">
-                  <input type="checkbox" checked={ajustarAlMetro} onChange={(e) => setAjustarAlMetro(e.target.checked)} className="accent-solar-500" />
-                  Ajustar al metro
-                </label>
-              </div>
-
-              <EditorPoligonos
-                terreno={dibujando ? [] : vertices}
-                caminos={caminos}
-                borrador={borrador}
-                dibujando={dibujando ? "terreno" : null}
-                lienzo={lienzo}
-                pasoAjuste={ajustarAlMetro ? 1 : null}
-                onAgregarPunto={agregarAlBorrador}
-                onCerrarBorrador={cerrarBorrador}
-                norte={nortePlano}
-              />
-
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-acero-500">
-                <span>Plano mínimo</span>
-                {(["ancho", "alto"] as const).map((eje, i) => (
-                  <span key={eje} className="flex items-center gap-2">
-                    {i === 1 && <span>×</span>}
-                    <input
-                      type="number"
-                      min={10}
-                      className="w-20 rounded border border-acero-300 bg-acero-50 px-1.5 py-0.5"
-                      value={lienzo[eje]}
-                      aria-label={`Plano mínimo, ${eje}`}
-                      onChange={(e) => {
-                        const v = e.target.valueAsNumber;
-                        if (v > 0) setLienzo((l) => ({ ...l, [eje]: v }));
-                      }}
-                    />
-                  </span>
-                ))}
-                <span>m: amplíalo para dibujar terrenos grandes con clics</span>
-                {caminos.length > 0 && <span className="ml-auto">Los caminos se editan en el Paso 3.</span>}
-              </div>
-            </>
+            // El plano solo muestra el contorno con sus medidas: se dibuja en
+            // el mapa, con un rectángulo o con coordenadas (revisión del 2 de
+            // diciembre: menos formas de hacer lo mismo).
+            <EditorPoligonos
+              terreno={vertices}
+              caminos={[]}
+              borrador={[]}
+              dibujando={null}
+              lienzo={lienzo}
+              pasoAjuste={null}
+              onAgregarPunto={() => undefined}
+              onCerrarBorrador={() => undefined}
+              norte={0}
+            />
           )}
         </section>
 
@@ -805,7 +712,7 @@ export function TerrenoPage() {
                     ))}
                   </ul>
                 )}
-                <p className="mt-1 text-[11px] text-acero-400">Búsqueda: © colaboradores de OpenStreetMap</p>
+                <p className="mt-1 text-[11px] text-acero-400">Direcciones: © OpenStreetMap</p>
                 {coordenadas ? (
                   <p className="mt-1 flex items-center justify-between gap-2 text-xs text-acero-500">
                     <span data-testid="coordenadas">
@@ -817,13 +724,6 @@ export function TerrenoPage() {
                           Ver en el mapa
                         </button>
                       )}
-                      <button
-                        type="button"
-                        className="text-acero-500 hover:text-red-600"
-                        onClick={() => setDatos((d) => ({ ...d, latitud: "", longitud: "" }))}
-                      >
-                        Quitar ubicación
-                      </button>
                     </span>
                   </p>
                 ) : latitudNumero !== null && !Number.isNaN(latitudNumero) ? (
@@ -879,20 +779,28 @@ export function TerrenoPage() {
                       key={`${i}-${largo.toFixed(2)}`}
                       indice={i}
                       largo={largo}
-                      recto={Math.abs(anguloEnVertice(vertices, (i + 1) % vertices.length) - 90) < 0.5}
                       onCambiar={(nuevo) => cambiarContorno(cambiarLargoLado(vertices, i, nuevo))}
                     />
                   ))}
                 </ul>
-                <p className="mt-1 text-[11px] text-acero-400">
-                  Al cambiar un lado, el lado siguiente se corre sin deformarse y solo se ajusta el que viene después. Un rectángulo sigue siendo rectángulo.
-                </p>
               </>
             )}
 
-            <button type="button" className="mt-3 text-xs font-medium text-solar-700 hover:underline" onClick={() => setVerCoordenadas((v) => !v)} aria-expanded={verCoordenadas}>
-              {verCoordenadas ? "Ocultar coordenadas" : `Editar coordenadas (${vertices.length} vértices)`}
+            <button
+              type="button"
+              className="mt-3 text-xs font-medium text-solar-700 hover:underline"
+              onClick={() => {
+                // Sin contorno, se parte de un cuadrado de 10 m para escribir encima
+                if (!verCoordenadas && vertices.length < 3) cambiarContorno(rectangulo(0, 0, 10, 10));
+                setVerCoordenadas((v) => !v);
+              }}
+              aria-expanded={verCoordenadas}
+            >
+              {verCoordenadas ? "Ocultar coordenadas" : "Ingresar por coordenadas"}
             </button>
+            {verCoordenadas && vertices.length > 0 && (
+              <p className="mt-1 text-[11px] text-acero-400">En metros desde la primera esquina: x hacia el este, y hacia el norte. Sirve para un plano topográfico.</p>
+            )}
             {verCoordenadas && vertices.length > 0 && (
               <div className="mt-2 max-h-56 overflow-y-auto">
                 <table className="w-full text-sm">
@@ -931,47 +839,11 @@ export function TerrenoPage() {
             )}
           </div>
 
-          {vista === "plano" && (
-            <div className={TARJETA}>
-              <h2 className={TITULO_TARJETA}>NORTE DEL PLANO</h2>
-              <p className="mt-2 text-sm text-acero-700">¿Hacia dónde apunta el norte en tu plano?</p>
-              <div className="mt-3 flex items-start gap-4">
-                <Brujula
-                  grados={nortePlano}
-                  onCambiar={(g) => {
-                    setOrientacion(String(g));
-                    setTocados((t) => ({ ...t, orientacion: true }));
-                  }}
-                />
-                <Campo className="flex-1" etiqueta="Grados (°)" error={visible("orientacion")} ayuda="0° es hacia arriba del plano y aumenta en sentido horario: 90° es hacia la derecha.">
-                  <input className={claseCampo("orientacion")} inputMode="decimal" placeholder="Sin definir" value={orientacion} onChange={(e) => setOrientacion(e.target.value)} onBlur={tocar("orientacion")} />
-                </Campo>
-              </div>
-              <p className="mt-2 text-[11px] text-acero-400">
-                Haz clic en el círculo para apuntar la flecha. Si dibujaste el terreno en el mapa, déjalo en 0°: ahí el norte ya está arriba.
-              </p>
-            </div>
-          )}
-
           <div className={TARJETA}>
             <label className={ETIQUETA}>
               Notas del terreno
               <textarea className={`mt-1 ${CAMPO}`} rows={2} maxLength={500} value={notas} onChange={(e) => setNotas(e.target.value)} />
             </label>
-            {guardado && (
-              <dl className="mt-3 space-y-1 border-t border-acero-200 pt-3 text-xs">
-                <div className="flex justify-between">
-                  <dt className="text-acero-500">Área útil guardada</dt>
-                  <dd className="font-medium text-solar-700">{formatearArea(guardado.areas.area_util)}</dd>
-                </div>
-                {guardado.areas.area_caminos > 0 && (
-                  <div className="flex justify-between">
-                    <dt className="text-acero-500">Caminos</dt>
-                    <dd className="text-acero-700">− {formatearArea(guardado.areas.area_caminos)}</dd>
-                  </div>
-                )}
-              </dl>
-            )}
           </div>
         </aside>
       </div>
@@ -1036,12 +908,10 @@ export function TerrenoPage() {
 function LadoEditable({
   indice,
   largo,
-  recto,
   onCambiar,
 }: {
   indice: number;
   largo: number;
-  recto: boolean;
   onCambiar: (largo: number) => void;
 }) {
   const inicial = String(Math.round(largo * 100) / 100);
@@ -1075,60 +945,7 @@ function LadoEditable({
         }}
       />
       <span className="w-6 shrink-0 text-xs text-acero-400">m</span>
-      <span className="w-8 shrink-0 text-[11px] text-acero-400" title={recto ? "Ángulo recto con el lado siguiente" : undefined}>
-        {recto ? "90°" : ""}
-      </span>
     </li>
-  );
-}
-
-/**
- * Flecha del norte del plano. Un clic en el círculo la apunta hacia ese
- * lado; con el teclado, las flechas la giran de 5 en 5 grados.
- */
-function Brujula({ grados, onCambiar }: { grados: number | null; onCambiar: (grados: number) => void }) {
-  const normalizar = (g: number) => Math.round((((g % 360) + 360) % 360) * 100) / 100;
-
-  function clic(e: MouseEvent<SVGSVGElement>) {
-    const caja = e.currentTarget.getBoundingClientRect();
-    const dx = e.clientX - (caja.left + caja.width / 2);
-    const dy = e.clientY - (caja.top + caja.height / 2);
-    if (dx === 0 && dy === 0) return;
-    onCambiar(normalizar(Math.round((Math.atan2(dx, -dy) * 180) / Math.PI)));
-  }
-
-  function tecla(e: KeyboardEvent<SVGSVGElement>) {
-    const paso = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
-    if (paso === undefined) return;
-    e.preventDefault();
-    onCambiar(normalizar((grados ?? 0) + paso));
-  }
-
-  return (
-    <svg
-      viewBox="-30 -30 60 60"
-      className="h-24 w-24 shrink-0 cursor-pointer rounded-full focus:outline-none focus:ring-2 focus:ring-solar-500"
-      role="slider"
-      tabIndex={0}
-      aria-label="Flecha del norte"
-      aria-valuemin={0}
-      aria-valuemax={359}
-      aria-valuenow={grados ?? undefined}
-      aria-valuetext={grados == null ? "Sin definir" : `${grados}°`}
-      onClick={clic}
-      onKeyDown={tecla}
-    >
-      <circle r="28" className="fill-acero-50 stroke-acero-300" strokeWidth="1" />
-      {[0, 90, 180, 270].map((g) => (
-        <line key={g} x1="0" y1="-28" x2="0" y2="-24" className="stroke-acero-400" strokeWidth="1" transform={`rotate(${g})`} />
-      ))}
-      <g transform={`rotate(${grados ?? 0})`}>
-        <polygon points="0,-15 6,7 0,3 -6,7" className={grados == null ? "fill-acero-400" : "fill-red-600"} />
-        <text y="-17" textAnchor="middle" className={grados == null ? "fill-acero-500 text-[8px] font-bold" : "fill-red-700 text-[8px] font-bold"}>
-          {grados == null ? "N?" : "N"}
-        </text>
-      </g>
-    </svg>
   );
 }
 
