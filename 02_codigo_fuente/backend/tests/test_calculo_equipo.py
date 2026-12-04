@@ -187,6 +187,11 @@ class TestValidacionSchemas:
         with pytest.raises(ValidationError):
             ConfiguracionEquipoGuardar(panel=self.PANEL, angulo_montaje=15, inversores=[])
 
+    def test_el_angulo_es_7_5_por_defecto_y_se_puede_cambiar(self):
+        inversores = [self.INVERSOR]
+        assert ConfiguracionEquipoGuardar(panel=self.PANEL, inversores=inversores).angulo_montaje == 7.5
+        assert ConfiguracionEquipoGuardar(panel=self.PANEL, angulo_montaje=10, inversores=inversores).angulo_montaje == 10
+
     def test_tope_de_inversores(self):
         with pytest.raises(ValidationError):
             ConfiguracionEquipoGuardar(panel=self.PANEL, angulo_montaje=15, inversores=[self.INVERSOR] * 51)
