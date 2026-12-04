@@ -188,10 +188,10 @@ describe("GraficoBarras", () => {
 
     // Cada barra sigue teniendo su <title> completo (accesibilidad intacta).
     expect(container.querySelectorAll("title")).toHaveLength(12);
-    // Pero no las 12 etiquetas de mes a la vez: no caben sin chocar.
-    expect(etiquetasVisibles.length).toBeLessThan(12);
-    // La más reciente (el mes actual) siempre queda visible.
-    expect(etiquetasVisibles).toContain("dic 26");
+    // Contando desde la más reciente hacia atrás (no desde ene): parejas,
+    // y siempre incluye la última. Si contáramos desde el principio, nov
+    // y dic (las dos últimas) quedarían las dos visibles y pegadas.
+    expect(etiquetasVisibles).toEqual(["feb 26", "abr 26", "jun 26", "ago 26", "oct 26", "dic 26"]);
   });
 
   it("con pocas columnas, todas las etiquetas de mes caben y se muestran", () => {

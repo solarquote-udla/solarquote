@@ -153,7 +153,7 @@ export function GraficoBarras({
               rx={3}
               className="fill-solar-500"
             />
-            {(i % pasoEtiqueta === 0 || i === datos.length - 1) && (
+            {(datos.length - 1 - i) % pasoEtiqueta === 0 && (
               <text
                 x={x + anchoColumna / 2}
                 y={altoGrafico - margenInferior + 14}
