@@ -32,9 +32,10 @@ router = APIRouter(
 
 @router.post("/contar", response_model=ResultadoConteo)
 def contar(archivo: UploadFile = File(...)) -> ResultadoConteo:
-    contenido = archivo.file.read(settings.TAMANO_MAXIMO_BYTES + 1)
-    if len(contenido) > settings.TAMANO_MAXIMO_BYTES:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "La foto supera el máximo de 10 MB.")
+    contenido = archivo.file.read(settings.TAMANO_MAXIMO_FOTO_BYTES + 1)
+    if len(contenido) > settings.TAMANO_MAXIMO_FOTO_BYTES:
+        maximo_mb = settings.TAMANO_MAXIMO_FOTO_BYTES // 1024 // 1024
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"La foto supera el máximo de {maximo_mb} MB.")
     if not contenido:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "La foto está vacía.")
 

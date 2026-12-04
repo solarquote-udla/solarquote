@@ -12,7 +12,8 @@ const ruta = (proyectoId: number) => `/api/proyectos/${proyectoId}/boceto`;
 /** Leer un PDF grande con la IA puede tardar cerca de dos minutos */
 const TIMEOUT_CARGA_MS = 180_000;
 
-export const TAMANO_MAXIMO_BYTES = 10 * 1024 * 1024;
+// El plano real de Ecuahielos pasa los 10 MB (pedido de Joseph, 4 de diciembre).
+export const TAMANO_MAXIMO_BYTES = 25 * 1024 * 1024;
 export const EXTENSIONES_ADMITIDAS = [".pdf", ".jpg", ".jpeg", ".png", ".dxf", ".dwg"];
 
 /** El boceto cargado, o `null` si el proyecto todavía no tiene. */
@@ -54,6 +55,16 @@ export async function cargarBoceto(
 /** Guarda los tipos corregidos. Se envían todos: los que no vienen se eliminan. */
 export async function guardarBloquesBoceto(proyectoId: number, bloques: BloqueBocetoEditar[]): Promise<Boceto> {
   const { data } = await api.put<Boceto>(`${ruta(proyectoId)}/bloques`, { bloques });
+  return data;
+}
+
+/**
+ * Elige (o quita, con `null`) el panel propio del boceto, del catálogo:
+ * da kWp y precio por Wp en la proforma sin pasar por el equipo del
+ * Paso 2, que exige inversores.
+ */
+export async function guardarPanelBoceto(proyectoId: number, panelId: number | null): Promise<Boceto> {
+  const { data } = await api.put<Boceto>(`${ruta(proyectoId)}/panel`, { panel_id: panelId });
   return data;
 }
 

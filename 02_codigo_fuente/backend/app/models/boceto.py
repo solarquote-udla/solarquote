@@ -11,7 +11,7 @@ bloque sobre el terreno: el cliente ya hizo el diseño y lo que se cotiza
 son los tipos de bloque y cuántos hay de cada uno. Por eso aquí se guarda
 un tipo por fila (con sus repeticiones) y no un bloque por fila.
 
-El archivo se guarda en la base: los bocetos pesan hasta 10 MB, hay uno
+El archivo se guarda en la base: los bocetos pesan hasta 25 MB, hay uno
 por proyecto y así el respaldo de la base incluye todo. La columna se
 carga diferida para que leer el boceto no traiga el archivo.
 """
@@ -39,6 +39,13 @@ class Boceto(Base):
 
     # Quién lo cargó
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
+
+    # Panel del catálogo elegido para este boceto (RF-04, pedido de Joseph
+    # del 4 de diciembre): sin esto, la potencia y el precio por Wp de la
+    # proforma solo salían si el proyecto ya tenía el equipo del Paso 2
+    # configurado (y ese exige inversores). Nulo = sigue sin panel propio,
+    # y `panel_de` cae al del equipo o al de referencia, como antes.
+    panel_id: Mapped[int | None] = mapped_column(ForeignKey("paneles.id"), nullable=True)
 
     # ─── Archivo original ───────────────────────────────────────
     nombre_archivo: Mapped[str] = mapped_column(String(255), nullable=False)
