@@ -78,10 +78,28 @@ describe("Paso 1: buscador con coordenadas", () => {
 });
 
 describe("Paso 1: coordenadas del contorno", () => {
+  it("sin contorno, Ingresar por coordenadas parte de un cuadrado de 10 m para escribir encima", async () => {
+    vi.mocked(terreno.obtenerTerreno).mockResolvedValue(null as never);
+    existente();
+    await listo();
+    fireEvent.click(screen.getByText(/Ingresar por coordenadas/));
+    expect(screen.getAllByLabelText(/^Vértice \d, [xy]$/).map((i) => (i as HTMLInputElement).value)).toEqual(["0", "0", "10", "0", "10", "10", "0", "10"]);
+    expect(screen.getByText(/x hacia el este, y hacia el norte/)).toBeTruthy();
+  });
+
+  it("el terreno se guarda con el norte arriba aunque antes tuviera otro", async () => {
+    vi.mocked(terreno.obtenerTerreno).mockResolvedValue({ ...TERRENO(rect(100, 60)), orientacion_norte: 90 } as never);
+    existente();
+    await listo();
+    fireEvent.change(screen.getByLabelText(/^Notas del terreno/), { target: { value: "Terreno rectangular" } });
+    await act(async () => fireEvent.click(screen.getByText(/Siguiente/)));
+    expect(vi.mocked(terreno.actualizarTerreno).mock.calls[0][1].orientacion_norte).toBe(0);
+  });
+
   const abrir = async () => {
     existente();
     await listo();
-    fireEvent.click(screen.getByText(/Editar coordenadas/));
+    fireEvent.click(screen.getByText(/Ingresar por coordenadas/));
   };
   const campo = (n: number, eje: "x" | "y") => screen.getByLabelText(`Vértice ${n}, ${eje}`) as HTMLInputElement;
 

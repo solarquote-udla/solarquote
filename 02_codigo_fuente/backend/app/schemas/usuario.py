@@ -113,7 +113,11 @@ class UsuarioLeer(BaseModel):
 
     id: int
     nombre: str
-    email: EmailStr
+    # str y no EmailStr: esto es lo que ya está guardado, no una entrada a
+    # validar. Si alguna vez un correo viejo no pasa las reglas actuales de
+    # EmailStr (p. ej. un dominio que antes no era de uso especial),
+    # Pydantic no debe tumbar la lista completa de usuarios por esa fila.
+    email: str
     perfil: PerfilResumen
     activo: bool
     debe_cambiar_password: bool
