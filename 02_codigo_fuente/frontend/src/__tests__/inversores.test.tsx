@@ -65,7 +65,7 @@ const tarjeta = (n: number) => screen.getByLabelText(`Inversor ${n}`);
 const camposDe = (n: number) => within(tarjeta(n)).getAllByRole("textbox");
 const escribir = (campo: HTMLElement, valor: string) => fireEvent.change(campo, { target: { value: valor } });
 
-/** Potencia objetivo (va primero, aparte de los inversores) y panel (7 campos; el ángulo es fijo), en el orden de la pantalla. */
+/** Potencia objetivo (va primero, aparte de los inversores) y panel (7 campos; el ángulo ya viene en 7,5), en el orden de la pantalla. */
 function llenarPanel(objetivo = "") {
   const textos = screen.getAllByRole("textbox");
   [objetivo, "A", "B", "550", "2278", "1134", "52", "43"].forEach((v, i) => escribir(textos[i], v));
@@ -120,11 +120,16 @@ describe("Paso 2: varios inversores", () => {
     llenarInversor(1);
 
     // 316 kWp ÷ 550 Wp = 575 paneles (316,25 kWp) para 160 kW: relación 1,98; se sugieren 2
-    // Texto sin tecnicismos; la relación DC/AC queda en "Ver cálculo"
-    expect(screen.getByText("Paneles 316,3 kWp · Inversores 160 kW")).toBeTruthy();
-    expect(screen.getByText(/Los paneles tienen 2 veces la potencia de los inversores\. Lo normal es hasta 1,3 veces/)).toBeTruthy();
-    expect(screen.getByText("Sugerencia: 2 inversores de 160 kW.")).toBeTruthy();
-    expect(screen.getByText(/Relación DC\/AC = 316,3 kWp ÷ 160 kW = 1,98/)).toBeTruthy();
+    // El cálculo técnico a la vista, explicado en palabras sencillas (revisión con Anita del 1 de diciembre)
+    const caja = screen.getByLabelText("Relación DC/AC");
+    expect(caja.textContent).toContain("Relación DC/AC = 316,3 kWp ÷ 160 kW = 1,98");
+    expect(caja.textContent).toContain(
+      "Mayor que 1,3: en las horas de más sol los paneles producen más de lo que los inversores pueden convertir, y esa parte se pierde (recorte).",
+    );
+    expect(caja.textContent).toContain("Inversores sugeridos con el modelo del inversor 1 (160 kW):");
+    expect(caja.textContent).toContain("Por potencia, con la relación máxima de 1,3: 316,3 kWp ÷ (160 kW × 1,3) = 1,52");
+    expect(caja.textContent).toContain("Se toma el mayor, redondeado hacia arriba: 2.");
+    expect(screen.queryByText("Ver cálculo")).toBeNull();
     // El terreno de prueba tiene 1 m² útil: avisa que no caben, con la cuenta
     expect(screen.getByText(/No caben: 575 paneles ocupan 1\.485 m² y el terreno útil tiene 1 m²/)).toBeTruthy();
     fireEvent.click(screen.getByText("Usar 2 inversores"));
@@ -136,8 +141,10 @@ describe("Paso 2: varios inversores", () => {
       "160",
     ]);
     expect(screen.queryByText("Usar 2 inversores")).toBeNull();
-    // 316,3 kWp para 320 kW: los inversores sobran un poco y ya no se sugiere nada
-    expect(screen.getByText(/Los inversores tienen más potencia que los paneles: no se pierde energía/)).toBeTruthy();
+    // 316,3 kWp para 320 kW: los inversores sobran un poco
+    expect(
+      screen.getByText("Menor que 1: los inversores tienen más potencia que los paneles. No se pierde energía y queda margen para agregar paneles."),
+    ).toBeTruthy();
     expect(screen.queryByText(/^Sugerencia:/)).toBeNull();
     // Mitad de los paneles para cada uno
     expect(within(tarjeta(1)).getByText("~288 paneles")).toBeTruthy();
@@ -146,7 +153,7 @@ describe("Paso 2: varios inversores", () => {
   it.each([
     // 575 paneles de 2,58 m² ocupan 1.485 m²
     [2000, null],
-    [1700, /Los paneles ocupan el 87 % del terreno útil\. Con los pasillos y la forma del terreno puede que no entren todos/],
+    [1700, /Es el espacio si todos los paneles estuvieran juntos, sin pasillos entre bloques/],
   ])("con %d m² útiles, «¿Caben en el terreno?» solo aparece si quedan justos", async (area, texto) => {
     vi.mocked(terreno.obtenerTerreno).mockResolvedValueOnce({
       ...TERRENO(rect(100, 100)),
@@ -160,6 +167,101 @@ describe("Paso 2: varios inversores", () => {
     else expect(screen.queryByText("¿Caben en el terreno?")).toBeNull();
   });
 
+  it("«¿Caben en el terreno?»: cada cuenta coincide con la calculadora y dice si se redondeó", async () => {
+    vi.mocked(terreno.obtenerTerreno).mockResolvedValueOnce({
+      ...TERRENO(rect(100, 100)),
+      areas: { area_bruta: 1700, area_caminos: 0, area_util: 1700 },
+    } as never);
+    paso2();
+    await screen.findByText("Panel solar");
+    llenarPanel("316");
+    // 316.000 ÷ 550 = 574,55: no se instala medio panel, se redondea hacia arriba
+    expect(screen.getByText("575 = 316 kWp × 1.000 ÷ 550 Wp = 574,55, hacia arriba")).toBeTruthy();
+    // 575 × 2,278 × 1,134 = 1.485,37 m²
+    expect(screen.getByText("1.485,37 m² = 575 × 2,278 m × 1,134 m")).toBeTruthy();
+    expect(screen.getByText("87,4 % = 1.485,37 m² ÷ 1.700 m²")).toBeTruthy();
+  });
+
+  it("la ocupación se calcula con la superficie que se ve, no con la exacta", async () => {
+    vi.mocked(terreno.obtenerTerreno).mockResolvedValueOnce({
+      ...TERRENO(rect(100, 100)),
+      areas: { area_bruta: 9, area_caminos: 0, area_util: 9 },
+    } as never);
+    paso2();
+    await screen.findByText("Panel solar");
+    // Como el caso de Esteban: 100 kWp con panel de 700 Wp = 143 paneles
+    const textos = screen.getAllByRole("textbox");
+    ["100", "A", "B", "700", "2278", "1134", "52", "43"].forEach((v, i) => fireEvent.change(textos[i], { target: { value: v } }));
+    // 143 × 2,278 × 1,134 = 369,405 m², que se muestra como 369,41.
+    // Con la exacta saldría 4.104,5 %; con la que se ve, 369,41 ÷ 9 × 100 = 4.104,56 → 4.104,6 %
+    expect(screen.getByText("369,41 m² = 143 × 2,278 m × 1,134 m")).toBeTruthy();
+    expect(screen.getByText("4.104,6 % = 369,41 m² ÷ 9 m²")).toBeTruthy();
+  });
+
+  it("una cuenta exacta no dice que se redondeó", async () => {
+    vi.mocked(terreno.obtenerTerreno).mockResolvedValueOnce({
+      ...TERRENO(rect(100, 100)),
+      areas: { area_bruta: 1000, area_caminos: 0, area_util: 1000 },
+    } as never);
+    paso2();
+    await screen.findByText("Panel solar");
+    // 330 kWp ÷ 550 Wp = 600 exacto
+    llenarPanel("330");
+    expect(screen.getByText("600 = 330 kWp × 1.000 ÷ 550 Wp")).toBeTruthy();
+  });
+
+  it("el inversor es obligatorio: sin sus datos no se guarda", async () => {
+    paso2();
+    await screen.findByText("Panel solar");
+    llenarPanel("316");
+    await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
+    expect(equipo.guardarEquipo).not.toHaveBeenCalled();
+    expect(screen.getByText("INVERSORES CONFIGURADOS")).toBeTruthy();
+  });
+
+  it("el ángulo de montaje viene en 7,5° y se puede cambiar, con validación", async () => {
+    vi.mocked(equipo.guardarEquipo).mockResolvedValue(CONFIG(1) as never);
+    paso2();
+    await screen.findByText("Panel solar");
+    llenarPanel("316");
+    llenarInversor(1);
+    const angulo = screen.getByLabelText("Ángulo de montaje") as HTMLInputElement;
+    expect(angulo.value).toBe("7.5");
+    fireEvent.change(angulo, { target: { value: "60" } });
+    await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
+    expect(equipo.guardarEquipo).not.toHaveBeenCalled();
+    fireEvent.change(angulo, { target: { value: "10" } });
+    await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
+    expect(vi.mocked(equipo.guardarEquipo).mock.calls[0][1].angulo_montaje).toBe(10);
+  });
+
+  it("con los datos eléctricos, muestra de dónde salen los paneles por string y las entradas", async () => {
+    vi.mocked(equipo.obtenerEquipo).mockResolvedValueOnce({
+      ...CONFIG(1),
+      inversores: [{ ...INVERSOR, vmax_v: 1100, vmin_v: 200, mppts: 6, strings_por_mppt: 2 }],
+      potencia_objetivo_kwp: 316,
+      calculos: { ...CONFIG(1).calculos, strings: [{ compatible: true, paneles_min: 5, paneles_max: 21, motivo: null }] },
+    } as never);
+    paso2();
+    await screen.findByText("Panel solar");
+    // 200 V ÷ 43 V = 4,65 (hacia arriba, 5) y 1.100 V ÷ 52 V = 21,15 (hacia abajo, 21)
+    expect(
+      await screen.findByText(
+        "Cada string lleva de 5 a 21 paneles en serie. Mínimo: 200 V ÷ 43 V = 4,65, hacia arriba. Máximo: 1.100 V ÷ 52 V = 21,15, hacia abajo.",
+      ),
+    ).toBeTruthy();
+    // 316 kWp ÷ 580 Wp = 545 paneles; cada inversor admite 6 × 2 × 21 = 252
+    expect(screen.getByLabelText("Relación DC/AC").textContent).toContain(
+      "Por entradas: 545 paneles ÷ 252 paneles por inversor (6 MPPT × 2 strings × 21 paneles) = 2,16",
+    );
+  });
+
+  it("los datos eléctricos dicen para qué sirven", async () => {
+    paso2();
+    await screen.findByText("Panel solar");
+    expect(screen.getByText(/Con los voltajes se calcula cuántos paneles van en serie en cada string/)).toBeTruthy();
+  });
+
   it("guarda la lista de inversores y la potencia objetivo", async () => {
     vi.mocked(equipo.guardarEquipo).mockResolvedValue(CONFIG(2) as never);
     paso2();
@@ -168,15 +270,15 @@ describe("Paso 2: varios inversores", () => {
     llenarInversor(1);
     fireEvent.click(screen.getByText("+ Agregar"));
     llenarInversor(2, "SMA", "Sunny", "100");
+    expect((screen.getByLabelText("Ángulo de montaje") as HTMLInputElement).value).toBe("7.5");
 
     await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
 
     expect(equipo.guardarEquipo).toHaveBeenCalledOnce();
     const [, datos] = vi.mocked(equipo.guardarEquipo).mock.calls[0];
     expect(datos.potencia_objetivo_kwp).toBe(316);
-    // El ángulo no se escribe: es el de las aletas de la estructura
+    // El ángulo viene en 7,5° por defecto y se puede cambiar (revisión con Anita)
     expect(datos.angulo_montaje).toBe(7.5);
-    expect(screen.getByLabelText("Ángulo de montaje").textContent).toBe("7,5°");
     expect(datos.inversores.map((i) => [i.marca, i.potencia_kw])).toEqual([
       ["Huawei", 160],
       ["SMA", 100],

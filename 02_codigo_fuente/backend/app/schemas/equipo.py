@@ -96,7 +96,8 @@ class Inversor(BaseModel):
 MAX_INVERSORES = 50
 
 # Los soportes A y V de HEXtructure tienen aletas a 7,5° (ficha técnica
-# Hex001): es el ángulo de la estructura, no un dato que se elija.
+# Hex001). Es el valor por defecto; se puede cambiar si la estructura
+# cambia (revisión con Anita del 1 de diciembre).
 ANGULO_MONTAJE_HEXTRUCTURE = 7.5
 
 
@@ -106,7 +107,7 @@ class ConfiguracionEquipoGuardar(BaseModel):
         default=ANGULO_MONTAJE_HEXTRUCTURE,
         ge=0,
         le=90,
-        description="Inclinación en grados: 7,5°, el ángulo de las aletas de los soportes A y V (ficha Hex001)",
+        description="Inclinación de la estructura, en grados. Por defecto 7,5°, el de los soportes A y V (ficha Hex001)",
     )
     inversores: list[Inversor] = Field(
         min_length=1,

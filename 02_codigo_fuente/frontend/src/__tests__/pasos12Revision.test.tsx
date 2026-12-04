@@ -155,6 +155,6 @@ describe("Paso 2: errores junto al campo", () => {
     const objetivo = campo(/^Potencia objetivo/);
     const inversores = screen.getByRole("heading", { name: "Inversores" }).closest("section") as HTMLElement;
     expect(inversores.contains(objetivo)).toBe(false);
-    expect(screen.getByText(/Los inversores se miden aparte, en kW/)).toBeTruthy();
+    expect(screen.getByText(/Con ella se calcula cuántos paneles hacen falta/)).toBeTruthy();
   });
 });

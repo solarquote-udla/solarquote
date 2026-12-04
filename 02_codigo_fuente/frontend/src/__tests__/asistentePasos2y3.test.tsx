@@ -73,8 +73,8 @@ async function intentarSalir(salir: () => void) {
 
 function llenarEquipo() {
   const textos = screen.getAllByRole("textbox");
-  // Potencia objetivo (vacía, va primero y aparte), panel (8 campos) e Inversor 1
-  ["", "A", "B", "580", "2278", "1134", "52", "43", "H", "M", "160"].forEach((v, i) =>
+  // Potencia objetivo (vacía, va primero y aparte), panel, ángulo de montaje e Inversor 1
+  ["", "A", "B", "580", "2278", "1134", "52", "43", "7,5", "H", "M", "160"].forEach((v, i) =>
     fireEvent.change(textos[i], { target: { value: v } }),
   );
 }
@@ -143,7 +143,7 @@ describe("Paso 2", () => {
     await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
     expect(await screen.findByText("Configuración guardada.")).toBeTruthy();
     // Con la configuración guardada ya no se pide guardar para ver los resultados
-    expect(screen.queryByText(/Guarda la configuración para ver/)).toBeNull();
+    expect(screen.queryByText(/Al guardar se calcula cuántos paneles van/)).toBeNull();
   });
 });
 
