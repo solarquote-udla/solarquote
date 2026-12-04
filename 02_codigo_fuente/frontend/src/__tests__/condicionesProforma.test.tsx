@@ -184,6 +184,21 @@ describe("Confirmación del Paso 3 con las condiciones", () => {
     });
   });
 
+  it("la logística va primero, dice cuándo cambia y avisa si queda en 0, sin bloquear", async () => {
+    vi.mocked(condiciones.obtenerCondicionesPorDefecto).mockResolvedValue(DEFECTO);
+    const seccion = await abrir();
+    const campos = within(seccion).getAllByRole("textbox") as HTMLInputElement[];
+    expect(campos[0]).toBe(within(seccion).getByLabelText(/^Logística/));
+    expect(within(seccion).getByText(/Cambia cuando la obra es fuera de Ibarra/)).toBeTruthy();
+    expect(within(seccion).queryByText(/Logística en 0 USD/)).toBeNull();
+
+    fireEvent.change(within(seccion).getByLabelText(/^Logística/), { target: { value: "0" } });
+    expect(within(seccion).getByText("Logística en 0 USD: la proforma sale sin ese valor. Revísalo antes de confirmar.")).toBeTruthy();
+    expect(confirmar().disabled).toBe(false);
+    // El texto del precio por Wp ya no está en la confirmación (revisión del 1 de diciembre)
+    expect(screen.queryByText(/El precio por Wp se calcula al emitir/)).toBeNull();
+  });
+
   it("si los tramos no suman 100 no deja confirmar y lo dice", async () => {
     vi.mocked(condiciones.obtenerCondicionesPorDefecto).mockResolvedValue(DEFECTO);
     const seccion = await abrir();
