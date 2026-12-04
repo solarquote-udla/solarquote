@@ -47,6 +47,22 @@ class TestAreaPoligono:
         with pytest.raises(GeometriaInvalida, match="se cruza consigo mismo"):
             area_poligono(moño)
 
+    def test_demasiado_grande_por_area(self):
+        """
+        Un cuadrado de 40 × 40 km centrado en el origen: cada coordenada
+        por separado sigue pareciendo razonable, pero son 1.600 km² — el
+        mismo tamaño que tumbó el proceso al generar el layout.
+        """
+        cuadrado_40km = [[-20_000, -20_000], [20_000, -20_000], [20_000, 20_000], [-20_000, 20_000]]
+        with pytest.raises(GeometriaInvalida, match="demasiado grande"):
+            area_poligono(cuadrado_40km)
+
+    def test_demasiado_grande_por_lado_aunque_el_area_sea_chica(self):
+        """Una franja muy angosta y muy larga: poca área, pero un tiling igual de caro."""
+        franja = [[0, 0], [10_000, 0], [10_000, 1], [0, 1]]
+        with pytest.raises(GeometriaInvalida, match="demasiado grande"):
+            area_poligono(franja)
+
 
 class TestCalcularAreas:
     def test_sin_caminos(self):
