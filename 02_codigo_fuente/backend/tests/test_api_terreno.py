@@ -68,6 +68,22 @@ def test_terreno_errores_traducidos(api, h, proyecto):
     assert api.post(ruta(proyecto), headers=h, json={"vertices": [[0, 0], [10, 0]], "caminos": []}).status_code == 422
     assert api.post(ruta(proyecto), headers=h, json={"vertices": [[0, 0], [10, 10], [10, 0], [0, 10]], "caminos": []}).status_code == 422
 
+    # Una coordenada escrita a mano con un dígito de más (999999999 en vez
+    # de 99,9) no debe colarse: generar el layout sobre un "terreno" así
+    # agota la memoria del proceso en vez de fallar rápido.
+    gigante = {"vertices": [[0, 0], [20, 0], [999999999, 10], [0, 10]], "caminos": []}
+    assert api.post(ruta(proyecto), headers=h, json=gigante).status_code == 422
+
+    # Un cuadrado de 40 × 40 km centrado en el origen: cada coordenada por
+    # separado sigue dentro de un rango razonable, pero son 1.600 km² —
+    # el mismo problema de memoria que el caso anterior, solo que repartido
+    # entre los cuatro vértices en vez de concentrado en uno solo.
+    centrado_40km = {
+        "vertices": [[-20_000, -20_000], [20_000, -20_000], [20_000, 20_000], [-20_000, 20_000]],
+        "caminos": [],
+    }
+    assert api.post(ruta(proyecto), headers=h, json=centrado_40km).status_code == 422
+
     assert api.post(ruta(proyecto), headers=h, json={"vertices": RECT, "caminos": []}).status_code == 201
     # Un proyecto tiene un solo terreno: se modifica con PATCH
     assert api.post(ruta(proyecto), headers=h, json={"vertices": RECT, "caminos": []}).status_code == 409
