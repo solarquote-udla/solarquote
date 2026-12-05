@@ -260,6 +260,7 @@ Evidencia: PR #30 a #33, #36 y el PR de SQ-135.
 | Crear el cliente desde el Paso 1 (Lenin): el alta también la puede hacer quien tiene permiso de generar layout, no solo quien administra clientes | `test_api_administracion`: `test_crear_cliente_desde_el_proyecto` |
 | Pantalla: botón «Nuevo cliente» en el Paso 1 que registra y deja elegido al cliente sin salir del asistente | `pasos12Revision.test.tsx` (Paso 1) |
 | Botón «Enviar cotización» por correo o WhatsApp con el mensaje prellenado, desde el detalle de la cotización (idea de Esteban, pedido de Anita del 25 de noviembre); el documento se descarga aparte, no se adjunta solo | `cotizacion-detalle.test.tsx` (3 pruebas) |
+| El número de WhatsApp lleva el código de país: el 0 inicial pasa a 593, un celular de 9 dígitos sin el 0 también lleva 593, uno de 11 o más se deja; si no se reconoce el país, el botón queda deshabilitado y dice por qué (revisión de Esteban) | `cotizacion-detalle.test.tsx`: teléfono para WhatsApp (8 casos), un teléfono sin país reconocible deja el botón deshabilitado |
 
 Evidencia: PR #17, #18, #22, el PR de SQ-135 y el de crear cliente desde el proyecto.
 
