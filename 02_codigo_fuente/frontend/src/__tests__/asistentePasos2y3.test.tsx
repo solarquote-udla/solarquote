@@ -5,8 +5,6 @@ import { hayCambiosPendientes } from "@/hooks/useCambiosSinGuardar";
 import { EquipoPage } from "@/pages/EquipoPage";
 import { LayoutPage } from "@/pages/LayoutPage";
 import * as equipo from "@/services/equipo";
-import * as layout from "@/services/layout";
-import * as terreno from "@/services/terreno";
 
 import { montar } from "./utilidades";
 
@@ -22,8 +20,6 @@ vi.mock("@/services/equipo", () => ({
 vi.mock("@/services/layout", () => ({
   obtenerLayout: vi.fn(async () => null),
   generarLayout: vi.fn(),
-  guardarBloques: vi.fn(),
-  reagruparLayout: vi.fn(),
 }));
 vi.mock("@/services/inversores", () => ({ listarInversores: vi.fn(async () => []) }));
 vi.mock("@/services/terreno", async () => {
@@ -35,8 +31,6 @@ vi.mock("@/services/terreno", async () => {
         { id: 7, nombre: "Camino H1", tipo: "acceso", vertices: [[0, 46], [10, 46], [10, 54], [0, 54]] },
       ]),
     ),
-    agregarCamino: vi.fn(async () => ({})),
-    eliminarCamino: vi.fn(),
   };
 });
 
@@ -148,11 +142,16 @@ describe("Paso 2", () => {
 });
 
 describe("Paso 3", () => {
-  it("sin cambios sale directo; abrir el formulario de camino sin tocarlo no cuenta", async () => {
+  // El terreno de prueba trae un camino de antes de la revisión del 2 de
+  // diciembre: se dibuja, pero ya no hay botones para agregar caminos.
+  const listo = () => screen.findByRole("button", { name: "Generar layout" });
+
+  it("sin cambios sale directo, y ya no se agregan caminos", async () => {
     const confirmar = vi.spyOn(window, "confirm");
     paso3();
-    await screen.findByText(/Horizontal · 8 m de ancho/);
-    fireEvent.click(screen.getByText("+ Agregar"));
+    await listo();
+    expect(screen.queryByText("+ Agregar")).toBeNull();
+    expect(screen.queryByText(/CAMINOS/)).toBeNull();
     expect(hayCambiosPendientes()).toBe(false);
     await act(async () => fireEvent.click(screen.getByText(/Anterior/)));
     expect(await screen.findByText("PASO 2")).toBeTruthy();
@@ -160,16 +159,8 @@ describe("Paso 3", () => {
   });
 
   const cambios: [string, () => void][] = [
-    ["camino a medio cargar", () => {
-      fireEvent.click(screen.getByText("+ Agregar"));
-      fireEvent.change(screen.getByLabelText(/^Ancho \(m\)/), { target: { value: "6" } });
-    }],
-    ["dirección del camino cambiada", () => {
-      fireEvent.click(screen.getByText("+ Agregar"));
-      fireEvent.click(screen.getByText("Vertical"));
-    }],
     ["capacidad deseada sin volver a generar", () =>
-      fireEvent.change(screen.getByPlaceholderText("Máxima"), { target: { value: "316" } })],
+      fireEvent.change(screen.getByLabelText("Capacidad deseada (kWp)"), { target: { value: "316" } })],
     ["pasillo entre columnas sin volver a generar", () => fireEvent.change(screen.getByLabelText("Pasillo entre columnas (m)"), { target: { value: "3" } })],
     ["pasillo dentro de la columna sin volver a generar", () => fireEvent.change(screen.getByLabelText("Pasillo dentro de la columna (m)"), { target: { value: "1,5" } })],
     ["Editar datos del encabezado", () => {
@@ -181,39 +172,11 @@ describe("Paso 3", () => {
     for (const [salida, salir] of salidas) {
       it(`${cambio} + ${salida}: pregunta`, async () => {
         paso3();
-        await screen.findByText(/Horizontal · 8 m de ancho/);
+        await listo();
         hacer();
         expect(hayCambiosPendientes()).toBe(true);
         await intentarSalir(salir);
       });
     }
   }
-
-  it("la posición se recentra al cambiar de dirección y un eje fuera del terreno se rechaza", async () => {
-    paso3();
-    await screen.findByText(/Horizontal · 8 m de ancho/);
-    fireEvent.click(screen.getByText("+ Agregar"));
-    expect((screen.getByLabelText(/Eje desde abajo/) as HTMLInputElement).value).toBe("50");
-    fireEvent.click(screen.getByText("Vertical"));
-    expect((screen.getByLabelText(/Eje desde la izquierda/) as HTMLInputElement).value).toBe("5");
-    fireEvent.change(screen.getByLabelText(/Eje desde la izquierda/), { target: { value: "30" } });
-    await act(async () => fireEvent.click(screen.getByText("Agregar camino")));
-    expect(screen.getByText(/entre 0 y 10 m/)).toBeTruthy();
-    expect(terreno.agregarCamino).not.toHaveBeenCalled();
-  });
-
-  it("agregar un camino con doble clic lo crea una sola vez y deja el formulario sin pendientes", async () => {
-    paso3();
-    await screen.findByText(/Horizontal · 8 m de ancho/);
-    fireEvent.click(screen.getByText("+ Agregar"));
-    fireEvent.change(screen.getByLabelText(/^Ancho \(m\)/), { target: { value: "6" } });
-    const agregar = screen.getByText("Agregar camino");
-    await act(async () => {
-      fireEvent.click(agregar);
-      fireEvent.click(agregar);
-    });
-    expect(terreno.agregarCamino).toHaveBeenCalledOnce();
-    expect(hayCambiosPendientes()).toBe(false);
-    expect(layout.generarLayout).not.toHaveBeenCalled();
-  });
 });

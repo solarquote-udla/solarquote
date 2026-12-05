@@ -85,6 +85,10 @@ def test_a_manual_no_compacto_avisa_pero_genera():
     assert not r.bloque_compacto
     assert r.total_paneles > 0
     assert any("4 × 24 no es compacto" in a and "A = 3 × L = 12" in a for a in r.advertencias)
+    # Revisión del 2 de diciembre: el aviso dice si es compacto o no, sin el porcentaje
+    aviso = next(a for a in r.advertencias if "no son compactos" in a)
+    assert "%" not in aviso
+    assert "HEXtructure recomienda A = 3 × L" in aviso
 
 
 def test_separacion_entre_paneles_agranda_el_bloque():

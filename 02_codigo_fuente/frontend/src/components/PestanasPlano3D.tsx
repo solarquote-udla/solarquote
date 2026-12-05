@@ -4,8 +4,7 @@
  * cuando se abre la pestaña: Three.js no pesa en el resto de la
  * aplicación.
  *
- * La pestaña activa la puede llevar la página (`vista` y `onVista`), por
- * ejemplo para abrir el mapa al empezar a dibujar un camino.
+ * La pestaña activa la puede llevar la página (`vista` y `onVista`).
  */
 import { lazy, Suspense, useState, type ReactNode } from "react";
 
