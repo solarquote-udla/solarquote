@@ -5,6 +5,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { telefonoWhatsapp } from "@/utils/proforma";
 import { CotizacionDetallePage } from "@/pages/CotizacionDetallePage";
 
 import { montar } from "./utilidades";
@@ -164,5 +165,28 @@ describe('Botón "Enviar cotización" (idea de Anita, 25 de noviembre)', () => {
     expect(whatsapp.getAttribute("href")).toBeNull();
     expect(correo.getAttribute("aria-disabled")).toBe("true");
     expect(whatsapp.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it.each([
+    ["0991234567", "593991234567"],
+    ["099 123 4567", "593991234567"],
+    ["991234567", "593991234567"],
+    ["+593 99 123 4567", "593991234567"],
+    ["062612345", "59362612345"],
+    ["+1 305 555 0123", "13055550123"],
+    ["2612345", null],
+    ["12345678", null],
+  ])("teléfono %j para WhatsApp: %j", (telefono, esperado) => {
+    expect(telefonoWhatsapp(telefono)).toBe(esperado);
+  });
+
+  it("un teléfono sin país reconocible deja el botón deshabilitado y dice por qué", async () => {
+    const base = await obtenerCotizacion();
+    obtenerCotizacion.mockResolvedValueOnce({ ...base, cliente_telefono: "2612345" } as never);
+    montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
+    await screen.findByText("SolarAndes Instalaciones");
+    const whatsapp = screen.getByText("Enviar por WhatsApp") as HTMLAnchorElement;
+    expect(whatsapp.getAttribute("href")).toBeNull();
+    expect(whatsapp.getAttribute("title")).toMatch(/No se reconoce el país del teléfono del cliente/);
   });
 });
