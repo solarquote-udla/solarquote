@@ -1,6 +1,6 @@
 /**
  * Barra de pasos del asistente (prototipo: "1 Terreno —— 2 Panel + Inversor
- * —— 3 Caminos + Layout"). Los pasos anteriores al actual se marcan como
+ * —— 3 Layout"). Los pasos anteriores al actual se marcan como
  * hechos; con un proyecto creado, cualquier paso se puede abrir.
  */
 
