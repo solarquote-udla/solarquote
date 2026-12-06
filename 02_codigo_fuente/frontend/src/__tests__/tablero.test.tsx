@@ -173,4 +173,36 @@ describe("GraficoBarras", () => {
     expect(texto?.textContent?.endsWith("…")).toBe(true);
     expect(container.querySelector("title")?.textContent).toContain(nombre);
   });
+
+  it("con 12 columnas angostas, no repite todas las etiquetas de mes (salían pegadas, ej. «ago 26»/«sept 26»)", () => {
+    const doceMeses = [
+      "ene 26", "feb 26", "mar 26", "abr 26", "may 26", "jun 26",
+      "jul 26", "ago 26", "sept 26", "oct 26", "nov 26", "dic 26",
+    ].map((etiqueta) => ({ etiqueta, valor: 1 }));
+    const { container } = render(<GraficoBarras descripcion="Doce meses" datos={doceMeses} />);
+
+    // (El valor "1" de cada barra también es un <text>; nos interesan solo
+    // los que coinciden con una etiqueta de mes de las que pasamos.)
+    const textos = Array.from(container.querySelectorAll("text")).map((t) => t.textContent);
+    const etiquetasVisibles = doceMeses.map((d) => d.etiqueta).filter((etiqueta) => textos.includes(etiqueta));
+
+    // Cada barra sigue teniendo su <title> completo (accesibilidad intacta).
+    expect(container.querySelectorAll("title")).toHaveLength(12);
+    // Contando desde la más reciente hacia atrás (no desde ene): parejas,
+    // y siempre incluye la última. Si contáramos desde el principio, nov
+    // y dic (las dos últimas) quedarían las dos visibles y pegadas.
+    expect(etiquetasVisibles).toEqual(["feb 26", "abr 26", "jun 26", "ago 26", "oct 26", "dic 26"]);
+  });
+
+  it("con pocas columnas, todas las etiquetas de mes caben y se muestran", () => {
+    const tresMeses = [
+      { etiqueta: "oct 26", valor: 1 },
+      { etiqueta: "nov 26", valor: 2 },
+      { etiqueta: "dic 26", valor: 3 },
+    ];
+    const { container } = render(<GraficoBarras descripcion="Tres meses" datos={tresMeses} />);
+
+    const etiquetasVisibles = Array.from(container.querySelectorAll("text")).map((t) => t.textContent);
+    expect(etiquetasVisibles).toEqual(expect.arrayContaining(["oct 26", "nov 26", "dic 26"]));
+  });
 });
