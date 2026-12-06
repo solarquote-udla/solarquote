@@ -22,6 +22,7 @@ import { EncabezadoProyecto } from "@/components/EncabezadoProyecto";
 import { rutaPaso } from "@/components/asistente";
 import { MapaLayout } from "@/components/MapaLayout";
 import { PestanasPlano3D } from "@/components/PestanasPlano3D";
+import { ResumenInversores } from "@/components/ResumenInversores";
 import { VistaLayout } from "@/components/VistaLayout";
 import { useCambiosSinGuardar } from "@/hooks/useCambiosSinGuardar";
 import { useAccionUnica } from "@/hooks/useAccionUnica";
@@ -42,7 +43,6 @@ import {
 } from "@/types/api";
 import { aCompacto, esCompacto } from "@/utils/bloque";
 import { formatearArea } from "@/utils/geometria";
-import { textoRelacionDcAc } from "@/utils/inversores";
 
 const CAMPO =
   "w-full rounded-lg border border-acero-300 px-3 py-2 text-sm focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500";
@@ -192,8 +192,10 @@ function TarjetaInversores({ layout, proyectoId }: { layout: Layout; proyectoId:
     else grupos.set(texto, { texto, cantidad: 1 });
   }
   const analisis = layout.analisis_inversores;
-  const faltanEntradas = analisis && analisis.paneles_admitidos !== null && analisis.paneles > analisis.paneles_admitidos;
-  const ajustar = analisis && (analisis.estado === "recorte" || faltanEntradas) && analisis.sugeridos > layout.inversores.length;
+  const potencias = layout.inversores.map((i) => i.potencia_kw);
+  // Con inversores iguales, lo que recibe cada uno es el total repartido
+  const admiteModelo =
+    analisis?.paneles_admitidos != null && grupos.size === 1 ? analisis.paneles_admitidos / layout.inversores.length : null;
 
   return (
     <Tarjeta titulo="Inversores">
@@ -205,27 +207,28 @@ function TarjetaInversores({ layout, proyectoId }: { layout: Layout; proyectoId:
         ))}
       </ul>
       {analisis && (
-        <div aria-label="Relación DC/AC del layout" className="mt-3 space-y-1 border-t border-acero-200 pt-3 text-xs text-acero-600">
-          <p className="text-sm font-medium text-acero-800">
-            Relación DC/AC = {numero(analisis.potencia_dc_kwp, 1)} kWp ÷ {numero(analisis.potencia_ac_kw, 1)} kW ={" "}
-            {numero(analisis.relacion_dc_ac, 2)}
-          </p>
-          <p>Con los {numero(analisis.paneles, 0)} paneles que entraron en el layout.</p>
-          <p>{textoRelacionDcAc(analisis.estado, analisis.relacion_maxima)}</p>
-          {faltanEntradas && (
-            <p>
-              Faltan entradas: los inversores admiten {numero(analisis.paneles_admitidos ?? 0, 0)} paneles y hay{" "}
-              {numero(analisis.paneles, 0)}.
-            </p>
-          )}
-          {ajustar && (
-            <p className="text-amber-800">
-              Se sugieren {analisis.sugeridos} inversores del modelo del inversor 1.{" "}
-              <Link to={rutaPaso(proyectoId, 2)} className="font-semibold underline">
-                Ajustar en el Paso 2
-              </Link>
-            </p>
-          )}
+        <div className="mt-3">
+          <ResumenInversores
+            datos={{
+              paneles: analisis.paneles,
+              dcKwp: analisis.potencia_dc_kwp,
+              potenciasKw: potencias,
+              relacion: analisis.relacion_dc_ac,
+              estado: analisis.estado,
+              sugeridos: analisis.sugeridos,
+              admitidos: analisis.paneles_admitidos,
+              admiteModelo,
+              maxima: analisis.relacion_maxima,
+            }}
+            nota={<p>Con los {numero(analisis.paneles, 0)} paneles que entraron en el layout.</p>}
+            accion={
+              analisis.sugeridos > layout.inversores.length && (
+                <Link to={rutaPaso(proyectoId, 2)} className="mt-2 inline-block text-xs font-semibold underline">
+                  Ajustar en el Paso 2
+                </Link>
+              )
+            }
+          />
         </div>
       )}
     </Tarjeta>
@@ -310,8 +313,6 @@ export function LayoutPage() {
 
   const [parametros, setParametros] = useState<Parametros>(PARAMETROS_DEFECTO);
   const [generando, setGenerando] = useState(false);
-  // "Editar datos" del encabezado tiene su propio formulario
-  const [encabezadoSucio, setEncabezadoSucio] = useState(false);
   const avisos = useAvisos();
   const setError = avisos.error;
   const unaVez = useAccionUnica();
@@ -415,7 +416,7 @@ export function LayoutPage() {
   const parametrosCambiados =
     JSON.stringify(aPeticion(parametros)) !==
     JSON.stringify(aPeticion(desdeLayout(layout, equipo?.potencia_objetivo_kwp ?? null)));
-  useCambiosSinGuardar(parametrosCambiados || encabezadoSucio);
+  useCambiosSinGuardar(parametrosCambiados);
 
   if (!idValido) {
     return <p className="text-sm text-red-600">El identificador del proyecto no es válido.</p>;
@@ -448,16 +449,7 @@ export function LayoutPage() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <EncabezadoProyecto
-        paso={3}
-        proyecto={proyecto}
-        onCambiosSinGuardar={setEncabezadoSucio}
-        onActualizado={async (p) => {
-          setProyecto(p);
-          // La latitud entra en la huella del layout: puede quedar desactualizado
-          setLayout(await obtenerLayout(proyectoId));
-        }}
-      />
+      <EncabezadoProyecto paso={3} proyecto={proyecto} />
 
       {!puedeGenerar && (
         <div className="mt-4 rounded-lg border border-solar-200 bg-solar-50 px-4 py-3 text-sm text-solar-900">
