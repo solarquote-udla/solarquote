@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react
 import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { MAXIMO_MB } from "@/utils/bocetos";
 import { CargarBocetoPage } from "@/pages/CargarBocetoPage";
 import { ConfirmacionBocetoPage } from "@/pages/ConfirmacionBocetoPage";
 import { HistorialPage } from "@/pages/HistorialPage";
@@ -109,7 +110,8 @@ describe("Cargar boceto", () => {
     expect(screen.getByText("Se cuentan los paneles dibujados en el plano. No usa IA.")).toBeTruthy();
     expect(screen.getByText("Si viene de AutoCAD, se leen sus trazos igual que un DXF. Si es escaneado, lo lee la IA.")).toBeTruthy();
     expect(screen.getByText("Lo lee la IA, que estima los bloques.")).toBeTruthy();
-    expect(screen.getByText(/hasta 10 MB/)).toBeTruthy();
+    // El máximo sale de TAMANO_MAXIMO_BYTES: sirve con 10 MB y con 25 MB
+    expect(screen.getByText(new RegExp(`hasta ${MAXIMO_MB} MB`))).toBeTruthy();
     elegirArchivo(archivo("planta.pdf"));
     expect(screen.getByText(/se leen sus trazos; si es escaneado, con IA/)).toBeTruthy();
     elegirArchivo(archivo("foto.jpg"));

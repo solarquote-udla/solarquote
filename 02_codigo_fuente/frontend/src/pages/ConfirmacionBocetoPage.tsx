@@ -389,7 +389,7 @@ export function ConfirmacionBocetoPage() {
 
       <h1 className="mt-3 text-2xl font-bold text-acero-900">{proyecto.nombre}</h1>
       <p className="mt-1 text-sm text-acero-500">
-        {proyecto.cliente.nombre} · panel {boceto.panel.origen === "equipo" ? "del proyecto" : "de referencia"}{" "}
+        {proyecto.cliente.nombre} · panel {boceto.panel.origen === "referencia" ? "de referencia" : "del proyecto"}{" "}
         {numero(boceto.panel.largo_mm, 0)} × {numero(boceto.panel.ancho_mm, 0)} mm
       </p>
 
