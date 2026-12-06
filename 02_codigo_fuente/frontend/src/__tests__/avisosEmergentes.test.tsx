@@ -126,16 +126,19 @@ describe("Paso 1: el error al guardar sale emergente", () => {
 });
 
 describe("Bloques no compactos", () => {
-  it("dice qué es un bloque compacto con las medidas del bloque", () => {
-    render(<AvisoNoCompacto tipo="B" repeticiones={2} largo={18} ancho={26} tolerancia={0.2} accion="editarlos" />);
-    expect(screen.getByText("Bloques B: no compactos")).toBeTruthy();
-    expect(screen.getByText(/^2 bloques de 18 × 26\. Un bloque compacto tiene A = 3 × L: aquí 18 × 54 \(±20 %\)\./)).toBeTruthy();
-    expect(screen.getByText(/puedes editarlos o confirmarlos así\.$/)).toBeTruthy();
+  it("dice qué recomienda HEXtructure, con las medidas del bloque, sin porcentajes", () => {
+    render(<AvisoNoCompacto tipo="B" repeticiones={2} largo={18} ancho={26} />);
+    expect(screen.getByText("2 bloques B (18 × 26): no compactos")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "HEXtructure recomienda A = 3 × L (aquí 18 × 54) por resistencia a sismos. Si el cliente lo pide así, se puede cotizar igual.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/%/)).toBeNull();
   });
 
   it("en singular, un solo bloque", () => {
-    render(<AvisoNoCompacto tipo="C" repeticiones={1} largo={10} ancho={12} tolerancia={0.2} accion="editarlo" />);
-    expect(screen.getByText("Bloque C: no compacto")).toBeTruthy();
-    expect(screen.getByText(/^1 bloque de 10 × 12\..*puedes editarlo o confirmarlo así\.$/)).toBeTruthy();
+    render(<AvisoNoCompacto tipo="C" repeticiones={1} largo={10} ancho={12} />);
+    expect(screen.getByText("Bloque C (10 × 12): no compacto")).toBeTruthy();
   });
 });

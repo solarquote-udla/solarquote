@@ -584,8 +584,6 @@ export function ConfirmacionBocetoPage() {
               repeticiones={e.valores!.B}
               largo={e.valores!.L}
               ancho={e.valores!.A}
-              tolerancia={boceto.tolerancia_proporcion}
-              accion={e.valores!.B === 1 ? "corregirlo en la tabla" : "corregirlos en la tabla"}
             />
           ))}
 

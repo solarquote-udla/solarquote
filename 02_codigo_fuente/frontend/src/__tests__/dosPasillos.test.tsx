@@ -31,13 +31,11 @@ vi.mock("@/services/layout", () => ({
   obtenerLayout: vi.fn(async () => null as unknown),
   // No resuelve: solo interesa con qué parámetros se llamó
   generarLayout: vi.fn(() => new Promise(() => {})),
-  guardarBloques: vi.fn(),
-  reagruparLayout: vi.fn(),
 }));
 vi.mock("@/services/inversores", () => ({ listarInversores: vi.fn(async () => []) }));
 vi.mock("@/services/terreno", async () => {
   const { TERRENO, rect } = await import("./utilidades");
-  return { obtenerTerreno: vi.fn(async () => TERRENO(rect(100, 60))), agregarCamino: vi.fn(), eliminarCamino: vi.fn() };
+  return { obtenerTerreno: vi.fn(async () => TERRENO(rect(100, 60))) };
 });
 
 afterEach(() => {

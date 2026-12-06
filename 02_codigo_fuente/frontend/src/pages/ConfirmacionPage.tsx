@@ -33,7 +33,6 @@ import { obtenerProyecto } from "@/services/proyectos";
 import { obtenerTerreno } from "@/services/terreno";
 import { TipoCamino, type ConfiguracionEquipo, type Layout, type Proyecto, type Terreno } from "@/types/api";
 import { limitesDe } from "@/utils/geometria";
-import { colorInversor } from "@/utils/inversores";
 
 const numero = (v: number, decimales = 2) =>
   new Intl.NumberFormat("es-EC", { maximumFractionDigits: decimales }).format(v);
@@ -208,7 +207,6 @@ export function ConfirmacionPage() {
                   bloques={layout.bloques.map((b, i) => ({ ...b, clave: i }))}
                   orientacionNorte={terreno.orientacion_norte}
                   desactualizado={layout.desactualizado}
-                  inversores={Math.max(layout.inversores.length, 1)}
                 />
               }
             />
@@ -293,8 +291,6 @@ export function ConfirmacionPage() {
                 repeticiones={t.repeticiones}
                 largo={t.paneles_largo}
                 ancho={t.paneles_ancho}
-                tolerancia={layout.parametros.tolerancia_proporcion}
-                accion={t.repeticiones === 1 ? "editarlo en el Paso 3" : "editarlos en el Paso 3"}
               />
             ))}
 
@@ -312,7 +308,7 @@ export function ConfirmacionPage() {
                 {equipo.inversores.map((inv, i) => (
                   <div key={i} className="flex justify-between gap-3">
                     <dt className="text-acero-500">Inv. {i + 1}</dt>
-                    <dd className={`text-right font-medium ${colorInversor(i).texto}`}>
+                    <dd className="text-right font-medium text-acero-800">
                       {inv.marca} {inv.modelo} {numero(inv.potencia_kw, 1)} kW
                     </dd>
                   </div>
@@ -361,15 +357,6 @@ export function ConfirmacionPage() {
             >
               ← Volver
             </Link>
-            {!cotizado && (
-              <Link
-                to={rutaPaso(proyecto.id, 3)}
-                state={{ editar: true }}
-                className="flex-1 rounded-lg border border-acero-300 px-4 py-2 text-center text-sm text-acero-700 hover:bg-acero-100"
-              >
-                Editar layout
-              </Link>
-            )}
           </div>
         </aside>
       </div>

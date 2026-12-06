@@ -1,7 +1,7 @@
 /**
  * Varios inversores (PR B): Paso 2 con una tarjeta por inversor y la
- * sugerencia automática; Paso 3 con los bloques por inversor, Reagrupar
- * y el cambio de inversor de un bloque en modo edición.
+ * sugerencia con su cuenta; Paso 3 con una tarjeta simple de inversores
+ * (revisión del 2 de diciembre: sin reparto por bloque ni strings).
  */
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -33,12 +33,10 @@ vi.mock("@/services/inversores", () => ({
 vi.mock("@/services/layout", () => ({
   obtenerLayout: vi.fn(async () => null),
   generarLayout: vi.fn(),
-  guardarBloques: vi.fn(),
-  reagruparLayout: vi.fn(),
 }));
 vi.mock("@/services/terreno", async () => {
   const { TERRENO, rect } = await import("./utilidades");
-  return { obtenerTerreno: vi.fn(async () => TERRENO(rect(100, 100))), agregarCamino: vi.fn(), eliminarCamino: vi.fn() };
+  return { obtenerTerreno: vi.fn(async () => TERRENO(rect(100, 100))) };
 });
 
 const INVERSOR = { marca: "Huawei", modelo: "SUN2000", potencia_kw: 160, vmax_v: null, vmin_v: null, mppts: null, strings_por_mppt: null };
@@ -389,58 +387,55 @@ const LAYOUT = (inversores = 2) => ({
   desactualizado: false, created_at: "2026-10-16T10:00:00Z", updated_at: "2026-10-16T10:00:00Z",
 });
 
-async function abrirPaso3(inversores = 2) {
+async function abrirPaso3(inversores = 2, cambios: Record<string, unknown> = {}) {
   vi.mocked(equipo.obtenerEquipo).mockResolvedValue(CONFIG(inversores) as never);
-  vi.mocked(layout.obtenerLayout).mockResolvedValue(LAYOUT(inversores) as never);
+  vi.mocked(layout.obtenerLayout).mockResolvedValue({ ...LAYOUT(inversores), ...cambios } as never);
   paso3();
-  await screen.findByText("BLOQUES POR INVERSOR");
+  await screen.findByLabelText("Relación DC/AC del layout");
 }
 
-describe("Paso 3: bloques por inversor", () => {
-  it("lista cada inversor con sus bloques y la leyenda los muestra con su color", async () => {
+describe("Paso 3: inversores simples (revisión del 2 de diciembre)", () => {
+  it("agrupa los inversores iguales y muestra la relación DC/AC con los paneles del layout", async () => {
     await abrirPaso3();
-    expect(screen.getByText("Inversor 1 · Huawei SUN2000")).toBeTruthy();
-    expect(screen.getByText(/2 bloques · 136 paneles/)).toBeTruthy();
-    expect(screen.getByText(/1 bloque · 96 paneles/)).toBeTruthy();
-    // Relación DC/AC 0,42: los inversores sobran; lo dice sin tecnicismos y enlaza al Paso 2
-    expect(screen.getByText(/Los inversores tienen más potencia que estos paneles: queda espacio para agregar paneles/)).toBeTruthy();
+    expect(screen.getByText("2 × Huawei SUN2000 de 160 kW")).toBeTruthy();
+    const caja = screen.getByLabelText("Relación DC/AC del layout");
+    expect(caja.textContent).toContain("Relación DC/AC = 134,6 kWp ÷ 320 kW = 0,42");
+    expect(caja.textContent).toContain("Con los 232 paneles que entraron en el layout.");
+    expect(caja.textContent).toContain("Menor que 1: los inversores tienen más potencia que los paneles.");
+    // Con reserva no hay nada que ajustar
+    expect(screen.queryByText("Ajustar en el Paso 2")).toBeNull();
+    // Sin el detalle eléctrico ni el reparto por inversor
+    for (const texto of ["BLOQUES POR INVERSOR", "Reagrupar", "Configuración eléctrica", "Configuración válida", "Editar bloques"]) {
+      expect(screen.queryByText(texto)).toBeNull();
+    }
+    expect(screen.queryByText(/Strings/)).toBeNull();
+  });
+
+  it("si los paneles recortan, sugiere cuántos inversores y enlaza al Paso 2", async () => {
+    await abrirPaso3(2, {
+      analisis_inversores: {
+        paneles: 1000, potencia_dc_kwp: 580, potencia_ac_kw: 320, relacion_dc_ac: 1.81, estado: "recorte",
+        relacion_maxima: 1.3, paneles_admitidos: null, sugeridos: 3, cuenta: "", mensajes: [],
+      },
+    });
+    const caja = screen.getByLabelText("Relación DC/AC del layout");
+    expect(caja.textContent).toContain("Relación DC/AC = 580 kWp ÷ 320 kW = 1,81");
+    expect(caja.textContent).toContain("Mayor que 1,3: en las horas de más sol");
+    expect(caja.textContent).toContain("Se sugieren 3 inversores del modelo del inversor 1.");
     expect(screen.getByText("Ajustar en el Paso 2")).toBeTruthy();
   });
 
-  it("Reagrupar con doble clic llama una sola vez", async () => {
-    vi.mocked(layout.reagruparLayout).mockResolvedValue(LAYOUT() as never);
-    await abrirPaso3();
-    const boton = screen.getByText("Reagrupar");
-    await act(async () => {
-      fireEvent.click(boton);
-      fireEvent.click(boton);
+  it("la planta y los bloques dicen de dónde salen sus números", async () => {
+    const base = LAYOUT();
+    await abrirPaso3(2, {
+      parametros: { ...base.parametros, separacion_paneles_largo_m: 0.06, separacion_paneles_ancho_m: 0.02 },
     });
-    expect(layout.reagruparLayout).toHaveBeenCalledOnce();
-    expect(await screen.findByText(/Bloques repartidos entre 2 inversores/)).toBeTruthy();
-  });
-
-  it("con un solo inversor no hay nada que reagrupar ni que elegir", async () => {
-    await abrirPaso3(1);
-    expect((screen.getByText("Reagrupar") as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByText(/^Editar bloques? B$/));
-    expect(screen.queryByDisplayValue("Inversor 1")).toBeNull();
-  });
-
-  it("en modo edición un bloque se pasa a otro inversor y se guarda con su nuevo inversor", async () => {
-    vi.mocked(layout.guardarBloques).mockResolvedValue(LAYOUT() as never);
-    await abrirPaso3();
-    // "Editar bloques B" abre la edición con el bloque B (el tercero) elegido
-    fireEvent.click(screen.getByText(/^Editar bloques? B$/));
-    const guardar = screen.getByText("Guardar cambios") as HTMLButtonElement;
-    expect(guardar.disabled).toBe(true);
-
-    fireEvent.change(screen.getByDisplayValue("Inversor 1"), { target: { value: "1" } });
-    expect(screen.getByText(/1 cambio\(s\)/)).toBeTruthy();
-    expect(guardar.disabled).toBe(false);
-    expect(hayCambiosPendientes()).toBe(true);
-
-    await act(async () => fireEvent.click(guardar));
-    const [, enviados] = vi.mocked(layout.guardarBloques).mock.calls[0];
-    expect(enviados.map((b) => b.inversor)).toEqual([0, 1, 1]);
+    expect(screen.getByText("4 × 24 = 96 paneles")).toBeTruthy();
+    // 600 m² de bloques en 10.000 m² útiles
+    expect(screen.getByText("6 %")).toBeTruthy();
+    expect(screen.getByText("Ocupación = área de los bloques ÷ área útil del terreno.")).toBeTruthy();
+    expect(screen.getByText("Las medidas incluyen 6 cm entre filas y 2 cm entre paneles, propios de la estructura.")).toBeTruthy();
+    // El resumen ya no cuenta "advertencias"
+    expect(screen.queryByText(/^advertencias?$/)).toBeNull();
   });
 });

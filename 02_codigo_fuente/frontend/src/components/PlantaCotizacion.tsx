@@ -78,7 +78,6 @@ export function PlantaCotizacion({ cotizacionId }: { cotizacionId: number }) {
               caminosGuia={terreno.caminos.map((c) => c.tipo !== TipoCamino.ACCESO)}
               bloques={(layout?.bloques ?? []).map((b, i) => ({ ...b, clave: i }))}
               orientacionNorte={terreno.orientacion_norte}
-              inversores={Math.max(layout?.inversores.length ?? 1, 1)}
             />
             <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
               <div className="flex justify-between gap-4">
