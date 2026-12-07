@@ -9,7 +9,7 @@ y si no con la API de Claude; las imágenes, con la API de Claude.
 
 Errores:
   401  falta el secreto compartido
-  413  el archivo supera 10 MB
+  413  el archivo supera TAMANO_MAXIMO_BOCETO_BYTES
   415  formato no admitido (o un DWG sin el convertidor instalado)
   422  archivo vacío, o DXF sin paneles reconocibles
   502  la IA respondió con error o con un resultado inválido
@@ -36,9 +36,10 @@ router = APIRouter(
 @router.post("/interpretar", response_model=ResultadoInterpretacion)
 def interpretar(archivo: UploadFile = File(...)) -> ResultadoInterpretacion:
     # Se lee un byte de más para saber si se pasó del límite sin cargar archivos enormes
-    contenido = archivo.file.read(settings.TAMANO_MAXIMO_BYTES + 1)
-    if len(contenido) > settings.TAMANO_MAXIMO_BYTES:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "El archivo supera el máximo de 10 MB.")
+    contenido = archivo.file.read(settings.TAMANO_MAXIMO_BOCETO_BYTES + 1)
+    if len(contenido) > settings.TAMANO_MAXIMO_BOCETO_BYTES:
+        maximo_mb = settings.TAMANO_MAXIMO_BOCETO_BYTES // 1024 // 1024
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"El archivo supera el máximo de {maximo_mb} MB.")
     if not contenido:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El archivo está vacío.")
 

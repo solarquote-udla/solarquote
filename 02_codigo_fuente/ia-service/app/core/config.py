@@ -30,8 +30,13 @@ class Settings(BaseSettings):
     ANTHROPIC_URL: str = "https://api.anthropic.com/v1/messages"
     ANTHROPIC_TIMEOUT_SEGUNDOS: float = Field(default=120, gt=0)
 
-    # RF-04: tamaño máximo del boceto
-    TAMANO_MAXIMO_BYTES: int = 10 * 1024 * 1024
+    # RF-04: tamaño máximo del boceto. El plano real de Ecuahielos pasa los
+    # 10 MB (pedido de Joseph, 4 de diciembre) — separado del de las fotos
+    # de RF-14 (`TAMANO_MAXIMO_FOTO_BYTES`), que no cambia.
+    TAMANO_MAXIMO_BOCETO_BYTES: int = 25 * 1024 * 1024
+
+    # RF-14: tamaño máximo de una foto del lote (conteo de varillas)
+    TAMANO_MAXIMO_FOTO_BYTES: int = 10 * 1024 * 1024
 
 
 @lru_cache

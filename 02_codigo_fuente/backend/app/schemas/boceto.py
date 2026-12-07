@@ -54,14 +54,23 @@ class BloqueBocetoLeer(BaseModel):
     en_proporcion: bool
 
 
+class BocetoPanelEditar(BaseModel):
+    """Panel propio del boceto, del catálogo. `None` lo quita."""
+
+    panel_id: int | None = None
+
+
 class PanelReferencia(BaseModel):
     """Panel con el que se mide la proporción y la potencia."""
 
     largo_mm: float
     ancho_mm: float
     potencia_wp: float | None
-    origen: Literal["equipo", "referencia"] = Field(
-        description="'equipo' si el proyecto tiene panel configurado (RF-02); si no, el de 2278 × 1134 mm"
+    origen: Literal["boceto", "equipo", "referencia"] = Field(
+        description=(
+            "'boceto' si el boceto tiene su propio panel del catálogo; si no, 'equipo' si el proyecto tiene"
+            " panel configurado (RF-02); si no, el de referencia (2278 × 1134 mm)"
+        )
     )
 
 
