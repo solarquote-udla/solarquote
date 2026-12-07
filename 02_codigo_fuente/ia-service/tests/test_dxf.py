@@ -66,6 +66,12 @@ def test_archivo_roto_es_ilegible():
         interpretar_dxf(b"  0\nSECTION\n  2\nENTITIES\n esto no es un dxf")
 
 
+def test_bloque_fuera_de_rango_es_ilegible_y_no_un_500():
+    """Un bloque con más de 500 paneles de ancho (geometría corrupta o mal agrupada) debe dar un error claro, no reventar."""
+    with pytest.raises(DxfIlegible):
+        interpretar_dxf(crear_dxf([(0, 0, 10, 600)], extras=False))
+
+
 def test_planta_grande_en_tiempo_razonable():
     """Una planta de ~3 000 paneles (como San Pablo) se procesa en menos de 3 segundos."""
     import time
