@@ -371,6 +371,8 @@ export function LayoutPage() {
   const caminos = terreno?.caminos ?? [];
   const bloquesDibujo = (layout?.bloques ?? []).map((b, i) => ({ ...b, clave: i }));
   const capacidad = layout?.capacidad ?? null;
+  // Qué bloques van a cada inversor, con su color del Paso 2 (revisión del 7 de diciembre)
+  const inversoresLeyenda = (layout?.inversores ?? []).map((i) => ({ numero: i.numero, bloques: i.bloques, paneles: i.paneles }));
   // Si un bloque es compacto lo dice la tabla: los layouts generados antes del
   // 6 de diciembre todavía traen ese aviso guardado y no se repite
   const avisosLayout = (layout?.advertencias ?? []).filter((a) => !/no (son|es) compacto/.test(a));
@@ -445,7 +447,12 @@ export function LayoutPage() {
                 onDentro={(v) => actualizar("pasilloDentro", v)}
               />
             </div>
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+              {layout && parametrosCambiados && (
+                <span role="status" className="text-xs text-solar-700">
+                  Cambiaste los datos: vuelve a generar para ver el resultado.
+                </span>
+              )}
               <button
                 type="submit"
                 disabled={!puedeGenerar || generando}
@@ -466,6 +473,7 @@ export function LayoutPage() {
                     terreno={terreno.vertices}
                     caminos={caminos}
                     bloques={bloquesDibujo}
+                    inversores={inversoresLeyenda}
                   />
                 ) : undefined
               }
@@ -484,6 +492,7 @@ export function LayoutPage() {
                   bloques={bloquesDibujo}
                   orientacionNorte={terreno.orientacion_norte}
                   desactualizado={layout?.desactualizado}
+                  inversores={inversoresLeyenda}
                 />
               }
             />

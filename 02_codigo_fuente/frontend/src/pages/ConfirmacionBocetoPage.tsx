@@ -24,9 +24,10 @@ import { useCondicionesProforma } from "@/hooks/useCondicionesProforma";
 import { useCambiosSinGuardar } from "@/hooks/useCambiosSinGuardar";
 import { useAvisos } from "@/hooks/useAvisos";
 import { mensajeDeError } from "@/services/api";
-import { confirmarYCotizarBoceto, guardarBloquesBoceto, obtenerArchivoBoceto, obtenerBoceto } from "@/services/bocetos";
+import { confirmarYCotizarBoceto, guardarBloquesBoceto, guardarPanelBoceto, obtenerArchivoBoceto, obtenerBoceto } from "@/services/bocetos";
+import { listarPaneles } from "@/services/paneles";
 import { obtenerProyecto } from "@/services/proyectos";
-import type { BloqueBocetoEditar, Boceto, Proyecto } from "@/types/api";
+import type { BloqueBocetoEditar, Boceto, PanelCatalogo, Proyecto } from "@/types/api";
 import {
   enProporcion,
   type FilaBoceto,
@@ -214,6 +215,34 @@ export function ConfirmacionBocetoPage() {
   const [guardando, setGuardando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const setError = useAvisos().error;
+  // Panel propio del boceto (revisión del 7 de diciembre): da los kWp y el precio por Wp de la proforma
+  const [paneles, setPaneles] = useState<PanelCatalogo[]>([]);
+  const [cambiandoPanel, setCambiandoPanel] = useState(false);
+
+  useEffect(() => {
+    let cancelado = false;
+    // Solo los activos; sin permiso o sin red no hay selector, el resto de la pantalla sigue
+    listarPaneles()
+      .then((lista) => {
+        if (!cancelado) setPaneles(lista);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  async function elegirPanel(valor: string) {
+    setError(null);
+    setCambiandoPanel(true);
+    try {
+      setBoceto(await guardarPanelBoceto(proyectoId, valor === "" ? null : Number(valor)));
+    } catch (e) {
+      setError(mensajeDeError(e, "No se pudo guardar el panel"));
+    } finally {
+      setCambiandoPanel(false);
+    }
+  }
 
   useEffect(() => {
     if (!idValido) return;
@@ -440,10 +469,25 @@ export function ConfirmacionBocetoPage() {
                 </div>
               ))}
             </div>
-            {potencia === null && (
-              <p className="mt-2 text-xs text-acero-500">
-                Sin kWp: el proyecto no tiene panel configurado. La potencia es paneles × Wp del panel.
-              </p>
+            {!cotizado && paneles.length > 0 && (
+              <label className="mt-3 block text-xs font-medium text-acero-600">
+                Panel
+                <select
+                  className="mt-1 w-full rounded-lg border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 disabled:opacity-60"
+                  value={boceto.panel.panel_id ?? ""}
+                  disabled={cambiandoPanel}
+                  onChange={(e) => void elegirPanel(e.target.value)}
+                >
+                  <option value="">
+                    {boceto.panel.origen === "equipo" ? `El del Paso 2 (${numero(boceto.panel.potencia_wp ?? 0, 0)} Wp)` : "Elige el panel"}
+                  </option>
+                  {paneles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.marca} {p.modelo} · {numero(p.potencia_wp, 0)} Wp
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
           </div>
 

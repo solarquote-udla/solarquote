@@ -872,14 +872,8 @@ export function EquipoPage() {
                       </Entrada>
                     </div>
 
-                    <p className="mt-3 text-xs font-medium text-acero-500">
-                      Datos eléctricos <span className="font-normal text-acero-400">(opcionales)</span>
-                    </p>
-                    <p className="mt-0.5 text-xs text-acero-400">
-                      Con los voltajes se calcula cuántos paneles van en cada cadena (string); con las entradas (MPPT) y las cadenas
-                      por entrada, cuántos paneles recibe el inversor.
-                    </p>
-                    <div className="mt-2 grid gap-3 sm:grid-cols-4">
+                    {/* Sin título ni ayuda (revisión del 7 de diciembre): los datos salen de la ficha del inversor */}
+                    <div className="mt-3 grid gap-3 sm:grid-cols-4">
                       <Entrada etiqueta="Voltaje máx." unidad="V" error={visible(`inversores.${i}.vmax_v`)}>
                         <input className={clase(`inversores.${i}.vmax_v`)} inputMode="decimal" value={inv.vmax_v} onChange={(e) => actualizarInversor(i, "vmax_v", e.target.value)} onBlur={tocar(`inversores.${i}.vmax_v`)} />
                       </Entrada>

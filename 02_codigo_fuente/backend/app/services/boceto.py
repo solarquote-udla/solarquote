@@ -242,7 +242,11 @@ def panel_de(db: Session, proyecto_id: int, panel_id: int | None = None) -> Pane
         panel = obtener_panel_catalogo(db, panel_id)
         if panel is not None:
             return PanelReferencia(
-                largo_mm=panel.largo_mm, ancho_mm=panel.ancho_mm, potencia_wp=panel.potencia_wp, origen="boceto"
+                largo_mm=panel.largo_mm,
+                ancho_mm=panel.ancho_mm,
+                potencia_wp=panel.potencia_wp,
+                panel_id=panel.id,
+                origen="boceto",
             )
     equipo = obtener_configuracion(db, proyecto_id)
     if equipo is not None:
