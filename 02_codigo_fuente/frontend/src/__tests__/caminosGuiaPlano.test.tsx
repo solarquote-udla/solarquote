@@ -29,4 +29,12 @@ describe("Plano: caminos guía", () => {
     expect(screen.getByText("Camino")).toBeTruthy();
     expect(screen.queryByText("Camino interno o de mantenimiento")).toBeNull();
   });
+
+  it("sin caminos la leyenda solo muestra los bloques", () => {
+    render(<VistaLayout terreno={TERRENO} caminos={[]} bloques={[]} orientacionNorte={0} />);
+    expect(screen.getByText("Bloque")).toBeTruthy();
+    expect(screen.getByText("No compacto")).toBeTruthy();
+    expect(screen.queryByText("Camino")).toBeNull();
+    expect(screen.queryByText(/Inversor/)).toBeNull();
+  });
 });

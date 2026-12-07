@@ -97,6 +97,7 @@ describe("Paso 2: errores junto al campo", () => {
   const guardar = () => act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
   /** Panel e inversor válidos, para luego romper uno solo. */
   function llenarTodo() {
+    escribir(campo(/^Potencia objetivo/), "316");
     escribir(campo(/^Marca/), "Jinko");
     escribir(campo(/^Modelo/), "Tiger");
     escribir(campo(/^Potencia\(Wp\)/), "580");
@@ -123,7 +124,8 @@ describe("Paso 2: errores junto al campo", () => {
     [/^Vmp/, "60", "El Vmp debe ser menor que el Voc. Revisa que no estén intercambiados."],
     [/^Ancho/, "3000", "El ancho no puede ser mayor que el largo: el largo es el lado mayor del panel."],
     [/^Potencia\(Wp\)/, "-5", "Debe ser mayor que 0 y hasta 1500 Wp."],
-    [/^Potencia objetivo/, "0", "Debe ser un número mayor que 0, o dejarse vacío."],
+    [/^Potencia objetivo/, "0", "Debe ser un número mayor que 0."],
+    [/^Potencia objetivo/, "", "Escribe la potencia objetivo, en kWp."],
   ])("%s = %j: «%s»", async (etiqueta, valor, mensaje) => {
     await paso2();
     llenarTodo();
@@ -155,6 +157,8 @@ describe("Paso 2: errores junto al campo", () => {
     const objetivo = campo(/^Potencia objetivo/);
     const inversores = screen.getByRole("heading", { name: "Inversores" }).closest("section") as HTMLElement;
     expect(inversores.contains(objetivo)).toBe(false);
-    expect(screen.getByText(/Con ella se calcula cuántos paneles hacen falta/)).toBeTruthy();
+    // Obligatoria y sin la ayuda de la derecha (revisión del 5 de diciembre)
+    expect(screen.queryByText(/Con ella se calcula cuántos paneles hacen falta/)).toBeNull();
+    expect(screen.queryByText(/kWp de paneles, opcional/)).toBeNull();
   });
 });

@@ -21,6 +21,7 @@ from app.core.security import hash_password
 from app.models.boceto import BloqueBoceto, Boceto
 from app.models.cliente import Cliente, TipoIdentificacion
 from app.models.cotizacion import Cotizacion
+from app.models.panel import PanelCatalogo
 from app.models.perfil import Perfil
 from app.models.usuario import Usuario
 from app.models.proyecto import EstadoProyecto, Proyecto
@@ -99,6 +100,17 @@ def cotizar(api, h, pid, **cuerpo):
     return api.post(f"/api/proyectos/{pid}/boceto/cotizacion", headers=h, json=cuerpo)
 
 
+def elegir_panel(api, h, pid, panel_id: int | None):
+    return api.put(f"/api/proyectos/{pid}/boceto/panel", headers=h, json={"panel_id": panel_id})
+
+
+def crear_panel_catalogo(db, *, marca="Trina Solar", modelo="TSM-NEG21C.20", potencia_wp=720, largo_mm=2384, ancho_mm=1303) -> int:
+    panel = PanelCatalogo(marca=marca, modelo=modelo, potencia_wp=potencia_wp, largo_mm=largo_mm, ancho_mm=ancho_mm, voc_v=49.4, vmp_v=41.5)
+    db.add(panel)
+    db.flush()
+    return panel.id
+
+
 # ─── Carga (RF-04) ──────────────────────────────────────────────────
 
 
@@ -136,6 +148,47 @@ def test_con_equipo_usa_su_panel_y_calcula_la_potencia(api, h, pid, ia):
     boceto = subir(api, h, pid).json()
     assert boceto["panel"]["origen"] == "equipo"
     assert boceto["potencia_kwp"] == round(2960 * 0.58, 2)
+
+
+# ─── Panel propio del boceto (pedido de Joseph, 4 de diciembre) ──────
+
+
+def test_panel_propio_calcula_la_potencia_sin_equipo(api, db, h, pid, ia):
+    subir(api, h, pid)
+    panel_id = crear_panel_catalogo(db)
+    r = elegir_panel(api, h, pid, panel_id)
+    assert r.status_code == 200, r.text
+    boceto = r.json()
+    assert boceto["panel"] == {"largo_mm": 2384, "ancho_mm": 1303, "potencia_wp": 720, "origen": "boceto"}
+    assert boceto["potencia_kwp"] == round(2960 * 720 / 1000, 2)
+
+
+def test_panel_propio_tiene_prioridad_sobre_el_del_equipo(api, db, h, pid, ia):
+    guardar(api, h, pid, equipo(inversor()))
+    subir(api, h, pid)
+    panel_id = crear_panel_catalogo(db)
+    boceto = elegir_panel(api, h, pid, panel_id).json()
+    assert boceto["panel"]["origen"] == "boceto"
+
+
+def test_quitar_el_panel_propio_vuelve_al_del_equipo(api, db, h, pid, ia):
+    guardar(api, h, pid, equipo(inversor()))
+    subir(api, h, pid)
+    panel_id = crear_panel_catalogo(db)
+    elegir_panel(api, h, pid, panel_id)
+    boceto = elegir_panel(api, h, pid, None).json()
+    assert boceto["panel"]["origen"] == "equipo"
+
+
+def test_elegir_un_panel_inexistente_es_404(api, h, pid, ia):
+    subir(api, h, pid)
+    r = elegir_panel(api, h, pid, 999_999)
+    assert r.status_code == 404
+
+
+def test_elegir_panel_sin_boceto_cargado_es_409(api, h, pid):
+    r = elegir_panel(api, h, pid, None)
+    assert r.status_code == 409
 
 
 def test_descargar_el_archivo_original(api, h, pid, ia):

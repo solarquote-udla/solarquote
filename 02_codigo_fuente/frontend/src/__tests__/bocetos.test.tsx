@@ -90,8 +90,10 @@ describe("Cargar boceto", () => {
     await abrirCarga();
     elegirArchivo(archivo("foto.gif"));
     expect(screen.getByRole("alert").textContent).toContain("Formato no admitido");
-    elegirArchivo(archivo("grande.pdf", 10 * 1024 * 1024 + 1));
-    expect(screen.getByRole("alert").textContent).toContain("10 MB");
+    // El número de MB en el mensaje lo hace dinámico el #130 (en revisión);
+    // acá solo importa que un archivo más grande que el máximo se rechace.
+    elegirArchivo(archivo("grande.pdf", 25 * 1024 * 1024 + 1));
+    expect(screen.getByRole("alert").textContent).toContain("supera el máximo");
     completarDatos();
     expect(botonProcesar().disabled).toBe(true);
   });

@@ -52,7 +52,7 @@ def test_archivo_vacio():
 
 
 def test_archivo_demasiado_grande(monkeypatch):
-    monkeypatch.setattr(settings, "TAMANO_MAXIMO_BYTES", 1000)
+    monkeypatch.setattr(settings, "TAMANO_MAXIMO_BOCETO_BYTES", 1000)
     r = enviar(PNG + b"\x00" * 1000, nombre="grande.png")
     assert r.status_code == 413
 
