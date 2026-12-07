@@ -818,9 +818,15 @@ export interface Boceto {
   advertencias: string[];
   bloques: BloqueBoceto[];
   total_paneles: number;
-  /** Solo si el proyecto tiene panel configurado */
+  /** Solo si el boceto tiene panel propio o el proyecto tiene panel configurado */
   potencia_kwp: number | null;
-  panel: { largo_mm: number; ancho_mm: number; potencia_wp: number | null; origen: "equipo" | "referencia" };
+  panel: {
+    largo_mm: number;
+    ancho_mm: number;
+    potencia_wp: number | null;
+    /** "boceto": panel propio, elegido del catálogo sin pasar por el equipo */
+    origen: "boceto" | "equipo" | "referencia";
+  };
   tolerancia_proporcion: number;
   ediciones_manuales: number;
   created_at: string;
