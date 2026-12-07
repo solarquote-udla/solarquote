@@ -52,6 +52,7 @@ import {
   colorInversor,
   ocupacionTerreno,
   panelesParaPotencia,
+  textoRelacionDcAc,
 } from "@/utils/inversores";
 
 /**
@@ -867,13 +868,7 @@ export function EquipoPage() {
                   Relación DC/AC = {numero(analisis.potenciaDcKwp, 1)} kWp ÷ {numero(analisis.potenciaAcKw, 1)} kW ={" "}
                   {numero(analisis.relacion, 2)}
                 </p>
-                <p className="mt-1 text-xs">
-                  {analisis.estado === "reserva"
-                    ? "Menor que 1: los inversores tienen más potencia que los paneles. No se pierde energía y queda margen para agregar paneles."
-                    : analisis.estado === "recorte"
-                      ? `Mayor que ${numero(RELACION_DC_AC_MAXIMA, 1)}: en las horas de más sol los paneles producen más de lo que los inversores pueden convertir, y esa parte se pierde (recorte).`
-                      : `Entre 1 y ${numero(RELACION_DC_AC_MAXIMA, 1)}, lo habitual: los paneles casi nunca entregan su potencia máxima (por calor, nubes o polvo), por eso se instalan algo más de kWp que de kW.`}
-                </p>
+                <p className="mt-1 text-xs">{textoRelacionDcAc(analisis.estado)}</p>
                 <p className="mt-2 text-xs font-medium">
                   Inversores sugeridos con el modelo del inversor 1 ({numero(potencias[0] ?? 0, 0)} kW):
                 </p>

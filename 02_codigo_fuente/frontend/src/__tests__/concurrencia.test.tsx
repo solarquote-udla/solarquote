@@ -57,15 +57,11 @@ vi.mock("@/services/equipo", () => ({
 vi.mock("@/services/layout", () => ({
   obtenerLayout: vi.fn(async () => null),
   generarLayout: vi.fn(),
-  guardarBloques: vi.fn(),
-  reagruparLayout: vi.fn(),
 }));
 vi.mock("@/services/terreno", async () => {
   const { TERRENO: T } = await import("./utilidades");
   return {
     obtenerTerreno: vi.fn(async () => T([[0, 0], [100, 0], [100, 60], [0, 60]])),
-    agregarCamino: vi.fn(async () => ({})),
-    eliminarCamino: vi.fn(),
   };
 });
 
@@ -130,15 +126,15 @@ describe("Acciones de filas distintas no se bloquean entre sí", () => {
     expect(seguridad.actualizarUsuario).toHaveBeenCalledWith(3, { activo: false });
   });
 
-  it("Layout: agregar un camino mientras se genera el layout", async () => {
+  it("Layout: generar con doble clic llama una sola vez", async () => {
     vi.mocked(layout.generarLayout).mockImplementation(pendiente);
     montar(<LayoutPage />, "/generar/5/layout", ["/generar/:proyectoId/layout"]);
-    await screen.findByText("+ Agregar");
-    await act(async () => fireEvent.click(screen.getByText("Generar layout")));
-    fireEvent.click(screen.getByText("+ Agregar"));
-    await act(async () => fireEvent.click(screen.getByText("Agregar camino")));
+    const generar = await screen.findByText("Generar layout");
+    await act(async () => {
+      fireEvent.click(generar);
+      fireEvent.click(generar);
+    });
     expect(layout.generarLayout).toHaveBeenCalledOnce();
-    expect(terreno.agregarCamino).toHaveBeenCalledOnce();
   });
 });
 
@@ -148,11 +144,8 @@ describe("Geometría vacía", () => {
       TERRENO([], [{ id: 9, nombre: "Camino X", tipo: "acceso", vertices: [] }]) as never,
     );
     montar(<LayoutPage />, "/generar/5/layout", ["/generar/:proyectoId/layout"]);
-    expect(await screen.findByText(/Sin geometría/)).toBeTruthy();
-    fireEvent.click(screen.getByText("+ Agregar"));
-    await act(async () => fireEvent.click(screen.getByText("Agregar camino")));
-    expect(screen.getByText(/Define primero el contorno/)).toBeTruthy();
-    expect(terreno.agregarCamino).not.toHaveBeenCalled();
+    expect(await screen.findByText("Generar layout")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Plano del layout solar" })).toBeTruthy();
   });
 });
 

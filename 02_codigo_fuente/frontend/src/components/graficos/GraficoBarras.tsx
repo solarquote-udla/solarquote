@@ -39,6 +39,14 @@ interface GraficoBarrasProps {
 const ANCHO_VISTA = 420;
 const ALTO_FILA_HORIZONTAL = 32;
 const LARGO_MAXIMO_ETIQUETA = 15;
+/**
+ * Ancho mínimo de columna para que quepa una etiqueta tipo "sept 26" sin
+ * chocar con la de al lado. Con el selector de 12 meses, cada columna mide
+ * 420/12 = 35px y esa etiqueta (la más larga del calendario) ya no entra:
+ * salía pegada a la de agosto. Por debajo del mínimo, se muestra una de
+ * cada tantas columnas (y siempre la última, que es la más reciente).
+ */
+const ANCHO_MINIMO_ETIQUETA = 38;
 
 /** Recorta con "…"; el nombre completo igual queda en el <title> de la barra. */
 function recortar(texto: string, limite = LARGO_MAXIMO_ETIQUETA): string {
@@ -116,6 +124,7 @@ export function GraficoBarras({
   const margenSuperior = 18;
   const altoBarras = altoGrafico - margenInferior - margenSuperior;
   const anchoColumna = ANCHO_VISTA / datos.length;
+  const pasoEtiqueta = Math.max(1, Math.ceil(ANCHO_MINIMO_ETIQUETA / anchoColumna));
 
   return (
     <svg
@@ -144,14 +153,16 @@ export function GraficoBarras({
               rx={3}
               className="fill-solar-500"
             />
-            <text
-              x={x + anchoColumna / 2}
-              y={altoGrafico - margenInferior + 14}
-              textAnchor="middle"
-              className="fill-acero-500 text-[10px]"
-            >
-              {d.etiqueta}
-            </text>
+            {(datos.length - 1 - i) % pasoEtiqueta === 0 && (
+              <text
+                x={x + anchoColumna / 2}
+                y={altoGrafico - margenInferior + 14}
+                textAnchor="middle"
+                className="fill-acero-500 text-[10px]"
+              >
+                {d.etiqueta}
+              </text>
+            )}
           </g>
         );
       })}
