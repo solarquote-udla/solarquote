@@ -19,5 +19,5 @@ export function pasoParaRetomar(p: Proyecto): NumeroPaso {
 export function etiquetaRetomar(p: Proyecto, paso: NumeroPaso): string {
   if (paso === 1) return "Continuar en Terreno";
   if (paso === 2) return "Continuar en Panel + Inversor";
-  return p.tiene_layout ? "Abrir Caminos + Layout" : "Continuar en Caminos + Layout";
+  return p.tiene_layout ? "Abrir Layout" : "Continuar en Layout";
 }

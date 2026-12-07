@@ -11,9 +11,11 @@ Flujo:
   4. En la confirmación el Gerente corrige los tipos si hace falta
      (la IA puede equivocarse) y confirma para cotizar.
 
-La proporción antisísmica se evalúa con el panel del proyecto si ya se
-configuró el equipo (RF-02) y, si no, con el panel de referencia de
-2278 × 1134 mm, el más usado por los clientes de HEXtructure.
+La potencia (kWp) y el precio por Wp de la proforma necesitan un panel
+con Wp conocido. Ese panel sale, en orden: el propio del boceto
+(`panel_id`, elegido del catálogo sin depender del equipo del Paso 2,
+pedido de Joseph del 4 de diciembre), el del equipo si ya se configuró
+(RF-02), o si no el de referencia de 2278 × 1134 mm — este último sin Wp.
 """
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -28,9 +30,11 @@ from app.schemas.boceto import BloqueBocetoLeer, BocetoBloquesEditar, BocetoLeer
 from app.services.calculo_layout import TOLERANCIA_DEFECTO, cumple_proporcion, proporcion_bloque
 from app.services.equipo import obtener_configuracion
 from app.services.ia_service import IaServiceError, interpretar_boceto
+from app.services.panel_catalogo import obtener_panel as obtener_panel_catalogo
 from app.services.proyecto import avanzar_a_en_diseno
 
-TAMANO_MAXIMO_BYTES = 10 * 1024 * 1024
+# El plano real de Ecuahielos pasa los 10 MB (pedido de Joseph, 4 de diciembre).
+TAMANO_MAXIMO_BYTES = 25 * 1024 * 1024
 
 # Panel de 2278 × 1134 mm: el primero del catálogo de referencia
 _REFERENCIA = PANELES_REFERENCIA[0]
@@ -38,6 +42,10 @@ _REFERENCIA = PANELES_REFERENCIA[0]
 
 class BocetoNoEditable(ValueError):
     """El proyecto ya se cotizó: su boceto queda como respaldo de la proforma."""
+
+
+class PanelNoDisponible(ValueError):
+    """`panel_id` no corresponde a ningún panel del catálogo."""
 
 
 # Largo de bloques_boceto.etiqueta; ia-service ya recorta a esto
@@ -204,7 +212,38 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: BocetoBloquesEditar) 
     return boceto
 
 
-def panel_de(db: Session, proyecto_id: int) -> PanelReferencia:
+def guardar_panel(db: Session, proyecto: Proyecto, panel_id: int | None) -> Boceto:
+    """
+    Elige (o quita) el panel propio del boceto. `None` vuelve a dejar que
+    `panel_de` caiga al del equipo o al de referencia.
+    """
+    proyecto = _bloquear_proyecto(db, proyecto.id)
+    _verificar_editable(proyecto)
+    boceto = obtener_boceto(db, proyecto.id)
+    if boceto is None:
+        raise BocetoNoEditable("El proyecto todavía no tiene un boceto cargado.")
+    if panel_id is not None and obtener_panel_catalogo(db, panel_id) is None:
+        raise PanelNoDisponible(f"No existe el panel {panel_id} en el catálogo.")
+
+    boceto.panel_id = panel_id
+    db.commit()
+    db.refresh(boceto)
+    return boceto
+
+
+def panel_de(db: Session, proyecto_id: int, panel_id: int | None = None) -> PanelReferencia:
+    """
+    El panel propio del boceto (`panel_id`) manda si está puesto: es una
+    elección explícita para este boceto en particular. Si no, el del
+    equipo del Paso 2 (RF-02) y, a falta de los dos, el de referencia de
+    2278 × 1134 mm, sin potencia.
+    """
+    if panel_id is not None:
+        panel = obtener_panel_catalogo(db, panel_id)
+        if panel is not None:
+            return PanelReferencia(
+                largo_mm=panel.largo_mm, ancho_mm=panel.ancho_mm, potencia_wp=panel.potencia_wp, origen="boceto"
+            )
     equipo = obtener_configuracion(db, proyecto_id)
     if equipo is not None:
         return PanelReferencia(
@@ -219,7 +258,7 @@ def panel_de(db: Session, proyecto_id: int) -> PanelReferencia:
 
 
 def a_respuesta(db: Session, boceto: Boceto) -> BocetoLeer:
-    panel = panel_de(db, boceto.proyecto_id)
+    panel = panel_de(db, boceto.proyecto_id, boceto.panel_id)
     bloques = []
     for b in boceto.bloques:
         prop = proporcion_bloque(b.paneles_largo, b.paneles_ancho)

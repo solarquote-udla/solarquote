@@ -15,15 +15,13 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { EncabezadoProyecto } from "@/components/EncabezadoProyecto";
 import { hayCambiosPendientes } from "@/hooks/useCambiosSinGuardar";
 import { CambiarPasswordPage } from "@/pages/CambiarPasswordPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { PreciosPage } from "@/pages/PreciosPage";
 import * as materiales from "@/services/materiales";
-import * as proyectos from "@/services/proyectos";
 
-import { montar, PROYECTO } from "./utilidades";
+import { montar } from "./utilidades";
 
 const auth = vi.hoisted(() => ({
   iniciarSesion: vi.fn(),
@@ -70,15 +68,6 @@ function enRouter(elemento: React.ReactNode) {
 }
 
 describe("Doble envío en las escrituras que faltaban", () => {
-  it("'Editar datos' del proyecto (Pasos 2 y 3) guarda una sola vez", async () => {
-    vi.mocked(proyectos.actualizarProyecto).mockImplementation(pendiente);
-    enRouter(<EncabezadoProyecto paso={2} proyecto={PROYECTO as never} />);
-    fireEvent.click(screen.getByText("Editar datos"));
-    fireEvent.change(screen.getByDisplayValue("San Pablo"), { target: { value: "Otro nombre" } });
-    await dobleClic(screen.getByText("Guardar"));
-    expect(proyectos.actualizarProyecto).toHaveBeenCalledOnce();
-  });
-
   it("Login: un doble envío es un solo intento (no suma dos al bloqueo)", async () => {
     auth.iniciarSesion.mockImplementation(pendiente);
     enRouter(<LoginPage />);

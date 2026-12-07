@@ -492,17 +492,17 @@ export interface LayoutGenerar {
   pasillo_este_oeste_m: number;
   /** Separación entre bloques de una misma franja, en metros */
   pasillo_norte_sur_m: number;
-  /** 0.2 = ±20 % respecto al bloque compacto A = 3 × L */
-  tolerancia_proporcion: number;
+  /** 0.2 = ±20 % respecto al bloque compacto A = 3 × L. Sin valor, el del backend (la pantalla ya no lo pide). */
+  tolerancia_proporcion?: number;
   capacidad_deseada_kwp: number | null;
   /** A mínimo de los bloques cortos (SQ-170). 1 = sin mínimo. */
   paneles_ancho_minimo: number;
   /** A del bloque. Null = bloque compacto (A = 3 × L). */
   paneles_ancho: number | null;
-  /** Separación entre paneles a lo largo (entre filas de la pendiente), en metros */
-  separacion_paneles_largo_m: number;
-  /** Separación entre paneles a lo ancho (clamp intermedio), en metros */
-  separacion_paneles_ancho_m: number;
+  /** Separación entre paneles a lo largo (entre filas de la pendiente), en metros. Sin valor, 6 cm (backend). */
+  separacion_paneles_largo_m?: number;
+  /** Separación entre paneles a lo ancho (clamp intermedio), en metros. Sin valor, 2 cm (backend). */
+  separacion_paneles_ancho_m?: number;
   /** norte: filas de norte a sur. terreno: alineados con el lado del terreno que más paneles ubica. */
   orientacion_bloques?: Orientacion;
 }
@@ -818,9 +818,15 @@ export interface Boceto {
   advertencias: string[];
   bloques: BloqueBoceto[];
   total_paneles: number;
-  /** Solo si el proyecto tiene panel configurado */
+  /** Solo si el boceto tiene panel propio o el proyecto tiene panel configurado */
   potencia_kwp: number | null;
-  panel: { largo_mm: number; ancho_mm: number; potencia_wp: number | null; origen: "equipo" | "referencia" };
+  panel: {
+    largo_mm: number;
+    ancho_mm: number;
+    potencia_wp: number | null;
+    /** "boceto": panel propio, elegido del catálogo sin pasar por el equipo */
+    origen: "boceto" | "equipo" | "referencia";
+  };
   tolerancia_proporcion: number;
   ediciones_manuales: number;
   created_at: string;

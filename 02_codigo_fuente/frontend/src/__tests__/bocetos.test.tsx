@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react
 import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { MAXIMO_MB } from "@/utils/bocetos";
 import { CargarBocetoPage } from "@/pages/CargarBocetoPage";
 import { ConfirmacionBocetoPage } from "@/pages/ConfirmacionBocetoPage";
 import { HistorialPage } from "@/pages/HistorialPage";
@@ -74,7 +75,7 @@ afterEach(() => {
 
 async function abrirCarga() {
   montar(<CargarBocetoPage />, "/bocetos", ["/bocetos"]);
-  await screen.findByText("¿QUÉ DETECTA LA IA?");
+  await screen.findByText("¿CÓMO SE LEE EL PLANO?");
 }
 
 function completarDatos() {
@@ -89,8 +90,10 @@ describe("Cargar boceto", () => {
     await abrirCarga();
     elegirArchivo(archivo("foto.gif"));
     expect(screen.getByRole("alert").textContent).toContain("Formato no admitido");
-    elegirArchivo(archivo("grande.pdf", 10 * 1024 * 1024 + 1));
-    expect(screen.getByRole("alert").textContent).toContain("10 MB");
+    // El número de MB en el mensaje lo hace dinámico el #130 (en revisión);
+    // acá solo importa que un archivo más grande que el máximo se rechace.
+    elegirArchivo(archivo("grande.pdf", 25 * 1024 * 1024 + 1));
+    expect(screen.getByRole("alert").textContent).toContain("supera el máximo");
     completarDatos();
     expect(botonProcesar().disabled).toBe(true);
   });
@@ -101,7 +104,20 @@ describe("Cargar boceto", () => {
     expect(input.accept).toContain(".dwg");
     elegirArchivo(archivo("IMPLANTACION INCUBANDINA.dwg"));
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByText(/se lee directo de la geometría/)).toBeTruthy();
+    expect(screen.getByText(/se cuentan los paneles dibujados, sin IA/)).toBeTruthy();
+  });
+
+  it("explica cómo se lee cada formato: la IA solo con fotos y PDF escaneados", async () => {
+    await abrirCarga();
+    expect(screen.getByText("Se cuentan los paneles dibujados en el plano. No usa IA.")).toBeTruthy();
+    expect(screen.getByText("Si viene de AutoCAD, se leen sus trazos igual que un DXF. Si es escaneado, lo lee la IA.")).toBeTruthy();
+    expect(screen.getByText("Lo lee la IA, que estima los bloques.")).toBeTruthy();
+    // El máximo sale de TAMANO_MAXIMO_BYTES: sirve con 10 MB y con 25 MB
+    expect(screen.getByText(new RegExp(`hasta ${MAXIMO_MB} MB`))).toBeTruthy();
+    elegirArchivo(archivo("planta.pdf"));
+    expect(screen.getByText(/se leen sus trazos; si es escaneado, con IA/)).toBeTruthy();
+    elegirArchivo(archivo("foto.jpg"));
+    expect(screen.getByText(/se analiza con IA/)).toBeTruthy();
   });
 
   it("crea el proyecto, sube el archivo una sola vez y abre la confirmación", async () => {
@@ -155,7 +171,7 @@ describe("Cargar boceto", () => {
     await act(async () => fireEvent.click(botonProcesar()));
 
     expect(screen.getByText("PROCESANDO BOCETO")).toBeTruthy();
-    expect(screen.getByText("Leyendo la geometría del plano de AutoCAD")).toBeTruthy();
+    expect(screen.getByText("Contando los paneles dibujados en el plano de AutoCAD")).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByText("Cancelar")));
 
     expect(screen.getByRole("status").textContent).toContain("Se canceló");
@@ -187,7 +203,7 @@ describe("Confirmación del boceto", () => {
     await abrirConfirmacion();
     expect(campo("A del tipo A").value).toBe("24");
     expect(campo("B del tipo A").value).toBe("30");
-    expect(screen.getByText("IA 55 %")).toBeTruthy();
+    expect(screen.getByText("Confianza de la IA: 55 %")).toBeTruthy();
     expect(screen.getByText("2.960")).toBeTruthy();
     expect(screen.getByText(/tapados por un rótulo/)).toBeTruthy();
     // 4 × 24 no es compacto (A = 3 × L = 12); 4 × 10 sí, dentro del 20 %
@@ -198,12 +214,16 @@ describe("Confirmación del boceto", () => {
   it("dice con qué se leyó el boceto: IA, DXF o geometría del PDF", async () => {
     await abrirConfirmacion();
     expect(screen.getByText(/leído con IA/)).toBeTruthy();
+    // Sin panel no hay kWp, y dice de dónde saldrían
+    expect(screen.getByText("Sin kWp: el proyecto no tiene panel configurado. La potencia es paneles × Wp del panel.")).toBeTruthy();
     cleanup();
     await abrirConfirmacion({ metodo: "pdf" });
-    expect(screen.getByText(/leído de la geometría del PDF/)).toBeTruthy();
+    expect(screen.getByText(/leído de los trazos del PDF, sin IA/)).toBeTruthy();
     cleanup();
     await abrirConfirmacion({ metodo: "dxf", formato: "dxf" });
-    expect(screen.getByText(/leído del plano de AutoCAD/)).toBeTruthy();
+    expect(screen.getByText(/leído del plano de AutoCAD, sin IA/)).toBeTruthy();
+    // Sin vista previa del DXF: dice qué hacer para compararlo
+    expect(screen.getByText("El navegador no puede mostrar planos de AutoCAD. Usa «Descargar original» para compararlo con la tabla.")).toBeTruthy();
   });
 
   it("valida las correcciones en vivo y exige guardarlas antes de confirmar", async () => {
@@ -231,16 +251,14 @@ describe("Confirmación del boceto", () => {
     expect(botonConfirmar().disabled).toBe(false);
   });
 
-  it("la orientación se puede corregir y se guarda con el tipo", async () => {
+  it("la orientación ya no se elige a mano: se guarda la que se leyó del plano", async () => {
     vi.mocked(bocetos.guardarBloquesBoceto).mockResolvedValue(BOCETO() as never);
     await abrirConfirmacion();
-    const orientacion = screen.getByLabelText("Orientación del tipo B") as HTMLSelectElement;
-    expect(orientacion.value).toBe("vertical");
-    fireEvent.change(orientacion, { target: { value: "horizontal" } });
-    expect(screen.getByText("Guarda los cambios antes de confirmar.")).toBeTruthy();
-
+    expect(screen.queryByLabelText("Orientación del tipo B")).toBeNull();
+    expect(screen.queryByText("Filas horizontales")).toBeNull();
+    fireEvent.change(campo("A del tipo B"), { target: { value: "12" } });
     await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
-    expect(vi.mocked(bocetos.guardarBloquesBoceto).mock.calls[0][1][1]).toMatchObject({ orientacion: "horizontal" });
+    expect(vi.mocked(bocetos.guardarBloquesBoceto).mock.calls[0][1][1]).toMatchObject({ orientacion: "vertical" });
   });
 
   it("el esquema dibuja cada tipo como en el plano", async () => {
@@ -248,9 +266,6 @@ describe("Confirmación del boceto", () => {
     const tipoA = screen.getByRole("img", { name: "Tipo A: 4 × 24" });
     // Filas verticales: A (27,2 m) hacia abajo y L (9,1 m) hacia el costado
     expect(Number(tipoA.getAttribute("height"))).toBeGreaterThan(Number(tipoA.getAttribute("width")));
-    fireEvent.change(screen.getByLabelText("Orientación del tipo A"), { target: { value: "horizontal" } });
-    const girado = screen.getByRole("img", { name: "Tipo A: 4 × 24" });
-    expect(Number(girado.getAttribute("width"))).toBeGreaterThan(Number(girado.getAttribute("height")));
   });
 
   it("con bloques fuera de proporción exige aceptarlos y confirma una sola vez", async () => {
