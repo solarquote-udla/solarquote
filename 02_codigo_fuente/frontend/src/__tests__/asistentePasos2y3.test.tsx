@@ -67,8 +67,8 @@ async function intentarSalir(salir: () => void) {
 
 function llenarEquipo() {
   const textos = screen.getAllByRole("textbox");
-  // Potencia objetivo (vacía, va primero y aparte), panel, ángulo de montaje e Inversor 1
-  ["", "A", "B", "580", "2278", "1134", "52", "43", "7,5", "H", "M", "160"].forEach((v, i) =>
+  // Potencia objetivo (obligatoria, va primero y aparte), panel, ángulo de montaje e Inversor 1
+  ["316", "A", "B", "580", "2278", "1134", "52", "43", "7,5", "H", "M", "160"].forEach((v, i) =>
     fireEvent.change(textos[i], { target: { value: v } }),
   );
 }
@@ -79,14 +79,6 @@ describe("Paso 2", () => {
       paso2();
       await screen.findByText("Panel solar");
       fireEvent.change(screen.getAllByRole("textbox")[1], { target: { value: "Canadian" } });
-      await intentarSalir(salir);
-    });
-
-    it(`"Editar datos" del encabezado con cambios + ${salida}: pregunta`, async () => {
-      paso2();
-      await screen.findByText("Panel solar");
-      fireEvent.click(screen.getByText("Editar datos"));
-      fireEvent.change(screen.getByDisplayValue("San Pablo"), { target: { value: "Otro nombre" } });
       await intentarSalir(salir);
     });
   }
@@ -116,15 +108,12 @@ describe("Paso 2", () => {
     expect(confirmar).not.toHaveBeenCalled();
   });
 
-  it("Siguiente con 'Editar datos' a medio llenar no avanza ni guarda", async () => {
+  it("el encabezado no permite editar los datos ni muestra coordenadas: eso es del Paso 1", async () => {
     paso2();
     await screen.findByText("Panel solar");
-    fireEvent.click(screen.getByText("Editar datos"));
-    fireEvent.change(screen.getByDisplayValue("San Pablo"), { target: { value: "Otro nombre" } });
-    await act(async () => fireEvent.click(screen.getByText(/Siguiente/)));
-    expect(screen.getByText(/antes de continuar/)).toBeTruthy();
-    expect(equipo.guardarEquipo).not.toHaveBeenCalled();
-    expect(screen.queryByText("PASO 3")).toBeNull();
+    expect(screen.queryByText("Editar datos")).toBeNull();
+    expect(screen.queryByText(/Lat\./)).toBeNull();
+    expect(screen.queryByText(/Long\./)).toBeNull();
   });
 
   it("si guarda pero falla refrescar el encabezado, igual informa que guardó", async () => {
@@ -163,10 +152,6 @@ describe("Paso 3", () => {
       fireEvent.change(screen.getByLabelText("Capacidad deseada (kWp)"), { target: { value: "316" } })],
     ["pasillo entre columnas sin volver a generar", () => fireEvent.change(screen.getByLabelText("Pasillo entre columnas (m)"), { target: { value: "3" } })],
     ["pasillo dentro de la columna sin volver a generar", () => fireEvent.change(screen.getByLabelText("Pasillo dentro de la columna (m)"), { target: { value: "1,5" } })],
-    ["Editar datos del encabezado", () => {
-      fireEvent.click(screen.getByText("Editar datos"));
-      fireEvent.change(screen.getByDisplayValue("San Pablo"), { target: { value: "Otro" } });
-    }],
   ];
   for (const [cambio, hacer] of cambios) {
     for (const [salida, salir] of salidas) {
