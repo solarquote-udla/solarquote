@@ -20,12 +20,18 @@ export const rutaConfirmacionBoceto = (proyectoId: number) => `/bocetos/${proyec
 /** Plano de AutoCAD (DXF o DWG): se lee de la geometría, sin IA. */
 export const esDxf = (nombre: string) => [".dxf", ".dwg"].includes(extension(nombre));
 
+/** PDF: primero se lee su geometría (si viene de AutoCAD); si es escaneado, con IA. */
+export const esPdf = (nombre: string) => extension(nombre) === ".pdf";
+
+/** El máximo en MB, para los textos: cambia solo si cambia TAMANO_MAXIMO_BYTES. */
+export const MAXIMO_MB = Math.round(TAMANO_MAXIMO_BYTES / 1024 / 1024);
+
 /** Por qué no se puede cargar el archivo, o null si está bien. */
 export function problemaDelArchivo(archivo: File): string | null {
   const ext = extension(archivo.name);
   if (!EXTENSIONES_ADMITIDAS.includes(ext)) return "Formato no admitido. Carga un PDF, JPG, PNG, DXF o DWG.";
   if (archivo.size === 0) return "El archivo está vacío.";
-  if (archivo.size > TAMANO_MAXIMO_BYTES) return "El archivo supera el máximo de 10 MB.";
+  if (archivo.size > TAMANO_MAXIMO_BYTES) return `El archivo supera el máximo de ${MAXIMO_MB} MB.`;
   return null;
 }
 

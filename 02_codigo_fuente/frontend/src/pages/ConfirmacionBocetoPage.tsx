@@ -46,8 +46,8 @@ const BOTON_SECUNDARIO =
   "rounded-lg border border-acero-300 px-4 py-2 text-center text-sm text-acero-700 hover:bg-acero-100 disabled:cursor-not-allowed disabled:opacity-50";
 
 const METODO_LECTURA: Record<Boceto["metodo"], string> = {
-  dxf: "leído del plano de AutoCAD",
-  pdf: "leído de la geometría del PDF",
+  dxf: "leído del plano de AutoCAD, sin IA",
+  pdf: "leído de los trazos del PDF, sin IA",
   ia: "leído con IA",
 };
 
@@ -123,7 +123,7 @@ function VistaOriginal({ proyectoId, boceto }: { proyectoId: number; boceto: Boc
         {!conVista ? (
           <p className="rounded-lg border border-dashed border-acero-300 p-8 text-center text-sm text-acero-500">
             {autocad
-              ? "Los planos de AutoCAD no tienen vista previa aquí: ábrelo en AutoCAD para compararlo."
+              ? "El navegador no puede mostrar planos de AutoCAD. Usa «Descargar original» para compararlo con la tabla."
               : "Vista previa no disponible."}
           </p>
         ) : url && boceto.formato === "pdf" ? (
@@ -389,7 +389,7 @@ export function ConfirmacionBocetoPage() {
 
       <h1 className="mt-3 text-2xl font-bold text-acero-900">{proyecto.nombre}</h1>
       <p className="mt-1 text-sm text-acero-500">
-        {proyecto.cliente.nombre} · panel {boceto.panel.origen === "equipo" ? "del proyecto" : "de referencia"}{" "}
+        {proyecto.cliente.nombre} · panel {boceto.panel.origen === "referencia" ? "de referencia" : "del proyecto"}{" "}
         {numero(boceto.panel.largo_mm, 0)} × {numero(boceto.panel.ancho_mm, 0)} mm
       </p>
 
@@ -441,7 +441,9 @@ export function ConfirmacionBocetoPage() {
               ))}
             </div>
             {potencia === null && (
-              <p className="mt-2 text-xs text-acero-500">La potencia se calcula cuando el proyecto tiene panel configurado.</p>
+              <p className="mt-2 text-xs text-acero-500">
+                Sin kWp: el proyecto no tiene panel configurado. La potencia es paneles × Wp del panel.
+              </p>
             )}
           </div>
 
@@ -474,25 +476,12 @@ export function ConfirmacionBocetoPage() {
                           disabled={cotizado}
                           onChange={(ev) => cambiar(e.fila.clave, { etiqueta: ev.target.value })}
                         />
-                        <select
-                          aria-label={`Orientación del tipo ${e.nombre}`}
-                          title="Hacia dónde corren las filas (A) en el plano"
-                          className="mt-1 w-full rounded border border-acero-300 bg-acero-50 px-1 py-0.5 text-[11px] text-acero-700 focus:border-solar-500 focus:outline-none disabled:opacity-60"
-                          value={e.fila.orientacion}
-                          disabled={cotizado}
-                          onChange={(ev) =>
-                            cambiar(e.fila.clave, { orientacion: ev.target.value as FilaBoceto["orientacion"] })
-                          }
-                        >
-                          <option value="vertical">Filas verticales</option>
-                          <option value="horizontal">Filas horizontales</option>
-                        </select>
                         {confianza != null && (
                           <span
                             className={`mt-0.5 block text-[11px] ${confianza < 0.7 ? "text-amber-700" : "text-acero-400"}`}
                             title="Confianza de la IA en este tipo"
                           >
-                            IA {Math.round(confianza * 100)} %
+                            Confianza de la IA: {Math.round(confianza * 100)} %
                           </span>
                         )}
                       </td>

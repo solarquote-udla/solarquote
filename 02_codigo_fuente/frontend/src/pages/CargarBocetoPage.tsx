@@ -3,8 +3,9 @@
  *
  * El cliente instalador ya trae su diseño (un plano de AutoCAD exportado
  * a PDF, una foto o el DXF). Como en el prototipo: la zona para soltar el
- * archivo a la izquierda y, a la derecha, qué detecta la IA y los datos
- * del proyecto. "Procesar boceto" crea el proyecto, sube el archivo y
+ * archivo a la izquierda y, a la derecha, cómo se lee el plano y los datos
+ * del proyecto. La IA solo se usa con fotos y PDF escaneados (revisión del
+ * 2 de diciembre: el texto anterior decía que todo lo leía la IA). "Procesar boceto" crea el proyecto, sube el archivo y
  * muestra el avance hasta que llega la lectura; luego abre la
  * confirmación (RF-05), donde el Gerente revisa y corrige los bloques.
  *
@@ -23,7 +24,7 @@ import { cargarBoceto, EXTENSIONES_ADMITIDAS, obtenerBoceto } from "@/services/b
 import { listarClientes } from "@/services/clientes";
 import { crearProyecto, obtenerProyecto } from "@/services/proyectos";
 import type { Boceto, ClienteListado, Proyecto } from "@/types/api";
-import { esDxf, problemaDelArchivo, rutaConfirmacionBoceto, tamanoLegible } from "@/utils/bocetos";
+import { esDxf, esPdf, MAXIMO_MB, problemaDelArchivo, rutaConfirmacionBoceto, tamanoLegible } from "@/utils/bocetos";
 
 const CAMPO =
   "w-full rounded-lg border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 disabled:opacity-60";
@@ -31,12 +32,6 @@ const ETIQUETA = "block text-xs font-medium text-acero-600";
 const TARJETA = "rounded-xl border border-acero-200 bg-superficie p-5";
 const TITULO_TARJETA = "text-xs font-semibold tracking-wider text-acero-400";
 
-const DETECTA = [
-  "Los bloques de paneles y sus medidas: L paneles en el largo y A en el ancho",
-  "Cuántos bloques iguales hay de cada tipo (B)",
-  "La orientación de las filas",
-  "Avisos de lo que no se distingue bien en el plano",
-];
 
 type Paso = "subiendo" | "leyendo";
 
@@ -176,11 +171,16 @@ export function CargarBocetoPage() {
   }
 
   const lecturaDxf = archivo ? esDxf(archivo.name) : false;
+  const lecturaPdf = archivo ? esPdf(archivo.name) : false;
   const pasos: { clave: Paso | "listo"; texto: string }[] = [
     { clave: "subiendo", texto: "Subiendo el archivo" },
     {
       clave: "leyendo",
-      texto: lecturaDxf ? "Leyendo la geometría del plano de AutoCAD" : "Analizando el boceto con IA (puede tardar hasta un minuto)",
+      texto: lecturaDxf
+        ? "Contando los paneles dibujados en el plano de AutoCAD"
+        : lecturaPdf
+          ? "Leyendo el PDF: primero sus trazos y, si es escaneado, con IA (puede tardar hasta un minuto)"
+          : "Analizando la imagen con IA (puede tardar hasta un minuto)",
     },
     { clave: "listo", texto: "Abriendo la confirmación" },
   ];
@@ -279,14 +279,19 @@ export function CargarBocetoPage() {
                 <>
                   <p className="text-base font-semibold text-acero-800">{archivo.name}</p>
                   <p className="mt-1 text-sm text-acero-500">
-                    {tamanoLegible(archivo.size)} · {lecturaDxf ? "se lee directo de la geometría" : "se analiza con IA"}
+                    {tamanoLegible(archivo.size)} ·{" "}
+                    {lecturaDxf
+                      ? "se cuentan los paneles dibujados, sin IA"
+                      : lecturaPdf
+                        ? "se leen sus trazos; si es escaneado, con IA"
+                        : "se analiza con IA"}
                   </p>
                   <p className="mt-4 text-xs text-solar-700">Haz clic o suelta otro archivo para cambiarlo</p>
                 </>
               ) : (
                 <>
                   <p className="text-base font-semibold text-acero-800">Arrastra el boceto aquí o haz clic para elegirlo</p>
-                  <p className="mt-1 text-sm text-acero-500">PDF, JPG, PNG o AutoCAD (DXF o DWG) · hasta 10 MB</p>
+                  <p className="mt-1 text-sm text-acero-500">PDF, JPG, PNG o AutoCAD (DXF o DWG) · hasta {MAXIMO_MB} MB</p>
                 </>
               )}
             </div>
@@ -295,18 +300,24 @@ export function CargarBocetoPage() {
 
         <aside className="space-y-4">
           <div className={TARJETA}>
-            <h2 className={TITULO_TARJETA}>¿QUÉ DETECTA LA IA?</h2>
-            <ul className="mt-3 space-y-2 text-sm text-acero-700">
-              {DETECTA.map((d) => (
-                <li key={d} className="flex gap-2">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-solar-500" />
-                  <span>{d}</span>
-                </li>
-              ))}
-            </ul>
+            <h2 className={TITULO_TARJETA}>¿CÓMO SE LEE EL PLANO?</h2>
+            <dl className="mt-3 space-y-2 text-sm text-acero-700">
+              <div>
+                <dt className="font-medium text-acero-800">AutoCAD (DXF o DWG)</dt>
+                <dd>Se cuentan los paneles dibujados en el plano. No usa IA.</dd>
+              </div>
+              <div>
+                <dt className="font-medium text-acero-800">PDF</dt>
+                <dd>Si viene de AutoCAD, se leen sus trazos igual que un DXF. Si es escaneado, lo lee la IA.</dd>
+              </div>
+              <div>
+                <dt className="font-medium text-acero-800">Foto o imagen (JPG, PNG)</dt>
+                <dd>Lo lee la IA, que estima los bloques.</dd>
+              </div>
+            </dl>
             <p className="mt-3 text-xs text-acero-500">
-              Los planos de AutoCAD (DXF o DWG) se leen directo de la geometría, sin IA. En todos los casos revisas y corriges el resultado antes de
-              cotizar.
+              El resultado son los tipos de bloque con L, A y cuántos bloques iguales hay (B). En todos los casos revisas y corriges esa tabla antes
+              de cotizar.
             </p>
           </div>
 
