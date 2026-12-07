@@ -222,8 +222,13 @@ def guardar_panel(db: Session, proyecto: Proyecto, panel_id: int | None) -> Boce
     boceto = obtener_boceto(db, proyecto.id)
     if boceto is None:
         raise BocetoNoEditable("El proyecto todavía no tiene un boceto cargado.")
-    if panel_id is not None and obtener_panel_catalogo(db, panel_id) is None:
-        raise PanelNoDisponible(f"No existe el panel {panel_id} en el catálogo.")
+    if panel_id is not None:
+        panel = obtener_panel_catalogo(db, panel_id)
+        # Un panel dado de baja (descontinuado) no se puede elegir de nuevo,
+        # aunque siga existiendo para no romper un boceto que ya lo tenía
+        # elegido antes de darlo de baja (ver `panel_de`, que sí lo resuelve).
+        if panel is None or not panel.activo:
+            raise PanelNoDisponible(f"No existe el panel {panel_id} en el catálogo.")
 
     boceto.panel_id = panel_id
     db.commit()

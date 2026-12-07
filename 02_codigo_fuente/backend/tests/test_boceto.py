@@ -104,8 +104,13 @@ def elegir_panel(api, h, pid, panel_id: int | None):
     return api.put(f"/api/proyectos/{pid}/boceto/panel", headers=h, json={"panel_id": panel_id})
 
 
-def crear_panel_catalogo(db, *, marca="Trina Solar", modelo="TSM-NEG21C.20", potencia_wp=720, largo_mm=2384, ancho_mm=1303) -> int:
-    panel = PanelCatalogo(marca=marca, modelo=modelo, potencia_wp=potencia_wp, largo_mm=largo_mm, ancho_mm=ancho_mm, voc_v=49.4, vmp_v=41.5)
+def crear_panel_catalogo(
+    db, *, marca="Trina Solar", modelo="TSM-NEG21C.20", potencia_wp=720, largo_mm=2384, ancho_mm=1303, activo=True
+) -> int:
+    panel = PanelCatalogo(
+        marca=marca, modelo=modelo, potencia_wp=potencia_wp, largo_mm=largo_mm, ancho_mm=ancho_mm,
+        voc_v=49.4, vmp_v=41.5, activo=activo,
+    )
     db.add(panel)
     db.flush()
     return panel.id
@@ -183,6 +188,14 @@ def test_quitar_el_panel_propio_vuelve_al_del_equipo(api, db, h, pid, ia):
 def test_elegir_un_panel_inexistente_es_404(api, h, pid, ia):
     subir(api, h, pid)
     r = elegir_panel(api, h, pid, 999_999)
+    assert r.status_code == 404
+
+
+def test_elegir_un_panel_dado_de_baja_es_404(api, db, h, pid, ia):
+    """Un panel descontinuado (`activo=False`) no se puede volver a elegir."""
+    subir(api, h, pid)
+    panel_id = crear_panel_catalogo(db, activo=False)
+    r = elegir_panel(api, h, pid, panel_id)
     assert r.status_code == 404
 
 
