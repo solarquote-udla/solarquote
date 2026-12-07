@@ -192,11 +192,12 @@ def test_elegir_un_panel_inexistente_es_404(api, h, pid, ia):
 
 
 def test_elegir_un_panel_dado_de_baja_es_404(api, db, h, pid, ia):
-    """Un panel descontinuado (`activo=False`) no se puede volver a elegir."""
+    """Un panel descontinuado (`activo=False`) no se puede volver a elegir, con un mensaje distinto al de uno inexistente."""
     subir(api, h, pid)
     panel_id = crear_panel_catalogo(db, activo=False)
     r = elegir_panel(api, h, pid, panel_id)
     assert r.status_code == 404
+    assert "dado de baja" in r.json()["detail"]
 
 
 def test_elegir_panel_sin_boceto_cargado_es_409(api, h, pid):
