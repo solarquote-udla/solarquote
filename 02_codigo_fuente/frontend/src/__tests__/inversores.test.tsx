@@ -121,13 +121,9 @@ describe("Paso 2: varios inversores", () => {
     const caja = screen.getByLabelText("Resumen de inversores");
     expect(caja.textContent).toContain("Faltan inversores: se necesitan 2 de 160 kW");
     expect(caja.textContent).toContain("Paneles: 316,3 kWp · Inversores: 1 × 160 kW = 160 kW");
-    expect(caja.textContent).toContain(
-      "Relación paneles / inversores (DC/AC): 316,3 ÷ 160 = 1,98. Lo normal es hasta 1,3; si es mayor, en las horas de más sol se pierde energía.",
-    );
-    // Solo el motivo que decide: sin datos eléctricos, la potencia
-    expect(caja.textContent).toContain("Por potencia: 316,3 kWp ÷ (160 kW × 1,3) = 1,5, se redondea a 2.");
-    expect(caja.textContent).not.toContain("Por conexiones");
-    expect(caja.textContent).not.toMatch(/MPPT|strings/);
+    expect(caja.textContent).toContain("Relación paneles / inversores (DC/AC): 316,3 ÷ 160 = 1,98. Lo normal es entre 1 y 1,3.");
+    // Solo lo esencial (revisión del 6 de diciembre): sin el motivo, el porqué ni la nota de referencia
+    expect(caja.textContent).not.toMatch(/Por potencia|Por conexiones|horas de más sol|Es una referencia|MPPT|strings/);
     fireEvent.click(screen.getByText("Usar 2 inversores"));
 
     const [marca, modelo, potencia] = camposDe(2);
@@ -140,7 +136,7 @@ describe("Paso 2: varios inversores", () => {
     // 316,3 kWp para 320 kW: los inversores sobran un poco
     const ahora = screen.getByLabelText("Resumen de inversores");
     expect(ahora.textContent).toContain("Los inversores alcanzan");
-    expect(ahora.textContent).toContain("Los inversores tienen más capacidad de la necesaria: no se pierde energía.");
+    expect(ahora.textContent).not.toMatch(/Está dentro de lo normal|más capacidad de la necesaria|Es una referencia/);
     // Mitad de los paneles para cada uno
     expect(within(tarjeta(1)).getByText("~288 paneles")).toBeTruthy();
   });
@@ -225,7 +221,7 @@ describe("Paso 2: varios inversores", () => {
     expect(vi.mocked(equipo.guardarEquipo).mock.calls[0][1].angulo_montaje).toBe(10);
   });
 
-  it("con los datos eléctricos, dice de dónde salen los paneles por cadena y, si deciden, las conexiones", async () => {
+  it("con los datos eléctricos, dice de dónde salen los paneles por cadena y cuenta las conexiones", async () => {
     vi.mocked(equipo.obtenerEquipo).mockResolvedValueOnce({
       ...CONFIG(1),
       inversores: [{ ...INVERSOR, vmax_v: 1100, vmin_v: 200, mppts: 6, strings_por_mppt: 2 }],
@@ -241,13 +237,9 @@ describe("Paso 2: varios inversores", () => {
       ),
     ).toBeTruthy();
     // 316 kWp ÷ 580 Wp = 545 paneles. Por potencia harían falta 2; por conexiones,
-    // cada inversor recibe 6 × 2 × 21 = 252 y 545 ÷ 252 = 2,2 → 3: deciden las conexiones
+    // cada inversor recibe 6 × 2 × 21 = 252 y 545 ÷ 252 = 2,2 → 3: el título dice 3
     const caja = screen.getByLabelText("Resumen de inversores");
     expect(caja.textContent).toContain("Faltan inversores: se necesitan 3 de 160 kW");
-    expect(caja.textContent).toContain(
-      "Por conexiones: cada inversor recibe hasta 252 paneles (6 entradas × 2 cadenas × 21 paneles) y hay 545: 545 ÷ 252 = 2,2, se redondea a 3.",
-    );
-    expect(caja.textContent).not.toContain("Por potencia");
   });
 
   it("los datos eléctricos dicen para qué sirven", async () => {
@@ -392,51 +384,41 @@ async function abrirPaso3(inversores = 2, cambios: Record<string, unknown> = {})
   vi.mocked(equipo.obtenerEquipo).mockResolvedValue(CONFIG(inversores) as never);
   vi.mocked(layout.obtenerLayout).mockResolvedValue({ ...LAYOUT(inversores), ...cambios } as never);
   paso3();
-  await screen.findByLabelText("Resumen de inversores");
+  await screen.findByText(/× Huawei SUN2000 de 160 kW/);
 }
 
 describe("Paso 3: inversores simples (revisión del 2 de diciembre)", () => {
-  it("agrupa los inversores iguales y dice si alcanzan con los paneles del layout", async () => {
+  it("los inversores son solo la lista, sin el resumen ni el detalle eléctrico", async () => {
     await abrirPaso3();
     expect(screen.getByText("2 × Huawei SUN2000 de 160 kW")).toBeTruthy();
-    const caja = screen.getByLabelText("Resumen de inversores");
-    expect(caja.textContent).toContain("Los inversores alcanzan");
-    expect(caja.textContent).toContain("Paneles: 134,6 kWp · Inversores: 2 × 160 kW = 320 kW");
-    expect(caja.textContent).toContain("Relación paneles / inversores (DC/AC): 134,6 ÷ 320 = 0,42.");
-    expect(caja.textContent).toContain("Con los 232 paneles que entraron en el layout.");
-    // Con reserva no hay nada que ajustar
+    expect(screen.queryByLabelText("Resumen de inversores")).toBeNull();
     expect(screen.queryByText("Ajustar en el Paso 2")).toBeNull();
-    // Sin el detalle eléctrico ni el reparto por inversor, ni "Editar datos" en el encabezado
     for (const texto of ["BLOQUES POR INVERSOR", "Reagrupar", "Configuración eléctrica", "Configuración válida", "Editar bloques", "Editar datos"]) {
       expect(screen.queryByText(texto)).toBeNull();
     }
-    expect(screen.queryByText(/Strings/)).toBeNull();
+    expect(screen.queryByText(/Strings|Relación/)).toBeNull();
   });
 
-  it("si los paneles recortan, dice cuántos inversores faltan y enlaza al Paso 2", async () => {
-    await abrirPaso3(2, {
-      analisis_inversores: {
-        paneles: 1000, potencia_dc_kwp: 580, potencia_ac_kw: 320, relacion_dc_ac: 1.81, estado: "recorte",
-        relacion_maxima: 1.3, paneles_admitidos: null, sugeridos: 3, cuenta: "", mensajes: [],
-      },
-    });
-    const caja = screen.getByLabelText("Resumen de inversores");
-    expect(caja.textContent).toContain("Faltan inversores: se necesitan 3 de 160 kW");
-    // 580 ÷ (160 × 1,3) = 2,79 → 3
-    expect(caja.textContent).toContain("Por potencia: 580 kWp ÷ (160 kW × 1,3) = 2,8, se redondea a 3.");
-    expect(screen.getByText("Ajustar en el Paso 2")).toBeTruthy();
-  });
-
-  it("la planta y los bloques dicen de dónde salen sus números", async () => {
-    const base = LAYOUT();
-    await abrirPaso3(2, {
-      parametros: { ...base.parametros, separacion_paneles_largo_m: 0.06, separacion_paneles_ancho_m: 0.02 },
-    });
-    expect(screen.getByText("4 × 24 = 96 paneles")).toBeTruthy();
+  it("la planta y los bloques muestran solo lo que se cotiza", async () => {
+    vi.mocked(equipo.obtenerEquipo).mockResolvedValue(CONFIG(2) as never);
+    vi.mocked(layout.obtenerLayout).mockResolvedValue({
+      ...LAYOUT(2),
+      advertencias: ["1 bloque(s) no son compactos: HEXtructure recomienda A = 3 × L por resistencia a sismos."],
+    } as never);
+    paso3();
+    await screen.findByText("Bloques");
+    // Área útil solo en m², sin hectáreas
+    expect(screen.getByText("10.000 m²")).toBeTruthy();
+    expect(screen.queryByText(/ha$/)).toBeNull();
     // 600 m² de bloques en 10.000 m² útiles
     expect(screen.getByText("6 %")).toBeTruthy();
-    expect(screen.getByText("Ocupación = área de los bloques ÷ área útil del terreno.")).toBeTruthy();
-    expect(screen.getByText("Las medidas incluyen 6 cm entre filas y 2 cm entre paneles, propios de la estructura.")).toBeTruthy();
+    // La tabla dice los paneles de cada tipo; sin bloque completo, medidas ni separaciones
+    expect(screen.getByText("Paneles por bloque")).toBeTruthy();
+    expect(screen.getByText("96")).toBeTruthy();
+    expect(screen.getByText("40")).toBeTruthy();
+    expect(screen.queryByText(/Bloque completo|Medidas del bloque|Las medidas incluyen/)).toBeNull();
+    // Si es compacto lo dice la tabla: el aviso guardado de un layout de antes no se repite
+    expect(screen.queryByText(/no son compactos/)).toBeNull();
     // El resumen ya no cuenta "advertencias"
     expect(screen.queryByText(/^advertencias?$/)).toBeNull();
   });

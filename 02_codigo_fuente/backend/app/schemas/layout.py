@@ -86,11 +86,12 @@ class LayoutGenerar(BaseModel):
         ),
     )
 
-    orientacion_bloques: Literal["norte", "terreno"] = Field(
+    orientacion_bloques: Literal["norte", "terreno", "mejor"] = Field(
         default="norte",
         description=(
             "norte: filas de norte a sur. terreno: alineados con el lado del terreno que más paneles "
-            "ubica, con las filas a lo largo o de través del lado."
+            "ubica, con las filas a lo largo o de través del lado. mejor: la de las dos que más "
+            "paneles ubica (la que usa la pantalla desde el 6 de diciembre)."
         ),
     )
 

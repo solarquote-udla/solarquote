@@ -1,10 +1,9 @@
 /**
- * Orientación de los bloques en el Paso 3 (revisión del 25 de noviembre):
- * norte, o alineados al terreno (el backend prueba cada lado y se queda
- * con el que más paneles ubica). La pantalla muestra cuántos entran con
- * cada una para que se elija la mejor.
+ * Orientación de los bloques en el Paso 3. Desde el 6 de diciembre no se
+ * elige: la pantalla manda "mejor" y el backend usa la que más paneles
+ * ubica (en los planos de HEXtructure, alineada al terreno).
  */
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LayoutPage } from "@/pages/LayoutPage";
@@ -47,63 +46,12 @@ afterEach(() => {
 const paso3 = () => montar(<LayoutPage />, "/generar/5/layout", ["/generar/:proyectoId/layout"]);
 
 describe("Orientación de los bloques", () => {
-  it("parte en el norte, tiene solo dos opciones y la envía al generar", async () => {
+  it("no hay selector ni comparación: se envía «mejor» al generar", async () => {
     paso3();
-    const selector = (await screen.findByLabelText("Orientación de los bloques")) as HTMLSelectElement;
-    expect(selector.value).toBe("norte");
-    expect([...selector.options].map((o) => o.textContent)).toEqual(["Norte (filas de norte a sur)", "Alineado al terreno"]);
-
+    await screen.findByLabelText("Paneles en el ancho (A)");
+    expect(screen.queryByLabelText("Orientación de los bloques")).toBeNull();
+    expect(screen.queryByText(/siguiendo el norte/)).toBeNull();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Generar layout" })));
-    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ orientacion_bloques: "norte" });
-  });
-
-  it("envía alineado al terreno si se elige", async () => {
-    paso3();
-    fireEvent.change(await screen.findByLabelText("Orientación de los bloques"), { target: { value: "terreno" } });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Generar layout" })));
-
-    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ orientacion_bloques: "terreno" });
-  });
-});
-
-/** Layout guardado con su orientación y los paneles de cada una. */
-const LAYOUT = (orientacion: "norte" | "terreno", porOrientacion: { norte: number; terreno: number } | null) => ({
-  proyecto_id: 5,
-  parametros: { paneles_largo: 4, pasillo_este_oeste_m: 2, pasillo_norte_sur_m: 2, tolerancia_proporcion: 0.2, capacidad_deseada_kwp: null, paneles_ancho_minimo: 1, orientacion_bloques: orientacion },
-  bloques: [],
-  tipos: [],
-  total_paneles: 0, potencia_kwp: 0, paneles_ancho_ideal: 24, largo_bloque_m: 9.112, ancho_bloque_m: 27.216,
-  separacion_este_oeste_m: 2, separacion_norte_sur_m: 2, area_util_m2: 6000, area_ocupada_m2: 0, capacidad: null,
-  inversores: [], inversores_sugeridos: 1, advertencias: [], angulo_norte: 0, lado_menor_m: 1.134,
-  paneles_por_orientacion: porOrientacion,
-  ediciones_manuales: 0, desactualizado: false, created_at: "2026-11-25T10:00:00Z", updated_at: "2026-11-25T10:00:00Z",
-});
-
-describe("Layout guardado", () => {
-  it("conserva la orientación con que se generó y muestra cuántos paneles entran con cada una", async () => {
-    vi.mocked(layout.obtenerLayout).mockResolvedValueOnce(LAYOUT("terreno", { norte: 0, terreno: 1680 }) as never);
-    paso3();
-    const selector = (await screen.findByLabelText("Orientación de los bloques")) as HTMLSelectElement;
-    await waitFor(() => expect(selector.value).toBe("terreno"));
-    expect(screen.getByText(/entran como máximo 0 paneles siguiendo el norte y 1\.680 alineados al terreno/)).toBeTruthy();
-  });
-
-  it("con una capacidad que entra, no muestra la comparación", async () => {
-    vi.mocked(layout.obtenerLayout).mockResolvedValueOnce({
-      ...LAYOUT("norte", { norte: 1152, terreno: 1272 }),
-      capacidad: { deseada_kwp: 200, paneles_necesarios: 286, cabe: true, maxima_kwp: 806, instalada_kwp: 201.6, remanente_kwp: 604.4 },
-    } as never);
-    paso3();
-    await screen.findByLabelText("Orientación de los bloques");
-    // La planta muestra la capacidad pedida
-    await waitFor(() => expect(screen.getByText("200 kWp")).toBeTruthy());
-    expect(screen.queryByText(/alineados al terreno\./)).toBeNull();
-  });
-
-  it("un layout de antes de este cambio no muestra la comparación", async () => {
-    vi.mocked(layout.obtenerLayout).mockResolvedValueOnce(LAYOUT("norte", null) as never);
-    paso3();
-    await screen.findByLabelText("Orientación de los bloques");
-    expect(screen.queryByText(/alineados al terreno\./)).toBeNull();
+    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ orientacion_bloques: "mejor" });
   });
 });

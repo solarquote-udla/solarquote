@@ -884,11 +884,7 @@ export function TerrenoPage() {
           // Si hay cambios sin guardar, useCambiosSinGuardar pregunta antes de salir
           onClick: () => void navegar("/historial"),
         }}
-        resumen={
-          area !== null
-            ? `${vertices.length} lados · ${formatearMetros(perimetro(vertices))} de perímetro · ${formatearArea(area)}`
-            : "Define el terreno para continuar"
-        }
+        // Sin resumen en la barra (revisión del 6 de diciembre): los datos del terreno ya están arriba
         adelante={{
           etiqueta: guardando ? "Guardando…" : "Siguiente →",
           onClick: () => void unaVez("siguiente", siguiente),

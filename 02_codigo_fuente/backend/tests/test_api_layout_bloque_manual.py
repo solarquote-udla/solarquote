@@ -33,12 +33,14 @@ def test_por_defecto_bloque_compacto_con_separaciones(api, proyecto):
     assert layout["separacion_paneles_ancho_m"] == 0.02
 
 
-def test_a_manual_se_guarda_y_avisa_si_no_es_compacto(api, proyecto):
+def test_a_manual_se_guarda_y_cada_tipo_dice_si_es_compacto(api, proyecto):
     layout = _generar(api, proyecto, paneles_ancho=24)
     assert layout["parametros"]["paneles_ancho"] == 24
     assert layout["paneles_ancho_ideal"] == 24
     assert layout["bloque_compacto"] is False
-    assert any("no es compacto" in a for a in layout["advertencias"])
+    # Lo dice cada tipo; no se repite en los avisos (revisión del 6 de diciembre)
+    assert not any("compacto" in a for a in layout["advertencias"])
+    assert any(not t["en_proporcion"] for t in layout["tipos"] if t["paneles_ancho"] == 24)
     assert {t["paneles_ancho"] for t in layout["tipos"]} >= {24}
 
 
