@@ -136,7 +136,7 @@ def test_endpoint_rechaza_lo_que_no_es_una_foto(con_clave):
     assert enviar(PDF).status_code == 415
     assert enviar(b"texto plano").status_code == 415
     assert enviar(b"").status_code == 422
-    assert enviar(PNG + b"0" * settings.TAMANO_MAXIMO_BYTES).status_code == 413
+    assert enviar(PNG + b"0" * settings.TAMANO_MAXIMO_FOTO_BYTES).status_code == 413
 
 
 def test_endpoint_sin_clave_responde_503(monkeypatch):

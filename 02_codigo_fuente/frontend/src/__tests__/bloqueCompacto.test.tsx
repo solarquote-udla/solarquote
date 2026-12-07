@@ -1,7 +1,8 @@
 /**
  * Bloque del Paso 3 según la revisión con HEXtructure del 17 de noviembre
  * de 2026: L y A a mano, aviso de bloque compacto (A = 3 × L) sin
- * bloquear, separación entre paneles y paneles dibujados en el bloque.
+ * bloquear y paneles dibujados en el bloque. Desde el 2 de diciembre la
+ * pantalla no pide la tolerancia ni las separaciones: las pone el backend.
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +12,6 @@ import { LayoutPage } from "@/pages/LayoutPage";
 import * as layout from "@/services/layout";
 import { aCompacto, divisionesPaneles, esCompacto } from "@/utils/bloque";
 import type { Punto } from "@/types/api";
-import { anchoBloque } from "@/utils/edicionLayout";
 
 import { montar, rect } from "./utilidades";
 
@@ -33,13 +33,11 @@ vi.mock("@/services/equipo", () => ({
 vi.mock("@/services/layout", () => ({
   obtenerLayout: vi.fn(async () => null),
   generarLayout: vi.fn(() => new Promise(() => {})),
-  guardarBloques: vi.fn(),
-  reagruparLayout: vi.fn(),
 }));
 vi.mock("@/services/inversores", () => ({ listarInversores: vi.fn(async () => []) }));
 vi.mock("@/services/terreno", async () => {
   const { TERRENO, rect: r } = await import("./utilidades");
-  return { obtenerTerreno: vi.fn(async () => TERRENO(r(100, 60))), agregarCamino: vi.fn(), eliminarCamino: vi.fn() };
+  return { obtenerTerreno: vi.fn(async () => TERRENO(r(100, 60))) };
 });
 
 afterEach(() => {
@@ -63,13 +61,6 @@ describe("Reglas del bloque", () => {
     [2, 30],
   ])("los bloques reales %i × %i no son compactos", (l, a) => {
     expect(esCompacto(l, a, 0.2)).toBe(false);
-  });
-
-  it("el ancho del bloque suma la separación entre paneles, igual que el backend", () => {
-    const g = { largo_m: 9.292, lado_menor_m: 1.134, separacion_ancho_m: 0.02, angulo_norte: 0 };
-    expect(anchoBloque(12, g)).toBeCloseTo(12 * 1.134 + 11 * 0.02, 6);
-    expect(anchoBloque(1, g)).toBeCloseTo(1.134, 6);
-    expect(anchoBloque(12, { ...g, separacion_ancho_m: undefined })).toBeCloseTo(12 * 1.134, 6);
   });
 
   it("dibuja L − 1 y A − 1 divisiones entre paneles", () => {
@@ -100,7 +91,6 @@ describe("Plano con los paneles", () => {
       paneles_largo: 4,
       paneles_ancho: 12,
       en_proporcion: true,
-      inversor: 0,
     });
     render(<VistaLayout terreno={rect(40, 20) as Punto[]} caminos={[]} bloques={[bloque(0, 0), bloque(1, 12)]} orientacionNorte={0} />);
     const trazos = screen.getAllByTestId("paneles-bloque");
@@ -115,17 +105,26 @@ describe("Paso 3: L y A a mano", () => {
     fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
   const generar = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Generar layout" })));
 
-  it("sin A propone el bloque compacto y lo envía vacío, con las separaciones en metros", async () => {
+  it("sin A propone el bloque compacto y lo envía vacío; la tolerancia y las separaciones las pone el backend", async () => {
     paso3();
     await screen.findByLabelText("Paneles en el ancho (A)");
-    expect(screen.getByRole("status").textContent).toMatch(/Bloque 4 × 12: compacto/);
+    expect(screen.getByRole("status").textContent).toBe("Bloque 4 × 12: compacto, A = 3 × L.");
+    expect(screen.queryByText(/Tolerancia/)).toBeNull();
+    expect(screen.queryByLabelText(/Separación/)).toBeNull();
     await generar();
-    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({
-      paneles_largo: 4,
-      paneles_ancho: null,
-      separacion_paneles_largo_m: 0.06,
-      separacion_paneles_ancho_m: 0.02,
-    });
+    const datos = vi.mocked(layout.generarLayout).mock.calls[0][1];
+    expect(datos).toMatchObject({ paneles_largo: 4, paneles_ancho: null });
+    expect(datos).not.toHaveProperty("tolerancia_proporcion");
+    expect(datos).not.toHaveProperty("separacion_paneles_largo_m");
+    expect(datos).not.toHaveProperty("separacion_paneles_ancho_m");
+  });
+
+  it("10 × 28 es compacto aunque no sea exactamente 3 × L (Santi)", async () => {
+    paso3();
+    await screen.findByLabelText("Paneles en el ancho (A)");
+    escribir("Paneles en el largo (L)", "10");
+    escribir("Paneles en el ancho (A)", "28");
+    expect(screen.getByRole("status").textContent).toBe("Bloque 10 × 28: compacto, cerca de A = 3 × L = 30.");
   });
 
   it("un bloque no compacto avisa pero se genera igual", async () => {
@@ -133,7 +132,9 @@ describe("Paso 3: L y A a mano", () => {
     await screen.findByLabelText("Paneles en el ancho (A)");
     escribir("Paneles en el largo (L)", "8");
     escribir("Paneles en el ancho (A)", "13");
-    expect(screen.getByRole("status").textContent).toMatch(/8 × 13: no es compacto.*A = 3 × L = 24/);
+    expect(screen.getByRole("status").textContent).toBe(
+      "Bloque 8 × 13: no compacto. HEXtructure recomienda A = 3 × L = 24 por resistencia a sismos. Si el cliente lo pide así, se puede cotizar igual.",
+    );
     await generar();
     expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_largo: 8, paneles_ancho: 13 });
   });
@@ -152,8 +153,6 @@ describe("Paso 3: L y A a mano", () => {
     ["Paneles en el largo (L)", "42", /L: debe ser un número par entre 2 y 40/],
     ["Paneles en el ancho (A)", "0", /Revisa A/],
     ["Paneles en el ancho (A)", "2,5", /Revisa A/],
-    ["Separación a lo largo (cm)", "-1", /separación a lo largo/],
-    ["Separación entre paneles (cm)", "abc", /separación entre paneles/],
   ])("%s = %j no genera", async (etiqueta, valor, mensaje) => {
     paso3();
     await screen.findByLabelText("Paneles en el ancho (A)");

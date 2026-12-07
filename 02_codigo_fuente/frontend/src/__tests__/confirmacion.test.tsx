@@ -1,9 +1,8 @@
 /**
  * Diagrama de confirmación (RF-05) y su entrada desde el Paso 3.
  */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmacionPage } from "@/pages/ConfirmacionPage";
@@ -35,13 +34,11 @@ vi.mock("@/services/equipo", () => ({
 vi.mock("@/services/layout", () => ({
   obtenerLayout: vi.fn(),
   generarLayout: vi.fn(),
-  guardarBloques: vi.fn(),
-  reagruparLayout: vi.fn(),
   confirmarYCotizar: vi.fn(),
 }));
 vi.mock("@/services/terreno", async () => {
   const { TERRENO, rect } = await import("./utilidades");
-  return { obtenerTerreno: vi.fn(async () => TERRENO(rect(100, 100))), agregarCamino: vi.fn(), eliminarCamino: vi.fn() };
+  return { obtenerTerreno: vi.fn(async () => TERRENO(rect(100, 100))) };
 });
 
 const bloque = (x: number, a: number, inversor: number, tipo: string, en_proporcion: boolean) => ({
@@ -159,7 +156,7 @@ describe("Paso 3 hacia la confirmación", () => {
   it("'Confirmar layout' lleva al diagrama", async () => {
     vi.mocked(layout.obtenerLayout).mockResolvedValue(LAYOUT() as never);
     montar(<LayoutPage />, "/generar/5/layout", ["/generar/:proyectoId/layout"]);
-    await screen.findByText("BLOQUES POR INVERSOR");
+    await screen.findByText("Volver a generar");
     await act(async () => fireEvent.click(screen.getByText(/Confirmar layout/)));
     expect(await screen.findByText("CONFIRMACION")).toBeTruthy();
   });
@@ -167,16 +164,13 @@ describe("Paso 3 hacia la confirmación", () => {
   it("con el layout desactualizado no se puede confirmar", async () => {
     vi.mocked(layout.obtenerLayout).mockResolvedValue(LAYOUT({ desactualizado: true }) as never);
     montar(<LayoutPage />, "/generar/5/layout", ["/generar/:proyectoId/layout"]);
-    await screen.findByText("BLOQUES POR INVERSOR");
+    await screen.findByText("Volver a generar");
     expect((screen.getByText(/Confirmar layout/) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("'Editar layout' del diagrama abre el Paso 3 en modo edición", async () => {
-    vi.mocked(layout.obtenerLayout).mockResolvedValue(LAYOUT() as never);
-    const router = createMemoryRouter([{ path: "/generar/:proyectoId/layout", element: <LayoutPage /> }], {
-      initialEntries: [{ pathname: "/generar/5/layout", state: { editar: true } }],
-    });
-    render(<RouterProvider router={router} />);
-    expect(await screen.findByText("Modo edición")).toBeTruthy();
+  it("la confirmación ya no ofrece 'Editar layout': para otros bloques se vuelve al Paso 3", async () => {
+    await abrir();
+    expect(screen.getByText("← Volver")).toBeTruthy();
+    expect(screen.queryByText("Editar layout")).toBeNull();
   });
 });

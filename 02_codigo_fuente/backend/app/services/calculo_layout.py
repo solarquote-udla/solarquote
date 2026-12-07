@@ -830,9 +830,11 @@ def advertencia_proporcion(tipos: list[TipoBloque], tolerancia: float) -> str | 
     fuera = sum(t.repeticiones for t in tipos if not t.en_proporcion)
     if not fuera:
         return None
+    # Sin el porcentaje (revisión del 2 de diciembre): la pantalla dice si
+    # el bloque es compacto o no; la tolerancia es un dato interno.
     return (
-        f"{fuera} bloque(s) no son compactos: se apartan más de {tolerancia:.0%} de "
-        f"A = 3 × L. Es una recomendación antisísmica, no un error; revísalos antes de confirmar."
+        f"{fuera} bloque(s) no son compactos: HEXtructure recomienda A = 3 × L por resistencia "
+        f"a sismos. Si el cliente los pide así, se pueden cotizar igual."
     )
 
 
