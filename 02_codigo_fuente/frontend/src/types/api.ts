@@ -504,7 +504,8 @@ export interface LayoutGenerar {
   /** Separación entre paneles a lo ancho (clamp intermedio), en metros. Sin valor, 2 cm (backend). */
   separacion_paneles_ancho_m?: number;
   /** norte: filas de norte a sur. terreno: alineados con el lado del terreno que más paneles ubica. */
-  orientacion_bloques?: Orientacion;
+  /** "mejor": la que más paneles ubica (la que manda la pantalla desde el 6 de diciembre); el layout guarda la que se usó */
+  orientacion_bloques?: Orientacion | "mejor";
 }
 
 /** Espejo de `BloqueLeer`. Vértices en metros, coordenadas del terreno. */

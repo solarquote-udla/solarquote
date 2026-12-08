@@ -1,6 +1,7 @@
 /**
- * A mínimo del Paso 3 (SQ-170): viaja al backend con los demás
- * parámetros y se valida antes de generar.
+ * "Solo bloques completos" del Paso 3 (revisión del 6 de diciembre, en vez
+ * del campo "A mínimo" de SQ-170): marcada, el backend recibe A mínimo = A
+ * y no pone bloques más cortos al final de las columnas; sin marcar, 1.
  */
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -44,25 +45,31 @@ afterEach(() => {
 
 const paso3 = () => montar(<LayoutPage />, "/generar/5/layout", ["/generar/:proyectoId/layout"]);
 
-describe("A mínimo del Paso 3", () => {
-  it("parte en 1 (sin mínimo) y se envía con los demás parámetros", async () => {
+describe("Solo bloques completos (Paso 3)", () => {
+  const generar = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Generar layout" })));
+
+  it("parte sin marcar: se envía A mínimo = 1, se usa todo el espacio", async () => {
     paso3();
-    const campo = (await screen.findByLabelText("A mínimo")) as HTMLInputElement;
-    expect(campo.value).toBe("1");
-
-    fireEvent.change(campo, { target: { value: "6" } });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Generar layout" })));
-
-    expect(layout.generarLayout).toHaveBeenCalledOnce();
-    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_largo: 4, paneles_ancho_minimo: 6 });
+    const casilla = (await screen.findByLabelText("Solo bloques completos")) as HTMLInputElement;
+    expect(casilla.checked).toBe(false);
+    expect(screen.queryByLabelText("A mínimo")).toBeNull();
+    await generar();
+    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_largo: 4, paneles_ancho_minimo: 1 });
   });
 
-  it.each(["0", "2,5", "abc", ""])("con %j no genera y pide corregirlo", async (valor) => {
+  it("marcada y con A vacío, el A mínimo es 3 × L, el bloque compacto", async () => {
     paso3();
-    fireEvent.change(await screen.findByLabelText("A mínimo"), { target: { value: valor } });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Generar layout" })));
+    fireEvent.click(await screen.findByLabelText("Solo bloques completos"));
+    await generar();
+    // L = 4: 12
+    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_ancho: null, paneles_ancho_minimo: 12 });
+  });
 
-    expect(layout.generarLayout).not.toHaveBeenCalled();
-    expect(screen.getByText("Revisa el A mínimo: debe ser un número entero desde 1.")).toBeTruthy();
+  it("marcada y con A escrito, el A mínimo es ese A", async () => {
+    paso3();
+    fireEvent.click(await screen.findByLabelText("Solo bloques completos"));
+    fireEvent.change(screen.getByLabelText("Paneles en el ancho (A)"), { target: { value: "10" } });
+    await generar();
+    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_ancho: 10, paneles_ancho_minimo: 10 });
   });
 });
