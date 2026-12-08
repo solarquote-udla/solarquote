@@ -147,12 +147,14 @@ def _materiales_cotizados(db: Session, cotizacion_id: int) -> dict[int, tuple[Ma
 
 
 def _mismos_materiales(esperados: set[int], recibidos: list[int], que: str) -> None:
+    # "de " + "el despacho" debe contraerse a "del despacho" ("la recepción" no contrae).
+    de_que = f"del {que[3:]}" if que.startswith("el ") else f"de {que}"
     if len(recibidos) != len(set(recibidos)):
         raise DatosNoValidos(f"Hay materiales repetidos en {que}.")
     faltan, sobran = esperados - set(recibidos), set(recibidos) - esperados
     if faltan or sobran:
         raise DatosNoValidos(
-            f"Los materiales de {que} deben ser exactamente los de la cotización "
+            f"Los materiales {de_que} deben ser exactamente los de la cotización "
             f"(faltan {len(faltan)}, sobran {len(sobran)})."
         )
 

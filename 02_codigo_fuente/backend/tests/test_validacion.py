@@ -165,6 +165,14 @@ def test_el_despacho_debe_cubrir_exactamente_los_materiales_cotizados(api, db, h
     assert r.status_code == 422, motivo
 
 
+def test_mensaje_de_materiales_del_despacho_sin_error_de_contraccion(api, db, h):
+    """"de el despacho" debe contraerse a "del despacho" (la recepción no contrae)."""
+    c = _cotizacion(db)
+    r = _despacho(api, h, c.id, {**TRAZABILIDAD, "items": _items_despacho(db, c)[:-1]})
+    assert "del despacho" in r.json()["detail"]
+    assert "de el despacho" not in r.json()["detail"]
+
+
 def test_trazabilidad_obligatoria_y_cantidades_no_negativas(api, db, h):
     c = _cotizacion(db)
     items = _items_despacho(db, c)
