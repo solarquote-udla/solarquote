@@ -90,4 +90,6 @@ def validar_identificacion(tipo: TipoIdentificacion, valor: str) -> str:
     valor = valor.strip()
     if not re.fullmatch(r"[A-Za-z0-9]{5,20}", valor):
         raise ValueError("El pasaporte debe tener entre 5 y 20 caracteres alfanuméricos")
-    return valor
+    # En mayúsculas: el mismo pasaporte escrito "ab123456" o "AB123456" es
+    # el mismo documento, y la búsqueda de duplicados compara texto igual.
+    return valor.upper()

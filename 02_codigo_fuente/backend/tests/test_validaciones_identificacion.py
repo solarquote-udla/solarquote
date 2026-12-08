@@ -2,7 +2,13 @@
 
 import pytest
 
-from app.services.validaciones_identificacion import validar_cedula, validar_ruc, validar_telefono
+from app.models.cliente import TipoIdentificacion
+from app.services.validaciones_identificacion import (
+    validar_cedula,
+    validar_identificacion,
+    validar_ruc,
+    validar_telefono,
+)
 
 
 class TestCedula:
@@ -51,6 +57,16 @@ class TestRuc:
 
     def test_rechaza_largo_incorrecto(self) -> None:
         assert validar_ruc("179001234500") is False
+
+
+class TestValidarIdentificacionPasaporte:
+    def test_se_guarda_en_mayusculas(self) -> None:
+        """Igual que con cualquier texto: así "ab12345" y "AB12345" se detectan como el mismo duplicado."""
+        assert validar_identificacion(TipoIdentificacion.PASAPORTE, "ab12345") == "AB12345"
+
+    def test_rechaza_muy_corto(self) -> None:
+        with pytest.raises(ValueError):
+            validar_identificacion(TipoIdentificacion.PASAPORTE, "AB12")
 
 
 class TestTelefono:
