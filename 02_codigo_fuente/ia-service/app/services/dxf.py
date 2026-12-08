@@ -34,6 +34,7 @@ from dataclasses import dataclass
 
 from ezdxf import recover
 from ezdxf.lldxf.const import DXFStructureError
+from pydantic import ValidationError
 
 from app.schemas.boceto import BloqueDetectado, ResultadoInterpretacion
 
@@ -348,16 +349,25 @@ def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado]
         raise SinPaneles("solo sueltos")
 
     orden = sorted(tipos.items(), key=lambda item: (-item[1], -item[0][1], -item[0][0]))
-    bloques = [
-        BloqueDetectado(
-            etiqueta=_letra(i),
-            paneles_largo=L,
-            paneles_ancho=A,
-            repeticiones=b,
-            orientacion=orientacion,
-        )
-        for i, ((L, A), b) in enumerate(orden)
-    ]
+    try:
+        bloques = [
+            BloqueDetectado(
+                etiqueta=_letra(i),
+                paneles_largo=L,
+                paneles_ancho=A,
+                repeticiones=b,
+                orientacion=orientacion,
+            )
+            for i, ((L, A), b) in enumerate(orden)
+        ]
+    except ValidationError as exc:
+        # Un bloque fuera de rango (paneles mal agrupados, o un plano con
+        # geometría corrupta) no debe tumbar el servicio con un 500: se
+        # pide revisar el plano, igual que con cualquier otro DXF ilegible.
+        raise DxfIlegible(
+            "El plano tiene un bloque con una cantidad de paneles fuera de lo esperado. "
+            "Revisa que los paneles estén bien dibujados y agrupados, y vuelve a exportar el DXF."
+        ) from exc
 
     if girados_aparte:
         advertencias.append(
