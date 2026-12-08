@@ -168,7 +168,8 @@ describe("Paso 1: guardar y geometría", () => {
     // 50 + 31,62 + 60,83 + 40
     expect(screen.getByTestId("perimetro-terreno").textContent).toBe("182,45 m");
     expect(screen.getByTestId("area-terreno").textContent).toMatch(/^1\.950 m²/);
-    expect(screen.getByText(/4 lados · 182,45 m de perímetro/)).toBeTruthy();
+    // La barra de abajo ya no repite el resumen (revisión del 6 de diciembre)
+    expect(screen.queryByText(/4 lados · 182,45 m de perímetro/)).toBeNull();
   });
 
   it("Crear rectángulo arma el contorno y desde ahí se editan los lados", async () => {

@@ -105,10 +105,13 @@ describe("Paso 3: L y A a mano", () => {
     fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
   const generar = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Generar layout" })));
 
-  it("sin A propone el bloque compacto y lo envía vacío; la tolerancia y las separaciones las pone el backend", async () => {
+  it("sin A sugiere el bloque compacto y lo envía vacío; la tolerancia y las separaciones las pone el backend", async () => {
     paso3();
     await screen.findByLabelText("Paneles en el ancho (A)");
-    expect(screen.getByRole("status").textContent).toBe("Bloque 4 × 12: compacto, A = 3 × L.");
+    // L = 4: sugiere A = 12. Sin ayudas ni mensaje de compacto bajo el formulario (revisión del 6 de diciembre)
+    expect((screen.getByLabelText("Paneles en el ancho (A)") as HTMLInputElement).placeholder).toBe("12");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(/Uno al lado del otro|Uno detrás de otro|Si lo dejas vacío/)).toBeNull();
     expect(screen.queryByText(/Tolerancia/)).toBeNull();
     expect(screen.queryByLabelText(/Separación/)).toBeNull();
     await generar();
@@ -119,22 +122,18 @@ describe("Paso 3: L y A a mano", () => {
     expect(datos).not.toHaveProperty("separacion_paneles_ancho_m");
   });
 
-  it("10 × 28 es compacto aunque no sea exactamente 3 × L (Santi)", async () => {
+  it("sin L válido, A no sugiere nada", async () => {
     paso3();
     await screen.findByLabelText("Paneles en el ancho (A)");
-    escribir("Paneles en el largo (L)", "10");
-    escribir("Paneles en el ancho (A)", "28");
-    expect(screen.getByRole("status").textContent).toBe("Bloque 10 × 28: compacto, cerca de A = 3 × L = 30.");
+    escribir("Paneles en el largo (L)", "");
+    expect((screen.getByLabelText("Paneles en el ancho (A)") as HTMLInputElement).placeholder).toBe("");
   });
 
-  it("un bloque no compacto avisa pero se genera igual", async () => {
+  it("un bloque no compacto se genera igual", async () => {
     paso3();
     await screen.findByLabelText("Paneles en el ancho (A)");
     escribir("Paneles en el largo (L)", "8");
     escribir("Paneles en el ancho (A)", "13");
-    expect(screen.getByRole("status").textContent).toBe(
-      "Bloque 8 × 13: no compacto. HEXtructure recomienda A = 3 × L = 24 por resistencia a sismos. Si el cliente lo pide así, se puede cotizar igual.",
-    );
     await generar();
     expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_largo: 8, paneles_ancho: 13 });
   });
@@ -162,13 +161,4 @@ describe("Paso 3: L y A a mano", () => {
     expect(screen.getByText(mensaje)).toBeTruthy();
   });
 
-  it("el A mínimo no puede superar A", async () => {
-    paso3();
-    await screen.findByLabelText("Paneles en el ancho (A)");
-    escribir("Paneles en el ancho (A)", "10");
-    escribir("A mínimo", "12");
-    await generar();
-    expect(layout.generarLayout).not.toHaveBeenCalled();
-    expect(screen.getByText(/no puede ser mayor que A \(10\)/)).toBeTruthy();
-  });
 });
