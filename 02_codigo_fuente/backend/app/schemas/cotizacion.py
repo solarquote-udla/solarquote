@@ -24,6 +24,11 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, mo
 
 from app.models.cotizacion import EstadoCotizacion
 
+# Mismo límite que MAXIMO_CANTIDAD en schemas/validacion.py: sin tope, un
+# número fuera de rango de `Integer` (ej. escrito a mano por error) revienta
+# el UPDATE/INSERT con un 500 en vez de un 422 — ver NumericValueOutOfRange.
+MAXIMO_CANTIDAD_MATERIAL = 1_000_000
+
 
 class ItemCalculoEntrada(BaseModel):
     """Un bloque de estructura: L (paneles en el largo, par), A (paneles en el ancho), B (bloques)."""
@@ -148,7 +153,7 @@ class MaterialCotizadoAgregar(BaseModel):
     """
 
     material_id: int = Field(gt=0)
-    cantidad: int = Field(gt=0)
+    cantidad: int = Field(gt=0, le=MAXIMO_CANTIDAD_MATERIAL)
 
 
 class MaterialCotizadoCantidadEditar(BaseModel):
@@ -160,7 +165,7 @@ class MaterialCotizadoCantidadEditar(BaseModel):
     poder mostrar "349 (fórmula: 348)".
     """
 
-    cantidad: int = Field(gt=0)
+    cantidad: int = Field(gt=0, le=MAXIMO_CANTIDAD_MATERIAL)
 
 
 class CotizacionCrear(BaseModel):

@@ -10,11 +10,13 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.models.cotizacion import Cotizacion, EstadoCotizacion, ItemCotizacion, MaterialCotizado, TramoPagoCotizacion
 from app.models.material import Material, PrecioMaterial
 from app.schemas.cotizacion import (
+    MAXIMO_CANTIDAD_MATERIAL,
     CotizacionCondicionesEditar,
     MaterialCotizadoAgregar,
     MaterialCotizadoCantidadEditar,
@@ -185,6 +187,17 @@ def test_agregar_un_material_sin_precio_vigente(db: Session) -> None:
         agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=inactivo.id, cantidad=1))
 
 
+def test_agregar_material_con_cantidad_fuera_de_rango_es_422_no_500(db: Session) -> None:
+    """
+    Sin tope, una cantidad fuera del rango de `Integer` revienta el INSERT
+    con un 500 (NumericValueOutOfRange) en vez de rechazarse en la validación.
+    """
+    with pytest.raises(ValidationError):
+        MaterialCotizadoAgregar(material_id=1, cantidad=MAXIMO_CANTIDAD_MATERIAL + 1)
+    # El límite en sí no se rechaza
+    MaterialCotizadoAgregar(material_id=1, cantidad=MAXIMO_CANTIDAD_MATERIAL)
+
+
 def test_no_se_puede_agregar_material_a_una_ya_enviada(db: Session) -> None:
     cotizacion = _cotizacion(db)
     cotizacion.enviada_at = datetime.now(timezone.utc)
@@ -220,6 +233,13 @@ def test_edita_la_cantidad_de_un_material_agregado_a_mano(db: Session) -> None:
 
     linea = next(m for m in editada.materiales if m.material_id == extra.id)
     assert (linea.cantidad, linea.cantidad_calculada) == (5, None)
+
+
+def test_editar_cantidad_fuera_de_rango_es_422_no_500(db: Session) -> None:
+    """Mismo caso que al agregar: sin tope, revienta el UPDATE en vez de rechazarse antes."""
+    with pytest.raises(ValidationError):
+        MaterialCotizadoCantidadEditar(cantidad=MAXIMO_CANTIDAD_MATERIAL + 1)
+    MaterialCotizadoCantidadEditar(cantidad=MAXIMO_CANTIDAD_MATERIAL)
 
 
 def test_editar_cantidad_de_un_material_que_no_esta_en_la_cotizacion(db: Session) -> None:
