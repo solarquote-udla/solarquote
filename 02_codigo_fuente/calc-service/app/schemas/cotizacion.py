@@ -5,12 +5,19 @@ from decimal import Decimal
 from pydantic import BaseModel, Field, PositiveInt, field_validator
 
 
+# Misma razón que el backend (que duplica esta regla para devolver 422 en
+# vez de un 502): sin tope, un L/A/B absurdo multiplica cada cantidad hasta
+# desbordar columnas numéricas más adelante en el backend.
+MAXIMO_PANELES_POR_LADO = 1_000
+MAXIMO_BLOQUES = 10_000
+
+
 class ItemEntrada(BaseModel):
     """Un bloque de estructura: L (paneles en el largo, par), A (paneles en el ancho), B (bloques)."""
 
-    paneles_largo: int = Field(gt=0, description="L: paneles en el largo (número par)")
-    paneles_ancho: int = Field(gt=0, description="A: paneles en el ancho")
-    bloques: int = Field(gt=0, description="B: número de bloques iguales")
+    paneles_largo: int = Field(gt=0, le=MAXIMO_PANELES_POR_LADO, description="L: paneles en el largo (número par)")
+    paneles_ancho: int = Field(gt=0, le=MAXIMO_PANELES_POR_LADO, description="A: paneles en el ancho")
+    bloques: int = Field(gt=0, le=MAXIMO_BLOQUES, description="B: número de bloques iguales")
 
     @field_validator("paneles_largo")
     @classmethod
