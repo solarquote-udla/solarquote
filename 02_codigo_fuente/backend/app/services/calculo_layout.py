@@ -825,19 +825,6 @@ def _letra(indice: int) -> str:
     return letras
 
 
-def advertencia_proporcion(tipos: list[TipoBloque], tolerancia: float) -> str | None:
-    """Aviso de bloques no compactos, o None si todos lo son."""
-    fuera = sum(t.repeticiones for t in tipos if not t.en_proporcion)
-    if not fuera:
-        return None
-    # Sin el porcentaje (revisión del 2 de diciembre): la pantalla dice si
-    # el bloque es compacto o no; la tolerancia es un dato interno.
-    return (
-        f"{fuera} bloque(s) no son compactos: HEXtructure recomienda A = 3 × L por resistencia "
-        f"a sismos. Si el cliente los pide así, se pueden cotizar igual."
-    )
-
-
 def agrupar_por_tipo(bloques: list[Bloque]) -> tuple[list[Bloque], list[TipoBloque]]:
     """
     Agrupa los bloques idénticos y les asigna una letra.
@@ -883,7 +870,7 @@ def agrupar_por_tipo(bloques: list[Bloque]) -> tuple[list[Bloque], list[TipoBloq
 # ─── Punto de entrada ───────────────────────────────────────────────
 
 
-ORIENTACIONES = ("norte", "terreno")
+ORIENTACIONES = ("norte", "terreno", "mejor")
 # Lados más cortos que esta fracción del mayor no proponen una dirección:
 # un quiebre de pocos metros no ordena los bloques.
 LADO_MINIMO_FRACCION = 0.1
@@ -1050,16 +1037,18 @@ def generar_layout(
     bloques se pegan a él) o de acceso (solo se esquiva). Sin la lista,
     todos se esquivan, como antes. `nombres_caminos` es para los avisos.
 
-    `orientacion_bloques`: "norte" (filas de norte a sur) o "terreno"
-    (alineados con el lado del terreno que más paneles ubica). El
-    resultado dice la que se usó: si se pidió "terreno" y así no entra
-    ningún bloque, se usa el norte y se avisa.
+    `orientacion_bloques`: "norte" (filas de norte a sur), "terreno"
+    (alineados con el lado del terreno que más paneles ubica) o "mejor"
+    (la de las dos que más paneles ubica; empate: el terreno, como en los
+    planos de HEXtructure. Revisión del 6 de diciembre: la pantalla ya no
+    pide elegir). El resultado dice la que se usó: si se pidió "terreno" y
+    así no entra ningún bloque, se usa el norte y se avisa.
 
     `latitud` ya no cambia el layout (se quitó la sombra en el #109); se
     acepta para no romper a quien todavía la pase.
     """
     if orientacion_bloques not in ORIENTACIONES:
-        raise LayoutImposible("La orientación de los bloques debe ser norte o terreno.")
+        raise LayoutImposible("La orientación de los bloques debe ser norte, terreno o mejor.")
     if parametros.paneles_largo < 2 or parametros.paneles_largo % 2:
         raise LayoutImposible("L debe ser un número par mayor o igual a 2.")
     if parametros.paneles_ancho_minimo < 1:
@@ -1161,7 +1150,10 @@ def generar_layout(
     paneles_norte = clave_norte[0]
     paneles_terreno = terreno_elegido[0][0] if terreno_elegido else 0
 
-    orientacion_usada = "terreno" if orientacion_bloques == "terreno" and terreno_elegido is not None else "norte"
+    if orientacion_bloques == "mejor":
+        orientacion_usada = "terreno" if terreno_elegido is not None and paneles_terreno >= paneles_norte else "norte"
+    else:
+        orientacion_usada = "terreno" if orientacion_bloques == "terreno" and terreno_elegido is not None else "norte"
     if orientacion_bloques == "terreno" and terreno_elegido is None:
         # Revisión del #107: no cambiar en silencio lo que se pidió
         advertencias.append(
@@ -1239,17 +1231,9 @@ def generar_layout(
     bloques, tipos = agrupar_por_tipo(bloques)
     total = sum(b.paneles for b in bloques)
 
-    aviso = advertencia_proporcion(tipos, parametros.tolerancia_proporcion)
-    if aviso:
-        advertencias.append(aviso)
-
+    # Si los bloques son compactos ya lo dice cada tipo (`en_proporcion`): no
+    # se repite en los avisos (revisión del 6 de diciembre).
     compacto = cumple_proporcion(proporcion_bloque(L, a_ideal), parametros.tolerancia_proporcion)
-    if not compacto:
-        advertencias.append(
-            f"El bloque de {L} × {a_ideal} no es compacto: para un bloque antisísmico se "
-            f"recomienda A = 3 × L = {paneles_ancho_ideal(L)}. Puedes seguir si el cliente "
-            f"lo pide así."
-        )
 
     return ResultadoLayout(
         bloques=bloques,

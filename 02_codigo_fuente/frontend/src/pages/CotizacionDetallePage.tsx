@@ -23,7 +23,7 @@ import { CondicionesCotizacion } from "@/components/CondicionesCotizacion";
 import type { CotizacionDetalle, EventoEstado } from "@/types/api";
 import { formatoMoneda } from "@/utils/dinero";
 import { fechaHora } from "@/utils/fechas";
-import { enlaceCorreoProforma, enlaceWhatsappProforma, nombreArchivoProforma } from "@/utils/proforma";
+import { enlaceCorreoProforma, enlaceWhatsappProforma, nombreArchivoProforma, problemaWhatsapp } from "@/utils/proforma";
 
 const BOTON_DESCARGA =
   "rounded-lg border border-acero-300 px-4 py-2 text-center text-sm text-acero-700 hover:bg-acero-100 disabled:cursor-not-allowed disabled:opacity-50";
@@ -155,7 +155,7 @@ export function CotizacionDetallePage() {
                   target={whatsappHref ? "_blank" : undefined}
                   rel="noreferrer"
                   aria-disabled={!whatsappHref}
-                  title={whatsappHref ? undefined : "El cliente no tiene teléfono registrado"}
+                  title={cotizacion ? (problemaWhatsapp(cotizacion) ?? undefined) : undefined}
                   className={BOTON_ENVIO}
                 >
                   Enviar por WhatsApp

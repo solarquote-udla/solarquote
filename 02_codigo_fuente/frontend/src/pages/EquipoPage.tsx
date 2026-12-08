@@ -300,17 +300,6 @@ function Entrada({
   );
 }
 
-/** "2 inversores Huawei 160 kW" si son iguales; si no, solo la cantidad. */
-function resumenInversores(inversores: FormInversor[]): string {
-  const [primero] = inversores;
-  if (!primero?.marca) return "";
-  const descripcion = `${primero.marca} ${primero.potencia_kw || "?"} kW`;
-  if (inversores.length === 1) return descripcion;
-  const iguales = inversores.every((i) => i.marca === primero.marca && i.potencia_kw === primero.potencia_kw);
-  return iguales ? `${inversores.length} inversores ${descripcion}` : `${inversores.length} inversores`;
-}
-
-
 export function EquipoPage() {
   const { proyectoId: parametro } = useParams();
   const proyectoId = Number(parametro);
@@ -580,13 +569,6 @@ export function EquipoPage() {
   const sumaPotencias = analisis ? analisis.potenciaAcKw : null;
   const reparto = (indice: number) =>
     panelesObjetivo && sumaPotencias ? Math.round((panelesObjetivo * (potencias[indice] ?? 0)) / sumaPotencias) : null;
-  // Desglose de los paneles que admite el inversor 1: MPPT × strings por MPPT × paneles por string
-  const mpptsModelo = aNumero(inversores[0]?.mppts ?? "");
-  const stringsModelo = aNumero(inversores[0]?.strings_por_mppt ?? "");
-  const porString =
-    analisis?.admiteModelo && mpptsModelo && stringsModelo
-      ? { mppts: mpptsModelo, strings: stringsModelo, paneles: analisis.admiteModelo / (mpptsModelo * stringsModelo) }
-      : null;
   // Paneles en serie por string, con la cuenta: el voltaje del string debe quedar dentro del rango del inversor
   const textoString = (minimo: number, maximo: number, inv: FormInversor) => {
     const base = `Cada cadena lleva de ${minimo} a ${maximo} paneles.`;
@@ -597,11 +579,6 @@ export function EquipoPage() {
       `Máximo: ${numero(vmax, 0)} V ÷ ${numero(voc, 1)} V = ${numero(vmax / voc, 2)}, hacia abajo.`
     );
   };
-
-  const resumen =
-    formulario.panel_marca && inversores[0]?.marca
-      ? `${formulario.panel_marca} ${formulario.panel_potencia_wp || "?"} Wp · ${resumenInversores(inversores)}`
-      : "Configura el panel y los inversores";
 
   /** "Siguiente": guarda solo si hay algo nuevo y devuelve si se puede continuar. */
   async function guardarSiHaceFalta(): Promise<boolean> {
@@ -800,8 +777,6 @@ export function EquipoPage() {
                     estado: analisis.estado,
                     sugeridos: analisis.sugeridos,
                     admitidos: analisis.admitidos,
-                    admiteModelo: analisis.admiteModelo,
-                    desglose: porString ? { entradas: porString.mppts, cadenas: porString.strings, paneles: porString.paneles } : null,
                   }}
                   accion={
                     analisis.sugeridos > inversores.length &&
@@ -971,7 +946,7 @@ export function EquipoPage() {
           // Con cambios sin guardar, useCambiosSinGuardar pregunta antes de salir
           onClick: () => void navegar(rutaPaso(proyectoId, 1)),
         }}
-        resumen={resumen}
+        // Sin resumen en la barra (revisión del 6 de diciembre): repetía el panel y los inversores
         adelante={{
           etiqueta: guardando ? "Guardando…" : "Siguiente →",
           deshabilitado: guardando,

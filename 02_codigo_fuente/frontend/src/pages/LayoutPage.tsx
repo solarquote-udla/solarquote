@@ -2,19 +2,20 @@
  * Asistente, Paso 3: layout (RF-03).
  *
  * El plano con los bloques a la izquierda y, a la derecha, el resumen, la
- * planta, los bloques y los inversores. Se eligen L, A, los dos pasillos,
- * la capacidad y la orientación; el backend distribuye los bloques y
- * devuelve todo calculado: esta pantalla no recalcula ninguna cifra.
+ * planta, los bloques y los inversores. Se eligen L, A, la capacidad, los
+ * dos pasillos y si van solo bloques completos; el backend distribuye los
+ * bloques y devuelve todo calculado: esta pantalla no recalcula ninguna
+ * cifra.
  *
- * Simplificado en la revisión del 2 de diciembre: salieron los caminos,
- * la edición a mano de bloques y el detalle eléctrico (strings, MPPT,
- * colores y reparto por inversor). Las separaciones de 6 y 2 cm y la
- * tolerancia del bloque compacto ya no se escriben: las pone el backend.
- * Los inversores quedan como una tarjeta con la relación DC/AC calculada
- * con los paneles que entraron en el layout.
+ * Simplificado el 2 de diciembre (sin caminos, edición a mano ni detalle
+ * eléctrico; las separaciones y la tolerancia las pone el backend) y el 6
+ * de diciembre: sin ayudas en los campos, "Solo bloques completos" en vez
+ * de "A mínimo", la orientación la elige el backend (la que más paneles
+ * ubica), si un bloque es compacto lo dice solo la tabla, y los inversores
+ * son solo la lista.
  */
 
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { BarraPaso } from "@/components/BarraPaso";
@@ -22,7 +23,6 @@ import { EncabezadoProyecto } from "@/components/EncabezadoProyecto";
 import { rutaPaso } from "@/components/asistente";
 import { MapaLayout } from "@/components/MapaLayout";
 import { PestanasPlano3D } from "@/components/PestanasPlano3D";
-import { ResumenInversores } from "@/components/ResumenInversores";
 import { VistaLayout } from "@/components/VistaLayout";
 import { useCambiosSinGuardar } from "@/hooks/useCambiosSinGuardar";
 import { useAccionUnica } from "@/hooks/useAccionUnica";
@@ -37,12 +37,10 @@ import {
   type ConfiguracionEquipo,
   type Layout,
   type LayoutGenerar,
-  type Orientacion,
   type Proyecto,
   type Terreno,
 } from "@/types/api";
-import { aCompacto, esCompacto } from "@/utils/bloque";
-import { formatearArea } from "@/utils/geometria";
+import { aCompacto } from "@/utils/bloque";
 
 const CAMPO =
   "w-full rounded-lg border border-acero-300 px-3 py-2 text-sm focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500";
@@ -57,9 +55,8 @@ const PARAMETROS_DEFECTO = {
   pasilloColumnas: "2",
   pasilloDentro: "2",
   kwp: "",
-  aMinimo: "1",
-  // Norte (filas de norte a sur) o alineados con el terreno
-  orientacion: "norte" as Orientacion,
+  // "Solo bloques completos": A mínimo = A (revisión del 6 de diciembre); sin marcar, 1 (se usa todo el espacio)
+  soloCompletos: false,
 };
 type Parametros = typeof PARAMETROS_DEFECTO;
 
@@ -68,12 +65,6 @@ const L_MAXIMO = 40;
 const A_MAXIMO = 500;
 /** Igual que el límite de los pasillos en schemas/layout.py. */
 const PASILLO_MAXIMO = 20;
-/**
- * Qué tan cerca de 3 × L cuenta como compacto, igual que TOLERANCIA_DEFECTO
- * del backend (10 × 28 es compacto). No se muestra: la pantalla solo dice
- * si el bloque es compacto o no (Santi, 2 de diciembre).
- */
-const TOLERANCIA_COMPACTO = 0.2;
 
 /**
  * Parámetros del formulario. La capacidad deseada parte de la potencia
@@ -94,8 +85,8 @@ function desdeLayout(l: Layout | null, objetivoKwp: number | null = null): Param
       : l.parametros.capacidad_deseada_kwp == null
         ? ""
         : String(l.parametros.capacidad_deseada_kwp),
-    aMinimo: String(l.parametros.paneles_ancho_minimo ?? 1),
-    orientacion: l.parametros.orientacion_bloques ?? "norte",
+    soloCompletos:
+      (l.parametros.paneles_ancho_minimo ?? 1) >= (l.parametros.paneles_ancho ?? aCompacto(l.parametros.paneles_largo)),
   };
 }
 
@@ -107,14 +98,13 @@ function aNumero(valor: string): number | null {
   return Number.isFinite(n) ? n : Number.NaN;
 }
 
-/** La tolerancia y las separaciones no se envían: el backend usa las de HEXtructure. */
+/** La tolerancia y las separaciones no se envían: el backend usa las de HEXtructure. Tampoco se elige la orientación. */
 function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } {
   const largo = aNumero(p.L);
   const ancho = aNumero(p.A);
   const pasilloColumnas = aNumero(p.pasilloColumnas);
   const pasilloDentro = aNumero(p.pasilloDentro);
   const kwp = aNumero(p.kwp);
-  const aMinimo = aNumero(p.aMinimo);
 
   if (largo === null || !Number.isInteger(largo) || largo < 2 || largo > L_MAXIMO || largo % 2)
     return { error: `Revisa L: debe ser un número par entre 2 y ${L_MAXIMO}.` };
@@ -128,11 +118,6 @@ function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } 
       return { error: `Revisa ${nombre}: debe ser un número entre 0 y ${PASILLO_MAXIMO} m.` };
   }
   if (kwp !== null && Number.isNaN(kwp)) return { error: "Revisa la capacidad deseada: debe ser un número en kWp." };
-  if (aMinimo === null || !Number.isInteger(aMinimo) || aMinimo < 1)
-    return { error: "Revisa el A mínimo: debe ser un número entero desde 1." };
-  if (aMinimo > (ancho ?? aCompacto(largo)))
-    return { error: `Revisa el A mínimo: no puede ser mayor que A (${ancho ?? aCompacto(largo)}).` };
-
   return {
     datos: {
       paneles_largo: largo,
@@ -140,8 +125,9 @@ function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } 
       pasillo_este_oeste_m: pasilloColumnas as number,
       pasillo_norte_sur_m: pasilloDentro as number,
       capacidad_deseada_kwp: kwp,
-      paneles_ancho_minimo: aMinimo,
-      orientacion_bloques: p.orientacion,
+      paneles_ancho_minimo: p.soloCompletos ? (ancho ?? aCompacto(largo)) : 1,
+      // La orientación ya no se elige: el backend usa la que más paneles ubica (revisión del 6 de diciembre)
+      orientacion_bloques: "mejor",
     },
   };
 }
@@ -182,7 +168,7 @@ function Entrada({ etiqueta, ayuda, children }: { etiqueta: string; ayuda?: stri
  * cuántos son, la relación DC/AC con su cuenta y qué significa. Sin
  * strings ni reparto por bloque (revisión del 2 de diciembre).
  */
-function TarjetaInversores({ layout, proyectoId }: { layout: Layout; proyectoId: number }) {
+function TarjetaInversores({ layout }: { layout: Layout }) {
   // Inversores iguales en una sola línea: "2 × Huawei SUN2000 de 160 kW"
   const grupos = new Map<string, { texto: string; cantidad: number }>();
   for (const inv of layout.inversores) {
@@ -191,12 +177,6 @@ function TarjetaInversores({ layout, proyectoId }: { layout: Layout; proyectoId:
     if (grupo) grupo.cantidad += 1;
     else grupos.set(texto, { texto, cantidad: 1 });
   }
-  const analisis = layout.analisis_inversores;
-  const potencias = layout.inversores.map((i) => i.potencia_kw);
-  // Con inversores iguales, lo que recibe cada uno es el total repartido
-  const admiteModelo =
-    analisis?.paneles_admitidos != null && grupos.size === 1 ? analisis.paneles_admitidos / layout.inversores.length : null;
-
   return (
     <Tarjeta titulo="Inversores">
       <ul className="mt-3 space-y-1 text-sm text-acero-800">
@@ -206,31 +186,6 @@ function TarjetaInversores({ layout, proyectoId }: { layout: Layout; proyectoId:
           </li>
         ))}
       </ul>
-      {analisis && (
-        <div className="mt-3">
-          <ResumenInversores
-            datos={{
-              paneles: analisis.paneles,
-              dcKwp: analisis.potencia_dc_kwp,
-              potenciasKw: potencias,
-              relacion: analisis.relacion_dc_ac,
-              estado: analisis.estado,
-              sugeridos: analisis.sugeridos,
-              admitidos: analisis.paneles_admitidos,
-              admiteModelo,
-              maxima: analisis.relacion_maxima,
-            }}
-            nota={<p>Con los {numero(analisis.paneles, 0)} paneles que entraron en el layout.</p>}
-            accion={
-              analisis.sugeridos > layout.inversores.length && (
-                <Link to={rutaPaso(proyectoId, 2)} className="mt-2 inline-block text-xs font-semibold underline">
-                  Ajustar en el Paso 2
-                </Link>
-              )
-            }
-          />
-        </div>
-      )}
     </Tarjeta>
   );
 }
@@ -245,13 +200,11 @@ function TarjetaInversores({ layout, proyectoId }: { layout: Layout; proyectoId:
 function CamposPasillos({
   columnas,
   dentro,
-  alNorte,
   onColumnas,
   onDentro,
 }: {
   columnas: string;
   dentro: string;
-  alNorte: boolean;
   onColumnas: (valor: string) => void;
   onDentro: (valor: string) => void;
 }) {
@@ -270,11 +223,6 @@ function CamposPasillos({
           ))}
           <line x1="35" y1="25" x2="45" y2="25" className="stroke-amber-500" strokeWidth="2.5" />
           <line x1="20" y1="43" x2="20" y2="51" className="stroke-sky-500" strokeWidth="2.5" />
-          {alNorte && (
-            <text x="40" y="6" textAnchor="middle" className="fill-acero-500 text-[7px] font-bold">
-              N
-            </text>
-          )}
         </svg>
         <div className="grid flex-1 gap-3 sm:grid-cols-2">
           <label className="block text-xs font-medium text-acero-600">
@@ -282,7 +230,7 @@ function CamposPasillos({
             <input className={`mt-1 ${CAMPO}`} inputMode="decimal" aria-label="Pasillo entre columnas (m)" value={columnas} onChange={(e) => onColumnas(e.target.value)} />
             <span className="mt-1 flex items-center gap-1.5 font-normal text-acero-400">
               <span className="inline-block h-2 w-3 rounded-sm bg-amber-500" aria-hidden="true" />
-              {alNorte ? "Este-oeste: de una columna de bloques a la siguiente" : "De una columna de bloques a la siguiente"}
+              De una columna de bloques a la siguiente
             </span>
           </label>
           <label className="block text-xs font-medium text-acero-600">
@@ -290,7 +238,7 @@ function CamposPasillos({
             <input className={`mt-1 ${CAMPO}`} inputMode="decimal" aria-label="Pasillo dentro de la columna (m)" value={dentro} onChange={(e) => onDentro(e.target.value)} />
             <span className="mt-1 flex items-center gap-1.5 font-normal text-acero-400">
               <span className="inline-block h-2 w-3 rounded-sm bg-sky-500" aria-hidden="true" />
-              {alNorte ? "Norte-sur: entre bloques de la misma columna" : "Entre bloques de la misma columna"}
+              Entre bloques de la misma columna
             </span>
           </label>
         </div>
@@ -318,34 +266,13 @@ export function LayoutPage() {
   const unaVez = useAccionUnica();
   const navegar = useNavigate();
 
-  // ─── Bloque compacto (Santi, 17 de noviembre y 2 de diciembre) ──
-  // HEXtructure recomienda A = 3 × L, pero el cliente puede pedir otro A:
-  // el sistema solo dice si el bloque es compacto o no. Nunca bloquea.
+  // A sugerido mientras A está vacío: 3 × L, el bloque compacto
   const largoEscrito = aNumero(parametros.L);
   const largoValido =
     largoEscrito !== null && Number.isInteger(largoEscrito) && largoEscrito >= 2 && largoEscrito % 2 === 0
       ? largoEscrito
       : null;
-  const aCompactoTexto = largoValido ? String(aCompacto(largoValido)) : null;
-  const indicadorBloque = useMemo(() => {
-    if (!largoValido) return null;
-    const anchoEscrito = aNumero(parametros.A);
-    const ancho = anchoEscrito === null ? aCompacto(largoValido) : anchoEscrito;
-    if (!Number.isInteger(ancho) || ancho < 1) return null;
-    const ideal = aCompacto(largoValido);
-    return esCompacto(largoValido, ancho, TOLERANCIA_COMPACTO)
-      ? {
-          compacto: true,
-          texto:
-            ancho === ideal
-              ? `Bloque ${largoValido} × ${ancho}: compacto, A = 3 × L.`
-              : `Bloque ${largoValido} × ${ancho}: compacto, cerca de A = 3 × L = ${ideal}.`,
-        }
-      : {
-          compacto: false,
-          texto: `Bloque ${largoValido} × ${ancho}: no compacto. HEXtructure recomienda A = 3 × L = ${ideal} por resistencia a sismos. Si el cliente lo pide así, se puede cotizar igual.`,
-        };
-  }, [largoValido, parametros.A]);
+  const aCompactoTexto = largoValido ? String(aCompacto(largoValido)) : undefined;
 
   useEffect(() => {
     if (!idValido) return;
@@ -377,7 +304,7 @@ export function LayoutPage() {
     };
   }, [idValido, proyectoId]);
 
-  function actualizar(campo: keyof Parametros, valor: string) {
+  function actualizar(campo: Exclude<keyof Parametros, "soloCompletos">, valor: string) {
     setParametros((p) => ({ ...p, [campo]: valor }));
   }
 
@@ -443,9 +370,10 @@ export function LayoutPage() {
   // Los caminos ya no se agregan; solo se dibujan los de proyectos anteriores
   const caminos = terreno?.caminos ?? [];
   const bloquesDibujo = (layout?.bloques ?? []).map((b, i) => ({ ...b, clave: i }));
-  // El bloque escrito, mientras no se genere con él (después lo dicen los avisos)
-  const mostrarIndicador = indicadorBloque && (!layout || parametrosCambiados);
   const capacidad = layout?.capacidad ?? null;
+  // Si un bloque es compacto lo dice la tabla: los layouts generados antes del
+  // 6 de diciembre todavía traen ese aviso guardado y no se repite
+  const avisosLayout = (layout?.advertencias ?? []).filter((a) => !/no (son|es) compacto/.test(a));
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -492,69 +420,31 @@ export function LayoutPage() {
             className="rounded-xl border border-acero-200 bg-superficie p-5"
           >
             <div className="grid gap-4 sm:grid-cols-3">
-              <Entrada
-                etiqueta="Paneles en el largo (L)"
-                ayuda="Uno detrás de otro, en la inclinación. Siempre par: la estructura empieza y termina en un soporte en V."
-              >
+              <Entrada etiqueta="Paneles en el largo (L)">
                 <input className={CAMPO} inputMode="numeric" aria-label="Paneles en el largo (L)" value={parametros.L} onChange={(e) => actualizar("L", e.target.value)} />
               </Entrada>
-              <Entrada
-                etiqueta="Paneles en el ancho (A)"
-                ayuda={`Uno al lado del otro. Si lo dejas vacío se usa 3 × L${aCompactoTexto ? ` = ${aCompactoTexto}` : ""}, el bloque compacto.`}
-              >
-                <input className={CAMPO} inputMode="numeric" aria-label="Paneles en el ancho (A)" placeholder={aCompactoTexto ?? "3 × L"} value={parametros.A} onChange={(e) => actualizar("A", e.target.value)} />
+              <Entrada etiqueta="Paneles en el ancho (A)">
+                <input className={CAMPO} inputMode="numeric" aria-label="Paneles en el ancho (A)" placeholder={aCompactoTexto} value={parametros.A} onChange={(e) => actualizar("A", e.target.value)} />
               </Entrada>
-              <Entrada etiqueta="Capacidad deseada (kWp)" ayuda="Si lo dejas vacío, se ponen todos los paneles que entran.">
-                <input className={CAMPO} inputMode="decimal" aria-label="Capacidad deseada (kWp)" placeholder="Todos los que entran" value={parametros.kwp} onChange={(e) => actualizar("kwp", e.target.value)} />
+              <Entrada etiqueta="Capacidad deseada (kWp)">
+                <input className={CAMPO} inputMode="decimal" aria-label="Capacidad deseada (kWp)" value={parametros.kwp} onChange={(e) => actualizar("kwp", e.target.value)} />
               </Entrada>
-              <Entrada
-                etiqueta="A mínimo"
-                ayuda="El bloque más angosto que se acepta, en paneles de A. Con 1 se usa todo el espacio; más alto evita bloques muy angostos al final de una columna."
-              >
-                <input className={CAMPO} inputMode="numeric" aria-label="A mínimo" value={parametros.aMinimo} onChange={(e) => actualizar("aMinimo", e.target.value)} />
-              </Entrada>
-              <div className="sm:col-span-2">
-                <Entrada
-                  etiqueta="Orientación de los bloques"
-                  ayuda="Alineado al terreno: gira los bloques para seguir el lado del terreno donde entran más paneles."
-                >
-                  <select
-                    className={CAMPO}
-                    aria-label="Orientación de los bloques"
-                    value={parametros.orientacion}
-                    onChange={(e) => actualizar("orientacion", e.target.value as Orientacion)}
-                  >
-                    <option value="norte">Norte (filas de norte a sur)</option>
-                    <option value="terreno">Alineado al terreno</option>
-                  </select>
-                </Entrada>
-                {/* Solo cuando importa: sin capacidad pedida o si no se alcanzó (revisión del 30 de noviembre) */}
-                {layout?.paneles_por_orientacion && !layout.desactualizado && (!capacidad || !capacidad.cabe) && (
-                  <p role="status" className="mt-1 text-xs text-acero-500">
-                    Con este terreno entran como máximo {numero(layout.paneles_por_orientacion.norte, 0)} paneles siguiendo el norte y{" "}
-                    {numero(layout.paneles_por_orientacion.terreno, 0)} alineados al terreno.
-                  </p>
-                )}
-              </div>
+              <label className="flex items-center gap-2 self-end pb-2 text-sm text-acero-700 sm:col-span-3">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-solar-500"
+                  checked={parametros.soloCompletos}
+                  onChange={(e) => setParametros((p) => ({ ...p, soloCompletos: e.target.checked }))}
+                />
+                Solo bloques completos
+              </label>
               <CamposPasillos
                 columnas={parametros.pasilloColumnas}
                 dentro={parametros.pasilloDentro}
-                alNorte={parametros.orientacion === "norte"}
                 onColumnas={(v) => actualizar("pasilloColumnas", v)}
                 onDentro={(v) => actualizar("pasilloDentro", v)}
               />
             </div>
-            {mostrarIndicador && (
-              <p
-                role="status"
-                className={[
-                  "mt-3 rounded-lg px-3 py-2 text-sm",
-                  indicadorBloque.compacto ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-900",
-                ].join(" ")}
-              >
-                {indicadorBloque.texto}
-              </p>
-            )}
             <div className="mt-4 flex justify-end">
               <button
                 type="submit"
@@ -628,7 +518,7 @@ export function LayoutPage() {
                   {capacidad && !capacidad.cabe && (
                     <Fila nombre="Máximo que entra" valor={`${numero(capacidad.maxima_kwp, 1)} kWp`} />
                   )}
-                  <Fila nombre="Área útil" valor={formatearArea(layout.area_util_m2)} />
+                  <Fila nombre="Área útil" valor={`${numero(layout.area_util_m2, 2)} m²`} />
                   <Fila
                     nombre="Ocupación"
                     valor={`${numero((100 * layout.area_ocupada_m2) / layout.area_util_m2, 1)} %`}
@@ -643,6 +533,7 @@ export function LayoutPage() {
                     <tr className="text-left text-xs text-acero-400">
                       <th className="pb-2 font-medium">Tipo</th>
                       <th className="pb-2 font-medium">L × A</th>
+                      <th className="pb-2 text-right font-medium">Paneles por bloque</th>
                       <th className="pb-2 text-right font-medium">Bloques iguales</th>
                       <th className="pb-2 text-right font-medium">Compacto</th>
                     </tr>
@@ -663,32 +554,20 @@ export function LayoutPage() {
                         <td className="py-1.5 text-acero-700">
                           {t.paneles_largo} × {t.paneles_ancho}
                         </td>
+                        <td className="py-1.5 text-right text-acero-700">{numero(t.paneles_largo * t.paneles_ancho, 0)}</td>
                         <td className="py-1.5 text-right font-medium text-acero-800">{t.repeticiones}</td>
                         <td className="py-1.5 text-right text-acero-600">{t.en_proporcion ? "Sí" : "No"}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                <dl className="mt-4 space-y-2 border-t border-acero-200 pt-3">
-                  <Fila
-                    nombre="Bloque completo"
-                    valor={`${layout.parametros.paneles_largo} × ${layout.paneles_ancho_ideal} = ${numero(layout.parametros.paneles_largo * layout.paneles_ancho_ideal, 0)} paneles`}
-                  />
-                  <Fila nombre="Medidas del bloque" valor={`${numero(layout.largo_bloque_m)} × ${numero(layout.ancho_bloque_m)} m`} />
-                  <Fila nombre="Pasillo entre columnas" valor={`${numero(layout.separacion_este_oeste_m)} m`} />
-                  <Fila nombre="Pasillo dentro de la columna" valor={`${numero(layout.separacion_norte_sur_m)} m`} />
-                </dl>
-                <p className="mt-2 text-xs text-acero-400">
-                  Las medidas incluyen {numero((layout.parametros.separacion_paneles_largo_m ?? 0) * 100, 1)} cm entre filas y{" "}
-                  {numero((layout.parametros.separacion_paneles_ancho_m ?? 0) * 100, 1)} cm entre paneles, propios de la estructura.
-                </p>
               </Tarjeta>
 
-              {layout.inversores.length > 0 && <TarjetaInversores layout={layout} proyectoId={proyecto.id} />}
+              {layout.inversores.length > 0 && <TarjetaInversores layout={layout} />}
 
-              {layout.advertencias.length > 0 && (
+              {avisosLayout.length > 0 && (
                 <ul className="space-y-2">
-                  {layout.advertencias.map((a) => (
+                  {avisosLayout.map((a) => (
                     <li key={a} className="rounded-lg border border-solar-200 bg-solar-50 px-3 py-2 text-xs text-solar-900">
                       {a}
                     </li>
