@@ -1,8 +1,12 @@
 /**
  * Condiciones de la proforma en la confirmación (acuerdo con Santi del 17
  * de noviembre): plazo, validez, garantía, logística y forma de pago, que
- * cambian según el cliente y el lugar de entrega (la logística: Ibarra o en
- * sitio, a veces 0). Parte de los valores de la configuración.
+ * cambian según el cliente y el lugar de entrega. Parte de los valores de
+ * la configuración.
+ *
+ * La logística va primero y avisa si queda en 0 (revisión del 1 de
+ * diciembre: no se llenó y el total no cuadró con la proforma real). Santi:
+ * cambia cuando la obra es fuera de Ibarra.
  *
  * Presentacional: el estado vive en useCondicionesProforma.
  */
@@ -33,13 +37,34 @@ export function FormularioCondiciones({ estado, deshabilitado = false }: { estad
   const cambiarTramo = (i: number, campo: "nombre" | "porcentaje", valor: string) =>
     cambiar({ pagos: f.pagos.map((t, k) => (k === i ? { ...t, [campo]: valor } : t)) });
   const suma = sumaPagos(f);
+  // 0 es un valor válido (obra en Ibarra), pero se avisa para que no se olvide
+  const logisticaEnCero = f.logistica.trim() !== "" && Number(f.logistica.replace(",", ".")) === 0;
 
   return (
     <section className="rounded-xl border border-acero-200 bg-superficie p-5" aria-label="Condiciones de la proforma">
       <h2 className="text-xs font-semibold tracking-wider text-acero-400">CONDICIONES DE LA PROFORMA</h2>
 
       <fieldset disabled={deshabilitado} className="mt-3 space-y-3">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div>
+          <Campo etiqueta="Logística (USD)" obligatorio error={errores.logistica}>
+            <input
+              className={`${CAMPO} ${bordeCampo(errores.logistica)}`}
+              inputMode="decimal"
+              value={f.logistica}
+              onChange={(e) => cambiar({ logistica: e.target.value })}
+            />
+          </Campo>
+          <p className="mt-1 text-xs text-acero-500">
+            Se suma al subtotal como una línea aparte (LOG). Cambia cuando la obra es fuera de Ibarra.
+          </p>
+          {logisticaEnCero && (
+            <p role="status" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Logística en 0 USD: la proforma sale sin ese valor. Revísalo antes de confirmar.
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
           <Campo etiqueta="Plazo (días)" obligatorio error={errores.plazo}>
             <input className={`${CAMPO} ${bordeCampo(errores.plazo)}`} inputMode="numeric" value={f.plazo} onChange={(e) => cambiar({ plazo: e.target.value })} />
           </Campo>
@@ -48,14 +73,6 @@ export function FormularioCondiciones({ estado, deshabilitado = false }: { estad
           </Campo>
           <Campo etiqueta="Garantía (años)" obligatorio error={errores.garantia}>
             <input className={`${CAMPO} ${bordeCampo(errores.garantia)}`} inputMode="numeric" value={f.garantia} onChange={(e) => cambiar({ garantia: e.target.value })} />
-          </Campo>
-          <Campo etiqueta="Logística (USD)" obligatorio error={errores.logistica}>
-            <input
-              className={`${CAMPO} ${bordeCampo(errores.logistica)}`}
-              inputMode="decimal"
-              value={f.logistica}
-              onChange={(e) => cambiar({ logistica: e.target.value })}
-            />
           </Campo>
         </div>
 
@@ -114,7 +131,6 @@ export function FormularioCondiciones({ estado, deshabilitado = false }: { estad
           {errores.pagos && <p className="mt-1 text-xs text-red-600">{errores.pagos}</p>}
         </div>
 
-        <p className="text-[11px] text-acero-400">El precio por Wp se calcula al emitir: subtotal ÷ potencia en Wp.</p>
       </fieldset>
     </section>
   );

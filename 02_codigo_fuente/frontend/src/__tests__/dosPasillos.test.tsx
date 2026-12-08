@@ -78,15 +78,14 @@ describe("Paso 3: dos pasillos", () => {
     });
   });
 
-  it("un layout guardado carga cada pasillo en su campo y los muestra en el resumen", async () => {
+  it("un layout guardado carga cada pasillo en su campo", async () => {
     vi.mocked(layout.obtenerLayout).mockResolvedValueOnce(LAYOUT as never);
     paso3();
     await screen.findByLabelText("Pasillo entre columnas (m)");
     await waitFor(() => expect(campo("Pasillo entre columnas (m)").value).toBe("2.26"));
     expect(campo("Pasillo dentro de la columna (m)").value).toBe("0.95");
-    const fila = (nombre: string) => (screen.getByText(nombre).closest("div") as HTMLElement).textContent;
-    expect(fila("Pasillo entre columnas")).toBe("Pasillo entre columnas2,26 m");
-    expect(fila("Pasillo dentro de la columna")).toBe("Pasillo dentro de la columna0,95 m");
+    // Ya no se repiten en la tarjeta de bloques (revisión del 6 de diciembre): están en los campos
+    expect(screen.queryByText("Pasillo entre columnas")).toBeNull();
   });
 
   it.each([
@@ -102,15 +101,11 @@ describe("Paso 3: dos pasillos", () => {
     expect(screen.getByRole("alert").textContent).toContain(mensaje);
   });
 
-  it("al norte la ayuda dice la dirección; alineado al terreno, solo qué separa", async () => {
+  it("la ayuda de cada pasillo dice qué separa, sin puntos cardinales", async () => {
     paso3();
     const pasillos = (await screen.findByRole("group", { name: "Pasillos" })) as HTMLElement;
-    expect(within(pasillos).getByText("Este-oeste: de una columna de bloques a la siguiente")).toBeTruthy();
-    expect(within(pasillos).getByText("Norte-sur: entre bloques de la misma columna")).toBeTruthy();
-
-    fireEvent.change(screen.getByLabelText("Orientación de los bloques"), { target: { value: "terreno" } });
     expect(within(pasillos).getByText("De una columna de bloques a la siguiente")).toBeTruthy();
     expect(within(pasillos).getByText("Entre bloques de la misma columna")).toBeTruthy();
-    expect(within(pasillos).queryByText(/Este-oeste/)).toBeNull();
+    expect(within(pasillos).queryByText(/Este-oeste|Norte-sur/)).toBeNull();
   });
 });

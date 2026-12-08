@@ -30,7 +30,6 @@ from app.services.calculo_layout import (
     InversorLayout,
     PanelLayout,
     ParametrosLayout,
-    advertencia_proporcion,
     agrupar_por_tipo,
     asignar_inversores,
     construir_bloque,
@@ -259,11 +258,7 @@ def generar(db: Session, proyecto: Proyecto, datos: LayoutGenerar) -> Layout:
         # Advertencias que no dependen de qué bloques hay (orientación,
         # orientación, sombra). Al editar se conservan y las de los
         # bloques se recalculan.
-        "advertencias_base": [
-            a
-            for a in resultado.advertencias
-            if a != advertencia_proporcion(resultado.tipos, datos.tolerancia_proporcion)
-        ],
+        "advertencias_base": list(resultado.advertencias),
         # Generar de nuevo descarta las ediciones manuales
         "ediciones_manuales": 0,
     }
@@ -400,8 +395,6 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: LayoutEditar) -> Layo
 
     resumen = dict(layout.resumen)
     advertencias = list(resumen.get("advertencias_base", []))
-    if aviso := advertencia_proporcion(tipos, layout.tolerancia_proporcion):
-        advertencias.append(aviso)
     advertencias.extend(advertencias_pasillo)
 
     if resumen.get("capacidad"):

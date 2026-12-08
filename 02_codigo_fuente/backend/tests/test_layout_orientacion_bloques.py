@@ -142,8 +142,31 @@ def test_a_igualdad_de_paneles_elige_el_giro_mas_cercano_al_norte():
         assert r.angulo_norte == 0
 
 
+def test_mejor_usa_la_orientacion_que_mas_paneles_ubica():
+    """Revisión del 6 de diciembre: la pantalla ya no pide elegir; "mejor" se queda con la que más paneles mete."""
+    envasur = generar_layout(
+        ENVASUR, [], PANEL_720,
+        ParametrosLayout(paneles_largo=10, paneles_ancho=28, pasillo_este_oeste_m=1.5, pasillo_norte_sur_m=1.5,
+                         separacion_largo_m=0.06, separacion_ancho_m=0.02, paneles_ancho_minimo=28),
+        orientacion_norte=0, orientacion_bloques="mejor",
+    )
+    assert envasur.orientacion_bloques == "terreno"
+    assert envasur.total_paneles == 1680
+
+    for terreno in (rectangulo(100, 60), _girado(rectangulo(100, 60), 30)):
+        r = generar_layout(terreno, [], PANEL_PLANO, ParametrosLayout(paneles_ancho=24), orientacion_norte=0, orientacion_bloques="mejor")
+        assert r.total_paneles == max(r.paneles_norte, r.paneles_terreno)
+
+
+def test_mejor_con_empate_alinea_al_terreno():
+    # Un rectángulo recto: el norte y el lado del terreno dan lo mismo
+    r = generar_layout(rectangulo(100, 60), [], PANEL_PLANO, ParametrosLayout(paneles_ancho=24), orientacion_norte=0, orientacion_bloques="mejor")
+    assert r.paneles_terreno == r.paneles_norte
+    assert r.orientacion_bloques == "terreno"
+
+
 def test_orientacion_desconocida_se_rechaza():
-    with pytest.raises(LayoutImposible, match="norte o terreno"):
+    with pytest.raises(LayoutImposible, match="norte, terreno o mejor"):
         generar_layout(rectangulo(100, 60), [], PANEL_PLANO, ParametrosLayout(), orientacion_norte=0, orientacion_bloques="este")
 
 
@@ -200,6 +223,16 @@ def test_por_defecto_los_bloques_siguen_el_norte_y_se_informa_la_alternativa(api
     assert r.json()["angulo_norte"] == 0
     por_orientacion = r.json()["paneles_por_orientacion"]
     assert por_orientacion["terreno"] > por_orientacion["norte"] == r.json()["total_paneles"]
+
+
+def test_api_mejor_guarda_la_orientacion_que_se_uso(api, proyecto):
+    pid, h = proyecto
+    r = api.post(f"/api/proyectos/{pid}/layout", headers=h, json={**PARAMETROS, "orientacion_bloques": "mejor"})
+    assert r.status_code == 200, r.text
+    por_orientacion = r.json()["paneles_por_orientacion"]
+    assert r.json()["total_paneles"] == max(por_orientacion.values())
+    guardado = api.get(f"/api/proyectos/{pid}/layout", headers=h).json()
+    assert guardado["parametros"]["orientacion_bloques"] == "terreno"
 
 
 def test_alineado_al_terreno_se_guarda(api, proyecto):
