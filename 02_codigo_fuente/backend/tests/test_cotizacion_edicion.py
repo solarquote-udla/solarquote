@@ -14,17 +14,26 @@ from sqlalchemy.orm import Session
 
 from app.models.cotizacion import Cotizacion, EstadoCotizacion, ItemCotizacion, MaterialCotizado, TramoPagoCotizacion
 from app.models.material import Material, PrecioMaterial
-from app.schemas.cotizacion import CotizacionCondicionesEditar, MaterialCotizadoAgregar, TramoPago
+from app.schemas.cotizacion import (
+    CotizacionCondicionesEditar,
+    MaterialCotizadoAgregar,
+    MaterialCotizadoCantidadEditar,
+    TramoPago,
+)
 from app.services.cotizacion import (
     CotizacionNoEditable,
     CotizacionNoEncontrada,
     LineaLogisticaFaltante,
+    MaterialNoEliminable,
     MaterialNoEncontrado,
+    MaterialNoEstaEnCotizacion,
     MaterialSinPrecioVigente,
     MaterialYaAgregado,
     agregar_material,
+    editar_cantidad_material,
     editar_condiciones,
     marcar_enviada,
+    quitar_material,
 )
 from tests.fabricas import crear_usuario
 
@@ -44,10 +53,14 @@ def _material(db: Session, codigo: str, precio: Decimal, *, activo: bool = True)
 def _cotizacion(db: Session, *, con_logistica: bool = True, estado: EstadoCotizacion = EstadoCotizacion.COTIZADA) -> Cotizacion:
     usuario = crear_usuario(db)
     var1650 = _material(db, "VAR1650", Decimal("7.20"))
-    materiales = [MaterialCotizado(material_id=var1650.id, cantidad=8, precio_unitario=Decimal("7.20"))]
+    materiales = [
+        MaterialCotizado(material_id=var1650.id, cantidad=8, cantidad_calculada=8, precio_unitario=Decimal("7.20"))
+    ]
     if con_logistica:
         log = _material(db, "LOG", Decimal("35.00"))
-        materiales.append(MaterialCotizado(material_id=log.id, cantidad=1, precio_unitario=Decimal("35.00")))
+        materiales.append(
+            MaterialCotizado(material_id=log.id, cantidad=1, cantidad_calculada=1, precio_unitario=Decimal("35.00"))
+        )
 
     subtotal = sum((m.cantidad * m.precio_unitario for m in materiales), start=Decimal("0"))
     iva_monto = (subtotal * Decimal("15") / 100).quantize(Decimal("0.01"))
@@ -147,7 +160,7 @@ def test_agrega_un_material_nuevo_y_recalcula(db: Session) -> None:
     editada = agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=extra.id, cantidad=3))
 
     linea = next(m for m in editada.materiales if m.material_id == extra.id)
-    assert (linea.cantidad, linea.precio_unitario) == (3, Decimal("10.00"))
+    assert (linea.cantidad, linea.cantidad_calculada, linea.precio_unitario) == (3, None, Decimal("10.00"))
     assert editada.subtotal == Decimal("122.60")  # 92.60 + 3×10.00
     assert editada.total == Decimal("140.99")  # 122.60 × 1.15
 
@@ -179,6 +192,123 @@ def test_no_se_puede_agregar_material_a_una_ya_enviada(db: Session) -> None:
     extra = _material(db, "REPUESTO", Decimal("10.00"))
     with pytest.raises(CotizacionNoEditable):
         agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=extra.id, cantidad=1))
+
+
+# ─── Editar cantidad ──────────────────────────────────────────────────
+
+
+def test_edita_la_cantidad_de_un_material_de_formula_y_recalcula(db: Session) -> None:
+    cotizacion = _cotizacion(db)  # VAR1650: 8 × 7.20 = 57.60; LOG: 1 × 35.00 = 35.00 → subtotal 92.60
+    var1650_id = cotizacion.materiales[0].material_id
+
+    editada = editar_cantidad_material(db, cotizacion.id, var1650_id, MaterialCotizadoCantidadEditar(cantidad=10))
+
+    linea = next(m for m in editada.materiales if m.material_id == var1650_id)
+    # cantidad_calculada no se toca: sigue marcando lo que dio la fórmula
+    assert (linea.cantidad, linea.cantidad_calculada) == (10, 8)
+    assert editada.subtotal == Decimal("107.00")  # 10×7.20 + 35.00
+    assert editada.iva_monto == Decimal("16.05")
+    assert editada.total == Decimal("123.05")
+
+
+def test_edita_la_cantidad_de_un_material_agregado_a_mano(db: Session) -> None:
+    cotizacion = _cotizacion(db)
+    extra = _material(db, "REPUESTO", Decimal("10.00"))
+    agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=extra.id, cantidad=3))
+
+    editada = editar_cantidad_material(db, cotizacion.id, extra.id, MaterialCotizadoCantidadEditar(cantidad=5))
+
+    linea = next(m for m in editada.materiales if m.material_id == extra.id)
+    assert (linea.cantidad, linea.cantidad_calculada) == (5, None)
+
+
+def test_editar_cantidad_de_un_material_que_no_esta_en_la_cotizacion(db: Session) -> None:
+    cotizacion = _cotizacion(db)
+    otro = _material(db, "NO_PUESTO", Decimal("1.00"))
+    with pytest.raises(MaterialNoEstaEnCotizacion):
+        editar_cantidad_material(db, cotizacion.id, otro.id, MaterialCotizadoCantidadEditar(cantidad=1))
+
+
+def test_editar_cantidad_cotizacion_inexistente(db: Session) -> None:
+    with pytest.raises(CotizacionNoEncontrada):
+        editar_cantidad_material(db, 999_999, 1, MaterialCotizadoCantidadEditar(cantidad=1))
+
+
+@pytest.mark.parametrize(
+    "preparar",
+    [
+        lambda db, c: setattr(c, "estado", EstadoCotizacion.DESPACHADA),
+        lambda db, c: setattr(c, "enviada_at", datetime.now(timezone.utc)),
+    ],
+    ids=["despachada", "enviada"],
+)
+def test_no_se_puede_editar_cantidad_de_una_que_ya_avanzo(db: Session, preparar) -> None:
+    cotizacion = _cotizacion(db)
+    var1650_id = cotizacion.materiales[0].material_id
+    preparar(db, cotizacion)
+    db.commit()
+    with pytest.raises(CotizacionNoEditable):
+        editar_cantidad_material(db, cotizacion.id, var1650_id, MaterialCotizadoCantidadEditar(cantidad=1))
+
+
+# ─── Quitar material ────────────────────────────────────────────────────
+
+
+def test_quita_un_material_agregado_a_mano_y_recalcula(db: Session) -> None:
+    cotizacion = _cotizacion(db)  # subtotal 92.60
+    extra = _material(db, "REPUESTO", Decimal("10.00"))
+    agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=extra.id, cantidad=3))
+
+    editada = quitar_material(db, cotizacion.id, extra.id)
+
+    assert all(m.material_id != extra.id for m in editada.materiales)
+    assert editada.subtotal == Decimal("92.60")
+    assert editada.total == Decimal("106.49")  # 92.60 × 1.15
+
+
+def test_no_se_puede_quitar_un_material_de_formula(db: Session) -> None:
+    cotizacion = _cotizacion(db)
+    var1650_id = cotizacion.materiales[0].material_id
+    with pytest.raises(MaterialNoEliminable):
+        quitar_material(db, cotizacion.id, var1650_id)
+
+
+def test_no_se_puede_quitar_la_linea_de_logistica(db: Session) -> None:
+    """LOG es un cargo fijo de la fórmula (cantidad_calculada=1), no algo agregado a mano."""
+    cotizacion = _cotizacion(db)
+    log_id = next(m.material_id for m in cotizacion.materiales if m.material.codigo == "LOG")
+    with pytest.raises(MaterialNoEliminable):
+        quitar_material(db, cotizacion.id, log_id)
+
+
+def test_quitar_material_que_no_esta_en_la_cotizacion(db: Session) -> None:
+    cotizacion = _cotizacion(db)
+    otro = _material(db, "NO_PUESTO", Decimal("1.00"))
+    with pytest.raises(MaterialNoEstaEnCotizacion):
+        quitar_material(db, cotizacion.id, otro.id)
+
+
+def test_quitar_material_cotizacion_inexistente(db: Session) -> None:
+    with pytest.raises(CotizacionNoEncontrada):
+        quitar_material(db, 999_999, 1)
+
+
+@pytest.mark.parametrize(
+    "preparar",
+    [
+        lambda db, c: setattr(c, "estado", EstadoCotizacion.DESPACHADA),
+        lambda db, c: setattr(c, "enviada_at", datetime.now(timezone.utc)),
+    ],
+    ids=["despachada", "enviada"],
+)
+def test_no_se_puede_quitar_material_de_una_que_ya_avanzo(db: Session, preparar) -> None:
+    cotizacion = _cotizacion(db)
+    extra = _material(db, "REPUESTO", Decimal("10.00"))
+    agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=extra.id, cantidad=3))
+    preparar(db, cotizacion)
+    db.commit()
+    with pytest.raises(CotizacionNoEditable):
+        quitar_material(db, cotizacion.id, extra.id)
 
 
 # ─── Marcar enviada ─────────────────────────────────────────────────────

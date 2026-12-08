@@ -34,6 +34,7 @@ from app.schemas.cotizacion import (
     CotizacionResumenLeer,
     ItemCotizacionLeer,
     MaterialCotizadoAgregar,
+    MaterialCotizadoCantidadEditar,
     MaterialCotizadoLeer,
     ResultadoCalculoCotizacion,
     TramoPagoLeer,
@@ -45,7 +46,9 @@ from app.services.cotizacion import (
     CotizacionNoEditable,
     CotizacionNoEncontrada,
     LineaLogisticaFaltante,
+    MaterialNoEliminable,
     MaterialNoEncontrado,
+    MaterialNoEstaEnCotizacion,
     MaterialSinPrecioVigente,
     MaterialYaAgregado,
     ProyectoNoDisponible,
@@ -114,6 +117,7 @@ def _detalle(cotizacion: Cotizacion) -> CotizacionDetalleLeer:
                 nombre=m.material.nombre,
                 unidad=m.material.unidad,
                 cantidad=m.cantidad,
+                cantidad_calculada=m.cantidad_calculada,
                 precio_unitario=m.precio_unitario,
             )
             for m in cotizacion.materiales
@@ -262,6 +266,55 @@ def agregar_material(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except MaterialSinPrecioVigente as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from error
+    return _detalle(cotizacion)
+
+
+@router.patch(
+    "/{cotizacion_id}/materiales/{material_id}",
+    response_model=CotizacionDetalleLeer,
+    dependencies=[Depends(puede_cotizar)],
+)
+def editar_cantidad_material(
+    cotizacion_id: int, material_id: int, datos: MaterialCotizadoCantidadEditar, db: Session = Depends(get_db)
+) -> CotizacionDetalleLeer:
+    """
+    Corrige la cantidad de una línea ya puesta (de la fórmula o agregada a
+    mano) — ej. SOP_V_E en 349 en vez de los 348 que dio la fórmula. 404
+    si la cotización o la línea no existen, 409 si ya se envió/despachó.
+    """
+    try:
+        cotizacion = servicio.editar_cantidad_material(db, cotizacion_id, material_id, datos)
+    except CotizacionNoEncontrada as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except CotizacionNoEditable as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except MaterialNoEstaEnCotizacion as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    return _detalle(cotizacion)
+
+
+@router.delete(
+    "/{cotizacion_id}/materiales/{material_id}",
+    response_model=CotizacionDetalleLeer,
+    dependencies=[Depends(puede_cotizar)],
+)
+def quitar_material(cotizacion_id: int, material_id: int, db: Session = Depends(get_db)) -> CotizacionDetalleLeer:
+    """
+    Quita una línea agregada a mano (por si se agregó por error). Las que
+    vienen de la fórmula no se quitan, solo se corrige la cantidad. 404 si
+    la cotización o la línea no existen, 409 si ya se envió/despachó o si
+    la línea viene de la fórmula.
+    """
+    try:
+        cotizacion = servicio.quitar_material(db, cotizacion_id, material_id)
+    except CotizacionNoEncontrada as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except CotizacionNoEditable as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except MaterialNoEstaEnCotizacion as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except MaterialNoEliminable as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     return _detalle(cotizacion)
 
 

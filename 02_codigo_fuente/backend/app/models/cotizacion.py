@@ -254,6 +254,17 @@ class MaterialCotizado(Base):
     )
 
     cantidad: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    # La cantidad que dio la fórmula (o el cargo fijo, como LOG) al emitir
+    # la cotización, aparte de `cantidad`: así, si se corrige a mano (caso
+    # Envasur: SOP_V_E en 349 en vez de los 348 calculados por el empaque
+    # real), la pantalla puede seguir mostrando "349 (fórmula: 348)".
+    # Nula cuando la línea se agregó a mano (`agregar_material`): ahí no
+    # hay con qué compararla, y es la marca que usa `quitar_material` para
+    # distinguir qué se puede quitar (lo agregado a mano) de qué no (lo
+    # que vino de la fórmula, que solo se corrige, no se quita).
+    cantidad_calculada: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
     precio_unitario: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(

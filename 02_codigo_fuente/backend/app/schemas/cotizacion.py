@@ -151,6 +151,18 @@ class MaterialCotizadoAgregar(BaseModel):
     cantidad: int = Field(gt=0)
 
 
+class MaterialCotizadoCantidadEditar(BaseModel):
+    """
+    Corrige la cantidad de un material que ya está en la cotización (de la
+    fórmula o agregado a mano) — ej. SOP_V_E en 349 en vez de los 348 que
+    dio la fórmula, por el redondeo real del empaque (caso Envasur). No
+    cambia `cantidad_calculada`: esa sigue siendo la de la fórmula, para
+    poder mostrar "349 (fórmula: 348)".
+    """
+
+    cantidad: int = Field(gt=0)
+
+
 class CotizacionCrear(BaseModel):
     # Nullable a propósito, igual que en el modelo: permite cotizar a un
     # cliente que todavía no está en el catálogo (RF-12). Si se manda
@@ -241,6 +253,10 @@ class MaterialCotizadoLeer(BaseModel):
     nombre: str
     unidad: str
     cantidad: int
+    # La cantidad que dio la fórmula (o el cargo fijo, como LOG), si `cantidad`
+    # se corrigió después — nula si la línea se agregó a mano, no hay con
+    # qué compararla. Ver MaterialCotizado en models/cotizacion.py.
+    cantidad_calculada: int | None
     precio_unitario: Decimal
 
 

@@ -28,6 +28,7 @@ from app.schemas.cotizacion import (
     CotizacionCrear,
     ItemCalculoEntrada,
     MaterialCotizadoAgregar,
+    MaterialCotizadoCantidadEditar,
     ResultadoCalculoCotizacion,
 )
 from app.services.calc_service import calcular_via_calc_service
@@ -70,6 +71,14 @@ class MaterialYaAgregado(ValueError):
 
 class LineaLogisticaFaltante(ValueError):
     """La cotización no tiene una línea de logística (material LOG) para corregirle el monto."""
+
+
+class MaterialNoEstaEnCotizacion(ValueError):
+    """Ese material no es una línea de esta cotización (para corregir su cantidad o quitarlo)."""
+
+
+class MaterialNoEliminable(ValueError):
+    """La línea viene de la fórmula (o es un cargo fijo, como LOG): se corrige la cantidad, no se quita."""
 
 
 def tramos_pago_por_defecto() -> list[tuple[str, Decimal]]:
@@ -210,6 +219,7 @@ def crear_cotizacion(
             MaterialCotizado(
                 material_id=material_id_por_codigo[codigo],
                 cantidad=cantidad,
+                cantidad_calculada=cantidad,
                 precio_unitario=precios[codigo],
             )
             for codigo, cantidad in resultado.cantidades_totales.items()
@@ -327,8 +337,64 @@ def agregar_material(db: Session, cotizacion_id: int, datos: MaterialCotizadoAgr
         raise MaterialSinPrecioVigente(f"El material {material.codigo} no tiene un precio vigente.")
 
     cotizacion.materiales.append(
-        MaterialCotizado(material_id=material.id, cantidad=datos.cantidad, precio_unitario=precio.precio)
+        MaterialCotizado(
+            material_id=material.id,
+            cantidad=datos.cantidad,
+            cantidad_calculada=None,  # agregado a mano: no hay cantidad de fórmula para comparar
+            precio_unitario=precio.precio,
+        )
     )
+    db.flush()
+    _recalcular_montos(cotizacion)
+
+    db.commit()
+    db.refresh(cotizacion)
+    return cotizacion
+
+
+def _linea_material(cotizacion: Cotizacion, material_id: int) -> MaterialCotizado:
+    for linea in cotizacion.materiales:
+        if linea.material_id == material_id:
+            return linea
+    raise MaterialNoEstaEnCotizacion(
+        f"El material {material_id} no está en la propuesta {cotizacion.numero_proforma or cotizacion.id}."
+    )
+
+
+def editar_cantidad_material(
+    db: Session, cotizacion_id: int, material_id: int, datos: MaterialCotizadoCantidadEditar
+) -> Cotizacion:
+    """
+    Corrige la cantidad de una línea ya puesta (de la fórmula o agregada a
+    mano) — ej. SOP_V_E en 349 en vez de los 348 que dio la fórmula.
+    `cantidad_calculada` no se toca: sigue siendo la de la fórmula, para
+    poder mostrar "349 (fórmula: 348)".
+    """
+    cotizacion = _bloquear_cotizacion(db, cotizacion_id)
+    _verificar_editable(cotizacion)
+    linea = _linea_material(cotizacion, material_id)
+
+    linea.cantidad = datos.cantidad
+    db.flush()
+    _recalcular_montos(cotizacion)
+
+    db.commit()
+    db.refresh(cotizacion)
+    return cotizacion
+
+
+def quitar_material(db: Session, cotizacion_id: int, material_id: int) -> Cotizacion:
+    """Quita una línea agregada a mano (por si se agregó por error). Las de la fórmula no se quitan, se corrigen."""
+    cotizacion = _bloquear_cotizacion(db, cotizacion_id)
+    _verificar_editable(cotizacion)
+    linea = _linea_material(cotizacion, material_id)
+
+    if linea.cantidad_calculada is not None:
+        raise MaterialNoEliminable(
+            f"El material {material_id} viene de la fórmula: se puede corregir la cantidad, pero no quitarlo."
+        )
+
+    cotizacion.materiales.remove(linea)
     db.flush()
     _recalcular_montos(cotizacion)
 
