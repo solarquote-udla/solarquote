@@ -233,6 +233,13 @@ describe("Confirmación del boceto", () => {
     expect((screen.getByLabelText("Panel") as HTMLSelectElement).value).toBe("7");
   });
 
+  it("un boceto ya cotizado sin panel dice por qué no hay kWp y no ofrece elegirlo", async () => {
+    vi.mocked(proyectos.obtenerProyecto).mockResolvedValueOnce({ ...PROYECTO, cotizacion_id: 12, numero_proforma: "CT-012-2026" } as never);
+    await abrirConfirmacion();
+    expect(screen.getByText("Sin kWp: este boceto se cotizó sin panel.")).toBeTruthy();
+    expect(screen.queryByLabelText("Panel")).toBeNull();
+  });
+
   it("dice con qué se leyó el boceto: IA, DXF o geometría del PDF", async () => {
     await abrirConfirmacion();
     expect(screen.getByText(/leído con IA/)).toBeTruthy();

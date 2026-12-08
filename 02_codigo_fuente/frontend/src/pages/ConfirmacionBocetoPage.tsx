@@ -469,6 +469,10 @@ export function ConfirmacionBocetoPage() {
                 </div>
               ))}
             </div>
+            {/* Ya cotizado no se elige panel: si se cotizó sin panel, se dice por qué no hay kWp (revisión de Esteban del #139) */}
+            {cotizado && potencia === null && (
+              <p className="mt-2 text-xs text-acero-500">Sin kWp: este boceto se cotizó sin panel.</p>
+            )}
             {!cotizado && paneles.length > 0 && (
               <label className="mt-3 block text-xs font-medium text-acero-600">
                 Panel
