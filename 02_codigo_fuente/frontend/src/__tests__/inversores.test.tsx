@@ -242,10 +242,12 @@ describe("Paso 2: varios inversores", () => {
     expect(caja.textContent).toContain("Faltan inversores: se necesitan 3 de 160 kW");
   });
 
-  it("los datos eléctricos dicen para qué sirven", async () => {
+  it("los datos eléctricos van sin título ni ayuda: salen de la ficha del inversor", async () => {
     paso2();
     await screen.findByText("Panel solar");
-    expect(screen.getByText(/Con los voltajes se calcula cuántos paneles van en cada cadena \(string\)/)).toBeTruthy();
+    expect(screen.queryByText(/Datos eléctricos/)).toBeNull();
+    expect(screen.queryByText(/Con los voltajes se calcula/)).toBeNull();
+    expect(within(tarjeta(1)).getByLabelText(/^Voltaje máx\./)).toBeTruthy();
   });
 
   it("guarda la lista de inversores y la potencia objetivo", async () => {
@@ -421,5 +423,27 @@ describe("Paso 3: inversores simples (revisión del 2 de diciembre)", () => {
     expect(screen.queryByText(/no son compactos/)).toBeNull();
     // El resumen ya no cuenta "advertencias"
     expect(screen.queryByText(/^advertencias?$/)).toBeNull();
+  });
+
+  it("el plano pinta cada bloque con el color de su inversor y la leyenda dice cuántos bloques y paneles van a cada uno", async () => {
+    await abrirPaso3();
+    // El proyecto de prueba no tiene ubicación: abre en el Plano
+    const plano = screen.getByRole("img", { name: "Plano del layout solar" }).parentElement as HTMLElement;
+    expect(within(plano).getByText("Inversor 1 · 2 bloques · 136 paneles")).toBeTruthy();
+    expect(within(plano).getByText("Inversor 2 · 1 bloque · 96 paneles")).toBeTruthy();
+    // El segundo bloque va al Inversor 2: color del Inversor 2, como en el Paso 2
+    const poligonos = Array.from(plano.querySelectorAll("polygon")).filter((p) => p.querySelector("title"));
+    expect(poligonos[1].querySelector("title")?.textContent).toContain("Inversor 2");
+    expect(poligonos[1].getAttribute("class")).toContain("emerald");
+    expect(poligonos[0].getAttribute("class")).toContain("sky");
+    // La letra del tipo va dentro del bloque
+    expect(within(plano).getAllByText("A").length).toBeGreaterThan(0);
+  });
+
+  it("si se cambian los datos después de generar, avisa que hay que volver a generar", async () => {
+    await abrirPaso3();
+    expect(screen.queryByText(/vuelve a generar para ver el resultado/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Pasillo entre columnas (m)"), { target: { value: "3" } });
+    expect(screen.getByText("Cambiaste los datos: vuelve a generar para ver el resultado.")).toBeTruthy();
   });
 });

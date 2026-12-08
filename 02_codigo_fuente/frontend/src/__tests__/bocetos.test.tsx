@@ -1,7 +1,7 @@
 /**
  * Cargar boceto (RF-04) y su confirmación (RF-05).
  */
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -35,7 +35,13 @@ vi.mock("@/services/bocetos", async (original) => ({
   cargarBoceto: vi.fn(),
   guardarBloquesBoceto: vi.fn(),
   confirmarYCotizarBoceto: vi.fn(),
+  guardarPanelBoceto: vi.fn(),
   obtenerArchivoBoceto: vi.fn(async () => new Blob(["%PDF"])),
+}));
+vi.mock("@/services/paneles", () => ({
+  listarPaneles: vi.fn(async () => [
+    { id: 7, marca: "Trina", modelo: "Vertex N", potencia_wp: 720, largo_mm: 2384, ancho_mm: 1303, voc_v: 49, vmp_v: 41, activo: true },
+  ]),
 }));
 
 const PANEL = { largo_mm: 2278, ancho_mm: 1134, potencia_wp: null, origen: "referencia" as const };
@@ -211,11 +217,32 @@ describe("Confirmación del boceto", () => {
     expect(screen.getAllByText("Compacto")).toHaveLength(1);
   });
 
+  it("elegir el panel del boceto da los kWp, sin pasar por el Paso 2", async () => {
+    const PANEL_TRINA = { largo_mm: 2384, ancho_mm: 1303, potencia_wp: 720, panel_id: 7, origen: "boceto" as const };
+    vi.mocked(bocetos.guardarPanelBoceto).mockResolvedValue(BOCETO({ panel: PANEL_TRINA }) as never);
+    await abrirConfirmacion();
+    // Sin panel, los kWp no se pueden calcular
+    expect(screen.getByText("kWp").previousElementSibling?.textContent).toBe("–");
+    const selector = (await screen.findByLabelText("Panel")) as HTMLSelectElement;
+    expect(selector.value).toBe("");
+    expect(within(selector).getByText("Elige el panel")).toBeTruthy();
+    await act(async () => fireEvent.change(selector, { target: { value: "7" } }));
+    expect(bocetos.guardarPanelBoceto).toHaveBeenCalledWith(5, 7);
+    // 2.960 paneles × 720 Wp = 2.131,2 kWp
+    expect(screen.getByText("kWp").previousElementSibling?.textContent).toBe("2.131,2");
+    expect((screen.getByLabelText("Panel") as HTMLSelectElement).value).toBe("7");
+  });
+
+  it("un boceto ya cotizado sin panel dice por qué no hay kWp y no ofrece elegirlo", async () => {
+    vi.mocked(proyectos.obtenerProyecto).mockResolvedValueOnce({ ...PROYECTO, cotizacion_id: 12, numero_proforma: "CT-012-2026" } as never);
+    await abrirConfirmacion();
+    expect(screen.getByText("Sin kWp: este boceto se cotizó sin panel.")).toBeTruthy();
+    expect(screen.queryByLabelText("Panel")).toBeNull();
+  });
+
   it("dice con qué se leyó el boceto: IA, DXF o geometría del PDF", async () => {
     await abrirConfirmacion();
     expect(screen.getByText(/leído con IA/)).toBeTruthy();
-    // Sin panel no hay kWp, y dice de dónde saldrían
-    expect(screen.getByText("Sin kWp: el proyecto no tiene panel configurado. La potencia es paneles × Wp del panel.")).toBeTruthy();
     cleanup();
     await abrirConfirmacion({ metodo: "pdf" });
     expect(screen.getByText(/leído de los trazos del PDF, sin IA/)).toBeTruthy();

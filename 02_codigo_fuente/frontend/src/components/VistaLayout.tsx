@@ -10,14 +10,19 @@
  * lo largo de la fila, como en el plano de AutoCAD (revisión con
  * HEXtructure del 17 de noviembre de 2026).
  *
- * Colores: todos los bloques del mismo color; los no compactos (A lejos
- * de 3 × L) llevan además un borde ámbar punteado. Los caminos solo
+ * Colores: con `inversores` (Paso 3), cada bloque con el color del inversor
+ * al que va, como en el Paso 2, y la leyenda dice cuántos bloques y paneles
+ * van a cada uno; la letra del tipo va dentro del bloque. Sin `inversores`
+ * (confirmación, historial), todos del mismo color. Los no compactos (A
+ * lejos de 3 × L) llevan además un borde ámbar punteado. Los caminos solo
  * aparecen en proyectos que los tenían antes de la revisión.
  */
 
+import { LeyendaInversores, type InversorLeyenda } from "@/components/LeyendaInversores";
 import type { Punto } from "@/types/api";
 import { divisionesPaneles } from "@/utils/bloque";
 import { encuadre, marcas, pasoCuadricula } from "@/utils/geometria";
+import { colorInversor } from "@/utils/inversores";
 
 export interface BloqueDibujo {
   clave: number;
@@ -26,6 +31,8 @@ export interface BloqueDibujo {
   paneles_largo: number;
   paneles_ancho: number;
   en_proporcion: boolean;
+  /** Inversor al que va: 0 = Inversor 1. Solo se usa con `inversores`. */
+  inversor?: number;
 }
 
 interface Props {
@@ -38,6 +45,8 @@ interface Props {
   orientacionNorte: number | null;
   /** Atenúa los bloques cuando el layout ya no corresponde a los datos */
   desactualizado?: boolean;
+  /** Con esto, los bloques se pintan por inversor y la leyenda los cuenta */
+  inversores?: InversorLeyenda[];
 }
 
 const puntos = (vertices: Punto[]) => vertices.map(([x, y]) => `${x},${y}`).join(" ");
@@ -58,7 +67,13 @@ function ladoMenor(vertices: Punto[]): number {
 
 const CLASE_BLOQUE = "fill-sky-600/80 stroke-sky-300";
 
-export function VistaLayout({ terreno, caminos, caminosGuia, bloques, orientacionNorte, desactualizado }: Props) {
+export function VistaLayout({ terreno, caminos, caminosGuia, bloques, orientacionNorte, desactualizado, inversores }: Props) {
+  const porInversor = (inversores?.length ?? 0) > 0;
+  const clase = (b: BloqueDibujo) => {
+    if (!porInversor) return CLASE_BLOQUE;
+    const color = colorInversor(b.inversor ?? 0);
+    return `${color.relleno} ${color.borde}`;
+  };
   const lim = encuadre([...terreno, ...caminos.flat()], { ancho: 1, alto: 1 });
   const ancho = lim.maxX - lim.minX;
   const alto = lim.maxY - lim.minY;
@@ -98,12 +113,13 @@ export function VistaLayout({ terreno, caminos, caminosGuia, bloques, orientacio
               <polygon
                 key={b.clave}
                 points={puntos(b.vertices)}
-                className={CLASE_BLOQUE}
+                className={clase(b)}
                 strokeWidth={1}
                 vectorEffect="non-scaling-stroke"
               >
                 <title>
                   {`Bloque ${b.tipo} · ${b.paneles_largo} × ${b.paneles_ancho} = ${b.paneles_largo * b.paneles_ancho} paneles`}
+                  {porInversor ? ` · Inversor ${(b.inversor ?? 0) + 1}` : ""}
                   {b.en_proporcion ? " · compacto" : " · no compacto"}
                 </title>
               </polygon>
@@ -152,9 +168,13 @@ export function VistaLayout({ terreno, caminos, caminosGuia, bloques, orientacio
       </div>
 
       <div className="pointer-events-none absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-x-3 gap-y-1 rounded-md bg-superficie/90 px-3 py-1.5 text-xs text-acero-600 shadow-sm">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-sm bg-sky-600" /> Bloque
-        </span>
+        {porInversor ? (
+          <LeyendaInversores inversores={inversores ?? []} />
+        ) : (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-3 w-3 rounded-sm bg-sky-600" /> Bloque
+          </span>
+        )}
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-sm border-2 border-dashed border-amber-400" /> No compacto
         </span>
