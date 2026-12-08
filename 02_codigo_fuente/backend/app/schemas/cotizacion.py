@@ -108,6 +108,49 @@ class CondicionesProforma(BaseModel):
         return pagos
 
 
+class CotizacionCondicionesEditar(BaseModel):
+    """
+    Corrige las condiciones de una cotización ya emitida, mientras no se
+    haya enviado al cliente (ver `enviada_at` en models/cotizacion.py).
+
+    A diferencia de `CondicionesProforma` (al confirmar, donde lo que no
+    se manda usa el valor de `settings`), acá lo que no se manda queda
+    igual: es una edición parcial, no una que vuelva a los valores por
+    defecto. `logistica_monto`, si se manda, cambia el precio unitario
+    de la línea LOG ya emitida (recalcula subtotal/IVA/total); si la
+    cotización no tiene línea LOG, se rechaza (no hay dónde guardarlo).
+    """
+
+    plazo_dias: int | None = Field(default=None, ge=1)
+    validez_dias: int | None = Field(default=None, ge=1)
+    garantia_anios: int | None = Field(default=None, ge=1)
+    logistica_monto: Decimal | None = Field(default=None, ge=0)
+    pagos: list[TramoPago] | None = Field(default=None, min_length=1)
+
+    @field_validator("pagos")
+    @classmethod
+    def validar_forma_de_pago(cls, pagos: list["TramoPago"] | None) -> list["TramoPago"] | None:
+        if pagos is not None:
+            suma = sum((tramo.porcentaje for tramo in pagos), start=Decimal("0"))
+            if suma != 100:
+                partes = " + ".join(f"{t.nombre} {t.porcentaje}" for t in pagos)
+                raise ValueError(f"Los porcentajes de la forma de pago deben sumar 100 ({partes} = {suma})")
+        return pagos
+
+
+class MaterialCotizadoAgregar(BaseModel):
+    """
+    Agrega un material que calc-service no produjo (ej. un repuesto o un
+    cargo puntual) a una cotización ya emitida, mientras no se haya
+    enviado. Se cotiza a su precio vigente; 404 si el material no existe
+    o no tiene precio vigente, 409 si ya está en la cotización — para
+    cambiar una cantidad ya puesta no es este endpoint.
+    """
+
+    material_id: int = Field(gt=0)
+    cantidad: int = Field(gt=0)
+
+
 class CotizacionCrear(BaseModel):
     # Nullable a propósito, igual que en el modelo: permite cotizar a un
     # cliente que todavía no está en el catálogo (RF-12). Si se manda
@@ -214,6 +257,8 @@ class CotizacionDetalleLeer(BaseModel):
     id: int
     numero_proforma: str | None
     estado: EstadoCotizacion
+    # null: todavía se puede editar (condiciones, materiales). Ver enviar_cotizacion().
+    enviada_at: datetime | None
 
     cliente_id: int | None
     cliente_nombre: str

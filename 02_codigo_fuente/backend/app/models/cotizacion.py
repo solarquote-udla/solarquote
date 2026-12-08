@@ -125,6 +125,12 @@ class Cotizacion(Base):
     # tiene potencia (una cotización al vuelo, sin layout).
     precio_wp: Mapped[Decimal | None] = mapped_column(Numeric(10, 4), nullable=True)
 
+    # Se marca cuando se envía al cliente (correo o WhatsApp, desde la
+    # pantalla). Mientras sea null, las condiciones y los materiales de la
+    # cotización se pueden editar (ver services/cotizacion.py); en cuanto
+    # se envía, queda fija — el cliente ya la tiene en esa versión.
+    enviada_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     estado: Mapped[EstadoCotizacion] = mapped_column(
         SAEnum(EstadoCotizacion, name="estado_cotizacion", values_callable=lambda e: [i.value for i in e]),
         default=EstadoCotizacion.COTIZADA,
