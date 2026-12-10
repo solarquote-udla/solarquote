@@ -110,6 +110,25 @@ def test_rechaza_l_impar():
     assert respuesta.status_code == 422
 
 
+def test_rechaza_l_a_bloques_fuera_de_rango():
+    """
+    Sin tope, un L/A/B escrito a mano con un dígito de más multiplica la
+    cantidad de cada material hasta reventar más adelante, en el backend
+    (NumericValueOutOfRange al persistir subtotal/iva_monto/total).
+    """
+    casos = [
+        {"paneles_largo": 1002, "paneles_ancho": 2, "bloques": 1},
+        {"paneles_largo": 2, "paneles_ancho": 1001, "bloques": 1},
+        {"paneles_largo": 2, "paneles_ancho": 2, "bloques": 10_001},
+    ]
+    for item in casos:
+        respuesta = client.post(
+            "/api/cotizacion/calcular",
+            json={"items": [item], "precios": PRECIOS, "iva_porcentaje": "15"},
+        )
+        assert respuesta.status_code == 422
+
+
 def test_rechaza_lista_de_items_vacia():
     respuesta = client.post(
         "/api/cotizacion/calcular",

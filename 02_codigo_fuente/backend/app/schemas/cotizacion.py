@@ -30,12 +30,21 @@ from app.models.cotizacion import EstadoCotizacion
 MAXIMO_CANTIDAD_MATERIAL = 1_000_000
 
 
+#  Sin tope, un L/A/B escrito a mano con un dígito de más multiplica la
+# cantidad de cada material hasta reventar el INSERT (NumericValueOutOfRange
+# en subtotal/iva_monto/total, Numeric(12,2)) con un 500 en vez de un 422.
+# Generoso a propósito: ninguna planta real tiene un bloque de miles de
+# paneles por lado, ni decenas de miles de bloques idénticos.
+MAXIMO_PANELES_POR_LADO = 1_000
+MAXIMO_BLOQUES = 10_000
+
+
 class ItemCalculoEntrada(BaseModel):
     """Un bloque de estructura: L (paneles en el largo, par), A (paneles en el ancho), B (bloques)."""
 
-    paneles_largo: int = Field(gt=0, description="L: paneles en el largo (número par)")
-    paneles_ancho: int = Field(gt=0, description="A: paneles en el ancho")
-    bloques: int = Field(gt=0, description="B: número de bloques iguales")
+    paneles_largo: int = Field(gt=0, le=MAXIMO_PANELES_POR_LADO, description="L: paneles en el largo (número par)")
+    paneles_ancho: int = Field(gt=0, le=MAXIMO_PANELES_POR_LADO, description="A: paneles en el ancho")
+    bloques: int = Field(gt=0, le=MAXIMO_BLOQUES, description="B: número de bloques iguales")
 
     @field_validator("paneles_largo")
     @classmethod

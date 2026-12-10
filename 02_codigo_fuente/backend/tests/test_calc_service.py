@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.config import settings
-from app.schemas.cotizacion import ItemCalculoEntrada
+from app.schemas.cotizacion import MAXIMO_BLOQUES, MAXIMO_PANELES_POR_LADO, ItemCalculoEntrada
 from app.services.calc_service import CalcServiceError, calcular_via_calc_service
 
 ITEMS = [ItemCalculoEntrada(paneles_largo=4, paneles_ancho=3, bloques=1)]
@@ -93,3 +93,24 @@ def test_lanza_calc_service_error_si_la_respuesta_no_es_200(monkeypatch: pytest.
 def test_item_calculo_entrada_rechaza_l_impar() -> None:
     with pytest.raises(ValidationError, match="número par"):
         ItemCalculoEntrada(paneles_largo=3, paneles_ancho=2, bloques=1)
+
+
+def test_item_calculo_entrada_rechaza_l_a_fuera_de_rango() -> None:
+    """
+    Sin tope, un L/A escrito a mano con un dígito de más multiplica la
+    cantidad de cada material hasta reventar el INSERT de la cotización
+    (NumericValueOutOfRange en subtotal/iva_monto/total) con un 500 en
+    vez de un 422.
+    """
+    with pytest.raises(ValidationError):
+        ItemCalculoEntrada(paneles_largo=MAXIMO_PANELES_POR_LADO + 2, paneles_ancho=2, bloques=1)
+    with pytest.raises(ValidationError):
+        ItemCalculoEntrada(paneles_largo=2, paneles_ancho=MAXIMO_PANELES_POR_LADO + 1, bloques=1)
+    # Los límites en sí no se rechazan
+    ItemCalculoEntrada(paneles_largo=MAXIMO_PANELES_POR_LADO, paneles_ancho=MAXIMO_PANELES_POR_LADO, bloques=1)
+
+
+def test_item_calculo_entrada_rechaza_bloques_fuera_de_rango() -> None:
+    with pytest.raises(ValidationError):
+        ItemCalculoEntrada(paneles_largo=2, paneles_ancho=2, bloques=MAXIMO_BLOQUES + 1)
+    ItemCalculoEntrada(paneles_largo=2, paneles_ancho=2, bloques=MAXIMO_BLOQUES)
