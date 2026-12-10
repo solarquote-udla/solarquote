@@ -116,7 +116,8 @@ describe("Paso 2: errores junto al campo", () => {
     await guardar();
     expect(errorDe(campo(/^Marca/))).toBe("Escribe la marca.");
     expect(errorDe(campo(/^Potencia\(Wp\)/))).toBe("Obligatorio.");
-    expect(screen.getByText("Revisa los campos marcados en rojo.")).toBeTruthy();
+    // Sin aviso general: el error va junto a cada campo (revisión del 9 de diciembre)
+    expect(screen.queryByText("Revisa los campos marcados en rojo.")).toBeNull();
     expect(equipo.guardarEquipo).not.toHaveBeenCalled();
   });
 

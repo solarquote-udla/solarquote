@@ -4,6 +4,8 @@ Condiciones de la proforma desde la confirmación (acuerdo con Santi del
 editadas que llegan a la cotización por la API del Paso 3.
 """
 
+import pytest
+
 from app.core.config import settings
 from app.core.permisos import Permiso
 from tests.fabricas import crear_usuario, perfil_personalizado
@@ -55,3 +57,15 @@ def test_forma_de_pago_que_no_suma_100_se_rechaza(api, h, listo, calc):  # noqa:
 
     assert r.status_code == 422
     assert r.json()["detail"][0]["loc"][-1] == "pagos"
+
+
+@pytest.mark.parametrize(
+    ("campo", "valor"),
+    [("plazo_dias", 450), ("plazo_dias", -5), ("validez_dias", 181), ("garantia_anios", 26), ("garantia_anios", 0)],
+)
+def test_plazo_validez_y_garantia_fuera_de_rango_se_rechazan(api, h, listo, calc, campo, valor):  # noqa: F811
+    # Revisión del 9 de diciembre: se aceptaba un plazo de 450 días
+    r = cotizar(api, h, listo, acepta_fuera_de_proporcion=True, condiciones={campo: valor})
+
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["loc"][-1] == campo

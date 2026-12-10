@@ -31,25 +31,14 @@ export interface CondicionesPorDefecto {
   pagos: { nombre: string; porcentaje: string | number }[];
 }
 
-/** Formas de pago de las proformas reales (CT519 y CT521A). */
-export const PLANTILLAS_PAGO: { etiqueta: string; pagos: TramoFormulario[] }[] = [
-  {
-    etiqueta: "40 / 60",
-    pagos: [
-      { nombre: "Anticipo", porcentaje: "40" },
-      { nombre: "Entrega total", porcentaje: "60" },
-    ],
-  },
-  {
-    etiqueta: "30 / 25 / 25 / 20",
-    pagos: [
-      { nombre: "Anticipo", porcentaje: "30" },
-      { nombre: "Entrega parcial 1", porcentaje: "25" },
-      { nombre: "Entrega parcial 2", porcentaje: "25" },
-      { nombre: "Entrega parcial 3", porcentaje: "20" },
-    ],
-  },
-];
+/**
+ * Máximos de plazo, validez y garantía, iguales que en el backend
+ * (schemas/cotizacion.py). Revisión del 9 de diciembre: se aceptaba un
+ * plazo de 450 días.
+ */
+export const PLAZO_MAXIMO_DIAS = 365;
+export const VALIDEZ_MAXIMA_DIAS = 180;
+export const GARANTIA_MAXIMA_ANIOS = 25;
 
 const texto = (n: number | string) => String(Number(n));
 
@@ -71,10 +60,10 @@ export function sumaPagos(f: FormularioCondiciones): number {
   return Math.round(suma * 100) / 100;
 }
 
-function entero(valor: string, unidad: string): string | undefined {
+function entero(valor: string, unidad: string, maximo: number): string | undefined {
   const v = numero(valor);
   if (valor.trim() === "") return `Ingresa ${unidad}.`;
-  if (!Number.isInteger(v) || v < 1) return "Debe ser un número entero mayor que cero.";
+  if (!Number.isInteger(v) || v < 1 || v > maximo) return `Debe ser un número entero entre 1 y ${maximo}.`;
   return undefined;
 }
 
@@ -87,15 +76,15 @@ export function erroresCondiciones(f: FormularioCondiciones): Record<string, str
   const poner = (clave: string, mensaje: string | undefined) => {
     if (mensaje) errores[clave] = mensaje;
   };
-  poner("plazo", entero(f.plazo, "el plazo en días"));
-  poner("validez", entero(f.validez, "la validez en días"));
-  poner("garantia", entero(f.garantia, "la garantía en años"));
+  poner("plazo", entero(f.plazo, "el plazo en días", PLAZO_MAXIMO_DIAS));
+  poner("validez", entero(f.validez, "la validez en días", VALIDEZ_MAXIMA_DIAS));
+  poner("garantia", entero(f.garantia, "la garantía en años", GARANTIA_MAXIMA_ANIOS));
   const logistica = numero(f.logistica);
   if (f.logistica.trim() === "") errores.logistica = "Ingresa el monto (0 si no se cobra).";
   else if (!Number.isFinite(logistica) || logistica < 0) errores.logistica = "Debe ser un monto desde 0.";
   else if (Math.abs(logistica * 100 - Math.round(logistica * 100)) > 1e-6) errores.logistica = "Hasta dos decimales.";
 
-  if (f.pagos.length === 0) errores.pagos = "Agrega al menos un tramo de pago.";
+  if (f.pagos.length === 0) errores.pagos = "Agrega al menos un pago.";
   f.pagos.forEach((t, i) => {
     const nombre = t.nombre.trim();
     if (!nombre) errores[`pagos.${i}.nombre`] = "Escribe la etapa.";

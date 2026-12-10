@@ -68,6 +68,34 @@ describe("Paso 2: panel del catálogo", () => {
     expect(screen.getByText(/Datos de la ficha del panel/)).toBeTruthy();
   });
 
+  it("los datos del panel del catálogo no se editan; con ingreso manual quedan en blanco y se pueden escribir", async () => {
+    vi.mocked(paneles.listarPaneles).mockResolvedValue(CATALOGO);
+    paso2();
+    fireEvent.click((await screen.findByText(/Tiger Neo 3.0/)).closest("button") as HTMLElement);
+    const potencia = () => screen.getByLabelText(/^Potencia\(Wp\)/) as HTMLInputElement;
+    const largo = () => screen.getByLabelText(/^Largo/) as HTMLInputElement;
+    expect(potencia().disabled).toBe(true);
+    expect(largo().disabled).toBe(true);
+
+    fireEvent.click(screen.getByText("+ Ingresar manualmente"));
+    expect(potencia().disabled).toBe(false);
+    expect(potencia().value).toBe("");
+    // Escribir los mismos datos de un panel del catálogo no lo vuelve a bloquear
+    fireEvent.change(screen.getAllByLabelText(/^Marca/)[0], { target: { value: "Jinko Solar" } });
+    fireEvent.change(screen.getAllByLabelText(/^Modelo/)[0], { target: { value: "Tiger Neo 3.0 JKM670N-66QL6-BDV" } });
+    fireEvent.change(potencia(), { target: { value: "670" } });
+    expect(potencia().disabled).toBe(false);
+  });
+
+  it("dibuja un solo panel de referencia", async () => {
+    vi.mocked(paneles.listarPaneles).mockResolvedValue(CATALOGO);
+    paso2();
+    fireEvent.click((await within(await screen.findByRole("list", { name: "Paneles del catálogo" })).findByText(/Tiger Neo 3.0/)).closest("button") as HTMLElement);
+    const dibujo = screen.getByText("2278 × 1134 mm").closest("div")?.parentElement?.querySelector("svg");
+    expect(dibujo?.querySelectorAll("rect")).toHaveLength(1);
+    expect(dibujo?.querySelectorAll("line")).toHaveLength(0);
+  });
+
   it("sin coincidencias, invita a ingresarlo manualmente", async () => {
     vi.mocked(paneles.listarPaneles).mockResolvedValue(CATALOGO);
     paso2();

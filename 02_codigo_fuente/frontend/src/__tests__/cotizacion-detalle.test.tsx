@@ -2,7 +2,7 @@
  * Descarga de la proforma en Word y Excel (RF-07), desde el detalle de
  * la cotización.
  */
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { telefonoWhatsapp } from "@/utils/proforma";
@@ -10,7 +10,16 @@ import { CotizacionDetallePage } from "@/pages/CotizacionDetallePage";
 
 import { montar } from "./utilidades";
 
-const { obtenerCotizacion, obtenerProformaWord, obtenerProformaExcel } = vi.hoisted(() => {
+const {
+  obtenerCotizacion,
+  obtenerProformaWord,
+  obtenerProformaExcel,
+  editarCondicionesCotizacion,
+  editarCantidadMaterial,
+  agregarMaterialCotizacion,
+  quitarMaterialCotizacion,
+  marcarCotizacionEnviada,
+} = vi.hoisted(() => {
   const cotizacion = {
     id: 7,
     numero_proforma: "CT-130-2026",
@@ -35,6 +44,7 @@ const { obtenerCotizacion, obtenerProformaWord, obtenerProformaExcel } = vi.hois
         nombre: "Tornillo M8",
         unidad: "unidad",
         cantidad: 400,
+        cantidad_calculada: 400,
         precio_unitario: "0.35",
       },
     ],
@@ -43,6 +53,11 @@ const { obtenerCotizacion, obtenerProformaWord, obtenerProformaExcel } = vi.hois
     obtenerCotizacion: vi.fn(async () => cotizacion),
     obtenerProformaWord: vi.fn(async () => new Blob(["word"])),
     obtenerProformaExcel: vi.fn(async () => new Blob(["excel"])),
+    editarCondicionesCotizacion: vi.fn(),
+    editarCantidadMaterial: vi.fn(),
+    agregarMaterialCotizacion: vi.fn(),
+    quitarMaterialCotizacion: vi.fn(),
+    marcarCotizacionEnviada: vi.fn(),
   };
 });
 
@@ -61,8 +76,24 @@ vi.mock("@/services/planta", () => ({
 
 vi.mock("@/services/cotizaciones", async () => {
   const real = await vi.importActual<typeof import("@/services/cotizaciones")>("@/services/cotizaciones");
-  return { ...real, obtenerCotizacion, obtenerProformaWord, obtenerProformaExcel };
+  return {
+    ...real,
+    obtenerCotizacion,
+    obtenerProformaWord,
+    obtenerProformaExcel,
+    editarCondicionesCotizacion,
+    editarCantidadMaterial,
+    agregarMaterialCotizacion,
+    quitarMaterialCotizacion,
+    marcarCotizacionEnviada,
+  };
 });
+vi.mock("@/services/materiales", () => ({
+  listarMateriales: vi.fn(async () => [
+    { id: 9, codigo: "PERNO", nombre: "Perno extra", unidad: "u", activo: true, precio_vigente: "0.50", vigente_desde: null },
+    { id: 1, codigo: "TORNILLO_M8", nombre: "Tornillo M8", unidad: "unidad", activo: true, precio_vigente: "0.35", vigente_desde: null },
+  ]),
+}));
 
 /** Lo que un clic en el enlace de descarga habría guardado. */
 function espiarDescargas(): string[] {
@@ -78,6 +109,23 @@ function espiarDescargas(): string[] {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+describe("Volver desde la cotización (revisión del 9 de diciembre)", () => {
+  it("vuelve a la pantalla anterior, por ejemplo la confirmación del proyecto", async () => {
+    const { router } = montar(<CotizacionDetallePage />, "/generar/5/confirmacion", ["/cotizaciones/:cotizacionId"]);
+    await act(async () => {
+      await router.navigate("/cotizaciones/7");
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "← Volver" }));
+    expect(await screen.findByText("CONFIRMACION")).toBeTruthy();
+  });
+
+  it("abierta directo, vuelve al historial", async () => {
+    montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
+    fireEvent.click(await screen.findByRole("button", { name: "← Volver" }));
+    expect(await screen.findByText("HISTORIAL")).toBeTruthy();
+  });
 });
 
 describe("Descarga de la proforma (RF-07)", () => {
@@ -188,5 +236,106 @@ describe('Botón "Enviar cotización" (idea de Anita, 25 de noviembre)', () => {
     const whatsapp = screen.getByText("Enviar por WhatsApp") as HTMLAnchorElement;
     expect(whatsapp.getAttribute("href")).toBeNull();
     expect(whatsapp.getAttribute("title")).toMatch(/No se reconoce el país del teléfono del cliente/);
+  });
+});
+
+describe("Corregir la cotización antes de enviarla (pedido de Joseph del 7 de diciembre)", () => {
+  const abrir = async () => {
+    montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
+    await screen.findByText("SolarAndes Instalaciones");
+  };
+  const conCondiciones = async () => ({
+    ...(await obtenerCotizacion()),
+    plazo_dias: 30,
+    validez_dias: 15,
+    garantia_anios: 10,
+    pagos: [{ nombre: "Anticipo", porcentaje: "100" }],
+  });
+
+  it("corrige una cantidad y muestra la de la fórmula", async () => {
+    const base = await obtenerCotizacion();
+    editarCantidadMaterial.mockResolvedValueOnce({
+      ...base,
+      materiales: [{ ...base.materiales[0], cantidad: 349, cantidad_calculada: 400 }],
+    } as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    fireEvent.change(screen.getByLabelText("Cantidad de TORNILLO_M8"), { target: { value: "349" } });
+    expect(screen.getByText("fórmula: 400")).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
+    expect(editarCantidadMaterial).toHaveBeenCalledWith(7, 1, 349);
+    expect(editarCondicionesCotizacion).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Cotización corregida/)).toBeTruthy();
+    // Ya fuera de la edición, la tabla dice de dónde se apartó
+    expect(screen.getByText("349")).toBeTruthy();
+    expect(screen.getByText("fórmula: 400")).toBeTruthy();
+  });
+
+  it("manda solo las condiciones que cambiaron", async () => {
+    const cotizacion = await conCondiciones();
+    obtenerCotizacion.mockResolvedValueOnce(cotizacion as never);
+    editarCondicionesCotizacion.mockResolvedValueOnce({ ...cotizacion, plazo_dias: 45 } as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    fireEvent.change(screen.getByLabelText(/^Plazo/), { target: { value: "45" } });
+    await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
+    expect(editarCondicionesCotizacion).toHaveBeenCalledWith(7, { plazo_dias: 45 });
+  });
+
+  it("agrega un material del catálogo y no ofrece los que ya están", async () => {
+    agregarMaterialCotizacion.mockResolvedValueOnce((await obtenerCotizacion()) as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    const selector = (await screen.findByLabelText("Agregar material")) as HTMLSelectElement;
+    expect(within(selector).queryByText(/TORNILLO_M8/)).toBeNull();
+    fireEvent.change(selector, { target: { value: "9" } });
+    fireEvent.change(screen.getByLabelText("Cantidad"), { target: { value: "10" } });
+    fireEvent.click(screen.getByText("+ Agregar"));
+    expect(screen.getByText("nuevo")).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
+    expect(agregarMaterialCotizacion).toHaveBeenCalledWith(7, 9, 10);
+  });
+
+  it("solo los agregados a mano se pueden quitar", async () => {
+    const base = await obtenerCotizacion();
+    const conManual = {
+      ...base,
+      materiales: [
+        ...base.materiales,
+        { material_id: 9, codigo: "PERNO", nombre: "Perno extra", unidad: "u", cantidad: 10, cantidad_calculada: null, precio_unitario: "0.50" },
+      ],
+    };
+    obtenerCotizacion.mockResolvedValueOnce(conManual as never);
+    quitarMaterialCotizacion.mockResolvedValueOnce(base as never);
+    await abrir();
+    expect(screen.getByText("agregado a mano")).toBeTruthy();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    // Un solo "Quitar": el del agregado a mano
+    expect(screen.getAllByText("Quitar")).toHaveLength(1);
+    fireEvent.click(screen.getByText("Quitar"));
+    await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
+    expect(quitarMaterialCotizacion).toHaveBeenCalledWith(7, 9);
+  });
+
+  it("enviar por WhatsApp se confirma, marca la cotización como enviada y ya no se edita", async () => {
+    const abrirVentana = vi.spyOn(window, "open").mockReturnValue(null);
+    const base = await obtenerCotizacion();
+    marcarCotizacionEnviada.mockResolvedValueOnce({ ...base, enviada_at: "2026-12-08T15:00:00Z" } as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
+    const dialogo = screen.getByRole("alertdialog", { name: "¿Enviar la cotización?" });
+    await act(async () => fireEvent.click(within(dialogo).getByText("Enviar por WhatsApp")));
+    expect(abrirVentana).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/wa\.me\/593991234567/), "_blank", "noreferrer");
+    expect(marcarCotizacionEnviada).toHaveBeenCalledWith(7);
+    expect(await screen.findByText(/Enviada el .*: ya no se puede corregir\./)).toBeTruthy();
+    expect(screen.queryByText("Editar cotización")).toBeNull();
+  });
+
+  it("cancelar el envío no marca nada", async () => {
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByText("Cancelar"));
+    expect(marcarCotizacionEnviada).not.toHaveBeenCalled();
+    expect(screen.getByText("Editar cotización")).toBeTruthy();
   });
 });
