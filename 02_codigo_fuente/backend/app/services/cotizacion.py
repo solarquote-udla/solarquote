@@ -9,9 +9,9 @@ ese momento — es un snapshot, no se recalcula después.
 """
 
 from datetime import date, datetime, time
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import or_
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
@@ -22,11 +22,21 @@ from app.models.cotizacion import Cotizacion, EstadoCotizacion, ItemCotizacion, 
 from app.models.material import Material
 from app.models.proyecto import Proyecto
 from app.models.usuario import Usuario
-from app.schemas.cotizacion import CondicionesProforma, CotizacionCrear, ItemCalculoEntrada, ResultadoCalculoCotizacion
+from app.schemas.cotizacion import (
+    CondicionesProforma,
+    CotizacionCondicionesEditar,
+    CotizacionCrear,
+    ItemCalculoEntrada,
+    MaterialCotizadoAgregar,
+    MaterialCotizadoCantidadEditar,
+    ResultadoCalculoCotizacion,
+)
 from app.services.calc_service import calcular_via_calc_service
-from app.services.material import CODIGOS_FORMULA, obtener_precios_vigentes
+from app.services.material import CODIGOS_FORMULA, obtener_material, obtener_precios_vigentes
 from app.services.proforma import siguiente_numero_proforma
 from app.services.proyecto import ClienteNoDisponible, avanzar_a_cotizado
+
+CENTAVOS = Decimal("0.01")
 
 # Cantidad fija de logística por cotización (SQ-76): no escala con L/A/B.
 # El monto ya no sale del precio del catálogo (acuerdo con Santi, 27 de
@@ -37,6 +47,38 @@ CANTIDAD_LOGISTICA = 1
 
 class ProyectoNoDisponible(ValueError):
     """El proyecto indicado no existe."""
+
+
+class CotizacionNoEncontrada(ValueError):
+    """No existe una cotización con ese id."""
+
+
+class CotizacionNoEditable(ValueError):
+    """Ya se despachó o ya se envió al cliente: no se puede corregir."""
+
+
+class MaterialNoEncontrado(ValueError):
+    """No existe un material con ese id."""
+
+
+class MaterialSinPrecioVigente(ValueError):
+    """El material existe pero está inactivo, o no tiene un precio vigente."""
+
+
+class MaterialYaAgregado(ValueError):
+    """Ese material ya está en la cotización; esto no edita una cantidad ya puesta."""
+
+
+class LineaLogisticaFaltante(ValueError):
+    """La cotización no tiene una línea de logística (material LOG) para corregirle el monto."""
+
+
+class MaterialNoEstaEnCotizacion(ValueError):
+    """Ese material no es una línea de esta cotización (para corregir su cantidad o quitarlo)."""
+
+
+class MaterialNoEliminable(ValueError):
+    """La línea viene de la fórmula (o es un cargo fijo, como LOG): se corrige la cantidad, no se quita."""
 
 
 def tramos_pago_por_defecto() -> list[tuple[str, Decimal]]:
@@ -177,6 +219,7 @@ def crear_cotizacion(
             MaterialCotizado(
                 material_id=material_id_por_codigo[codigo],
                 cantidad=cantidad,
+                cantidad_calculada=cantidad,
                 precio_unitario=precios[codigo],
             )
             for codigo, cantidad in resultado.cantidades_totales.items()
@@ -191,6 +234,188 @@ def crear_cotizacion(
     db.refresh(cotizacion)
 
     return cotizacion, resultado
+
+
+# ─── Edición mientras no se haya enviado (pedido de Joseph, 7 de diciembre) ──
+#
+# Mientras una cotización esté en estado "cotizada" y no se haya enviado
+# al cliente (`enviada_at`), sus condiciones (plazo, validez, garantía,
+# forma de pago, logística) y sus materiales se pueden corregir: todavía
+# nadie la tiene en mano. En cuanto se envía, o se despacha, queda fija
+# — es un documento comercial que el cliente ya vio.
+#
+# Por ahora NO se pueden editar los ítems (L, A, B): eso implica volver a
+# llamar a calc-service con los precios vigentes de hoy y decidir qué
+# pasa con los materiales que no vienen de la fórmula (los que agrega
+# este mismo módulo) y con potencia_kwp/total_paneles (que no siempre se
+# pueden recalcular: una cotización al vuelo no guarda el panel). Queda
+# para una revisión aparte.
+
+
+def _redondear(monto: Decimal) -> Decimal:
+    return monto.quantize(CENTAVOS, rounding=ROUND_HALF_UP)
+
+
+def _bloquear_cotizacion(db: Session, cotizacion_id: int) -> Cotizacion:
+    """Bloquea la fila hasta el commit: dos ediciones simultáneas se ordenan en vez de pisarse."""
+    cotizacion = db.scalar(
+        select(Cotizacion)
+        .where(Cotizacion.id == cotizacion_id)
+        .with_for_update(of=Cotizacion)
+        .execution_options(populate_existing=True)
+    )
+    if cotizacion is None:
+        raise CotizacionNoEncontrada(f"No existe la cotización {cotizacion_id}")
+    return cotizacion
+
+
+def _verificar_editable(cotizacion: Cotizacion) -> None:
+    proforma = cotizacion.numero_proforma or cotizacion.id
+    if cotizacion.enviada_at is not None:
+        raise CotizacionNoEditable(f"La propuesta {proforma} ya se envió al cliente: no se puede corregir.")
+    if cotizacion.estado != EstadoCotizacion.COTIZADA:
+        raise CotizacionNoEditable(f"La propuesta {proforma} ya está {cotizacion.estado.value}: no se puede corregir.")
+
+
+def _recalcular_montos(cotizacion: Cotizacion) -> None:
+    """subtotal/iva_monto/total a partir de `cotizacion.materiales`, igual que calc-service (`_redondear` == su `_redondear`)."""
+    subtotal = sum((m.cantidad * m.precio_unitario for m in cotizacion.materiales), start=Decimal("0"))
+    iva_monto = subtotal * (cotizacion.iva_porcentaje or settings.IVA_PORCENTAJE) / Decimal("100")
+    cotizacion.subtotal = _redondear(subtotal)
+    cotizacion.iva_monto = _redondear(iva_monto)
+    cotizacion.total = _redondear(subtotal + iva_monto)
+    if cotizacion.potencia_kwp:
+        cotizacion.precio_wp = (cotizacion.subtotal / (cotizacion.potencia_kwp * 1000)).quantize(Decimal("0.0001"))
+
+
+def editar_condiciones(db: Session, cotizacion_id: int, datos: CotizacionCondicionesEditar) -> Cotizacion:
+    """Edición parcial: un campo que no se manda queda como estaba (a diferencia de al confirmar)."""
+    cotizacion = _bloquear_cotizacion(db, cotizacion_id)
+    _verificar_editable(cotizacion)
+
+    cambios = datos.model_dump(exclude_unset=True, exclude={"logistica_monto", "pagos"})
+    for campo, valor in cambios.items():
+        setattr(cotizacion, campo, valor)
+
+    if "pagos" in datos.model_fields_set and datos.pagos is not None:
+        for tramo in list(cotizacion.pagos):
+            db.delete(tramo)
+        db.flush()
+        cotizacion.pagos = [
+            TramoPagoCotizacion(orden=orden, nombre=tramo.nombre, porcentaje=tramo.porcentaje)
+            for orden, tramo in enumerate(datos.pagos)
+        ]
+
+    if "logistica_monto" in datos.model_fields_set and datos.logistica_monto is not None:
+        linea_log = next((m for m in cotizacion.materiales if m.material.codigo == CODIGO_LOGISTICA), None)
+        if linea_log is None:
+            raise LineaLogisticaFaltante(
+                f"La propuesta {cotizacion.numero_proforma or cotizacion.id} no tiene línea de logística para corregir."
+            )
+        linea_log.precio_unitario = datos.logistica_monto
+        _recalcular_montos(cotizacion)
+
+    db.commit()
+    db.refresh(cotizacion)
+    return cotizacion
+
+
+def agregar_material(db: Session, cotizacion_id: int, datos: MaterialCotizadoAgregar) -> Cotizacion:
+    cotizacion = _bloquear_cotizacion(db, cotizacion_id)
+    _verificar_editable(cotizacion)
+
+    if any(m.material_id == datos.material_id for m in cotizacion.materiales):
+        raise MaterialYaAgregado(
+            f"El material {datos.material_id} ya está en la propuesta {cotizacion.numero_proforma or cotizacion.id}."
+        )
+
+    encontrado = obtener_material(db, datos.material_id)
+    if encontrado is None:
+        raise MaterialNoEncontrado(f"No existe el material {datos.material_id}.")
+    material, precio = encontrado
+    if not material.activo or precio is None:
+        raise MaterialSinPrecioVigente(f"El material {material.codigo} no tiene un precio vigente.")
+
+    cotizacion.materiales.append(
+        MaterialCotizado(
+            material_id=material.id,
+            cantidad=datos.cantidad,
+            cantidad_calculada=None,  # agregado a mano: no hay cantidad de fórmula para comparar
+            precio_unitario=precio.precio,
+        )
+    )
+    db.flush()
+    _recalcular_montos(cotizacion)
+
+    db.commit()
+    db.refresh(cotizacion)
+    return cotizacion
+
+
+def _linea_material(cotizacion: Cotizacion, material_id: int) -> MaterialCotizado:
+    for linea in cotizacion.materiales:
+        if linea.material_id == material_id:
+            return linea
+    raise MaterialNoEstaEnCotizacion(
+        f"El material {material_id} no está en la propuesta {cotizacion.numero_proforma or cotizacion.id}."
+    )
+
+
+def editar_cantidad_material(
+    db: Session, cotizacion_id: int, material_id: int, datos: MaterialCotizadoCantidadEditar
+) -> Cotizacion:
+    """
+    Corrige la cantidad de una línea ya puesta (de la fórmula o agregada a
+    mano) — ej. SOP_V_E en 349 en vez de los 348 que dio la fórmula.
+    `cantidad_calculada` no se toca: sigue siendo la de la fórmula, para
+    poder mostrar "349 (fórmula: 348)".
+    """
+    cotizacion = _bloquear_cotizacion(db, cotizacion_id)
+    _verificar_editable(cotizacion)
+    linea = _linea_material(cotizacion, material_id)
+
+    linea.cantidad = datos.cantidad
+    db.flush()
+    _recalcular_montos(cotizacion)
+
+    db.commit()
+    db.refresh(cotizacion)
+    return cotizacion
+
+
+def quitar_material(db: Session, cotizacion_id: int, material_id: int) -> Cotizacion:
+    """Quita una línea agregada a mano (por si se agregó por error). Las de la fórmula no se quitan, se corrigen."""
+    cotizacion = _bloquear_cotizacion(db, cotizacion_id)
+    _verificar_editable(cotizacion)
+    linea = _linea_material(cotizacion, material_id)
+
+    if linea.cantidad_calculada is not None:
+        raise MaterialNoEliminable(
+            f"El material {material_id} viene de la fórmula: se puede corregir la cantidad, pero no quitarlo."
+        )
+
+    cotizacion.materiales.remove(linea)
+    db.flush()
+    _recalcular_montos(cotizacion)
+
+    db.commit()
+    db.refresh(cotizacion)
+    return cotizacion
+
+
+def marcar_enviada(db: Session, cotizacion_id: int) -> Cotizacion:
+    """
+    La pantalla la llama cuando el usuario usa "Enviar por correo" o "Enviar
+    por WhatsApp". Idempotente: si ya estaba marcada, no la vuelve a tocar
+    (no pisa la fecha del primer envío) ni exige que siga en "cotizada" —
+    tiene sentido marcarla aunque ya se haya despachado.
+    """
+    cotizacion = _bloquear_cotizacion(db, cotizacion_id)
+    if cotizacion.enviada_at is None:
+        cotizacion.enviada_at = datetime.now(ZONA_ECUADOR)
+        db.commit()
+        db.refresh(cotizacion)
+    return cotizacion
 
 
 # ─── Historial (RF-10) ───────────────────────────────────────────────
