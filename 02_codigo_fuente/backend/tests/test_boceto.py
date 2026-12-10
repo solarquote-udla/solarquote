@@ -137,7 +137,7 @@ def test_cargar_guarda_el_archivo_y_los_bloques(api, db, h, pid, ia):
     assert boceto["total_paneles"] == 2960
     assert boceto["advertencias"] == LECTURA["advertencias"]
     # Sin equipo: proporción con el panel de referencia y sin potencia
-    assert boceto["panel"] == {"largo_mm": 2278, "ancho_mm": 1134, "potencia_wp": None, "origen": "referencia"}
+    assert boceto["panel"] == {"largo_mm": 2278, "ancho_mm": 1134, "potencia_wp": None, "panel_id": None, "origen": "referencia"}
     assert boceto["potencia_kwp"] is None
     # 4 × 24 queda en proporción (2,99); 4 × 10 no (1,24)
     assert [b["en_proporcion"] for b in boceto["bloques"]] == [False, True]  # 4 × 24 no es compacto; 4 × 10 sí
@@ -164,7 +164,7 @@ def test_panel_propio_calcula_la_potencia_sin_equipo(api, db, h, pid, ia):
     r = elegir_panel(api, h, pid, panel_id)
     assert r.status_code == 200, r.text
     boceto = r.json()
-    assert boceto["panel"] == {"largo_mm": 2384, "ancho_mm": 1303, "potencia_wp": 720, "origen": "boceto"}
+    assert boceto["panel"] == {"largo_mm": 2384, "ancho_mm": 1303, "potencia_wp": 720, "panel_id": panel_id, "origen": "boceto"}
     assert boceto["potencia_kwp"] == round(2960 * 720 / 1000, 2)
 
 

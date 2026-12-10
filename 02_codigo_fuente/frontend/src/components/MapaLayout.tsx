@@ -13,13 +13,21 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useEffect, useMemo, useRef } from "react";
 
+import { LeyendaInversores, type InversorLeyenda } from "@/components/LeyendaInversores";
 import { ETIQUETAS_TIPO_CAMINO, TipoCamino, type Punto } from "@/types/api";
+import { colorInversor } from "@/utils/inversores";
 import { crearMapaSatelital } from "@/utils/mapaSatelital";
 import { aMapa, type Coordenadas } from "@/utils/terrenoMapa";
 
 export interface BloqueMapa {
   vertices: Punto[];
   en_proporcion: boolean;
+  /** Letra del tipo y paneles, para el texto al pasar el mouse */
+  tipo?: string;
+  paneles_largo?: number;
+  paneles_ancho?: number;
+  /** Inversor al que va: 0 = Inversor 1. Solo se usa con `inversores`. */
+  inversor?: number;
 }
 
 export interface CaminoMapa {
@@ -36,6 +44,8 @@ interface Props {
   terreno: Punto[];
   caminos: CaminoMapa[];
   bloques: BloqueMapa[];
+  /** Con esto, los bloques se pintan por inversor, como en el plano */
+  inversores?: InversorLeyenda[];
   alto?: string;
 }
 
@@ -44,7 +54,8 @@ const GRIS_CAMINO = "#cbd5e1";
 /** Mismo color de los bloques que el plano (sky-600). */
 const COLOR_BLOQUE = "#0284c7";
 
-export function MapaLayout({ ubicacion, orientacionNorte, terreno, caminos, bloques, alto = "h-[32rem]" }: Props) {
+export function MapaLayout({ ubicacion, orientacionNorte, terreno, caminos, bloques, inversores, alto = "h-[32rem]" }: Props) {
+  const porInversor = (inversores?.length ?? 0) > 0;
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const capaFija = useRef<L.LayerGroup | null>(null);
@@ -102,16 +113,22 @@ export function MapaLayout({ ubicacion, orientacionNorte, terreno, caminos, bloq
       L.polygon(c.vertices.map(aGeo), estilo).bindTooltip(etiqueta, { sticky: true }).addTo(capa);
     }
     for (const b of bloques) {
-      L.polygon(b.vertices.map(aGeo), {
+      const poligono = L.polygon(b.vertices.map(aGeo), {
         color: b.en_proporcion ? "#ffffff" : AMARILLO,
         weight: b.en_proporcion ? 0.5 : 1.5,
         dashArray: b.en_proporcion ? undefined : "4 3",
-        fillColor: COLOR_BLOQUE,
+        fillColor: porInversor ? colorInversor(b.inversor ?? 0).hex : COLOR_BLOQUE,
         fillOpacity: 0.85,
-        interactive: false,
-      }).addTo(capa);
+        interactive: b.tipo !== undefined,
+      });
+      // En el mapa la letra casi no se lee: va al pasar el mouse
+      if (b.tipo !== undefined) {
+        const medida = b.paneles_largo && b.paneles_ancho ? ` · ${b.paneles_largo} × ${b.paneles_ancho}` : "";
+        poligono.bindTooltip(`Bloque ${b.tipo}${medida}${porInversor ? ` · Inversor ${(b.inversor ?? 0) + 1}` : ""}`, { sticky: true });
+      }
+      poligono.addTo(capa);
     }
-  }, [conversion, terreno, caminos, bloques]);
+  }, [conversion, terreno, caminos, bloques, porInversor]);
 
   return (
     <div className="relative">
@@ -129,6 +146,11 @@ export function MapaLayout({ ubicacion, orientacionNorte, terreno, caminos, bloq
         <span className="text-xs font-bold leading-none">N</span>
         <span className="text-base leading-none">↑</span>
       </div>
+      {porInversor && (
+        <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex max-w-[calc(100%-1.5rem)] flex-wrap gap-x-3 gap-y-1 rounded-md bg-white/90 px-3 py-1.5 text-xs text-slate-700 shadow-sm">
+          <LeyendaInversores inversores={inversores ?? []} />
+        </div>
+      )}
     </div>
   );
 }

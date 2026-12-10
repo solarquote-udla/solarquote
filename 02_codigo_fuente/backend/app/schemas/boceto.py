@@ -66,6 +66,10 @@ class PanelReferencia(BaseModel):
     largo_mm: float
     ancho_mm: float
     potencia_wp: float | None
+    panel_id: int | None = Field(
+        default=None,
+        description="El panel del catálogo elegido para el boceto (solo con origen 'boceto'), para que la pantalla lo muestre elegido",
+    )
     origen: Literal["boceto", "equipo", "referencia"] = Field(
         description=(
             "'boceto' si el boceto tiene su propio panel del catálogo; si no, 'equipo' si el proyecto tiene"

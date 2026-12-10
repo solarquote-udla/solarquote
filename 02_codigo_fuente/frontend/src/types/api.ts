@@ -825,6 +825,8 @@ export interface Boceto {
     largo_mm: number;
     ancho_mm: number;
     potencia_wp: number | null;
+    /** El panel del catálogo elegido para el boceto (solo con origen "boceto") */
+    panel_id?: number | null;
     /** "boceto": panel propio, elegido del catálogo sin pasar por el equipo */
     origen: "boceto" | "equipo" | "referencia";
   };
