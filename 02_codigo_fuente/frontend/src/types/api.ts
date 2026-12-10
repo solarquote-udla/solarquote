@@ -702,6 +702,8 @@ export interface MaterialCotizado {
   nombre: string;
   unidad: string;
   cantidad: number;
+  /** Lo que dio la fórmula (o el cargo fijo, como LOG); null si se agregó a mano */
+  cantidad_calculada?: number | null;
   precio_unitario: string;
 }
 
@@ -710,6 +712,8 @@ export interface CotizacionDetalle {
   id: number;
   numero_proforma: string | null;
   estado: EstadoCotizacion;
+  /** null mientras no se haya enviado al cliente: hasta entonces se puede corregir */
+  enviada_at?: string | null;
 
   cliente_id: number | null;
   cliente_nombre: string;
