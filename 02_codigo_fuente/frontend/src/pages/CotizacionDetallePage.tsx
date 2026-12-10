@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { DialogoConfirmar } from "@/components/DialogoConfirmar";
 import { EdicionCotizacion } from "@/components/EdicionCotizacion";
@@ -48,6 +48,9 @@ export function CotizacionDetallePage() {
   const { cotizacionId } = useParams();
   const location = useLocation();
   const volverA = (location.state as EstadoNavegacion | null)?.volverA ?? "/historial?vista=cotizaciones";
+  const navegar = useNavigate();
+  // Vuelve a la pantalla de antes (la confirmación del proyecto, el historial...); si se abrió directo, al historial
+  const volver = () => void (location.key !== "default" ? navegar(-1) : navegar(volverA));
   const [cotizacion, setCotizacion] = useState<CotizacionDetalle | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -144,6 +147,10 @@ export function CotizacionDetallePage() {
   return (
     <div className="mx-auto max-w-4xl">
       <nav className="text-sm text-acero-500">
+        <button type="button" onClick={volver} className="hover:text-solar-700 hover:underline">
+          ← Volver
+        </button>
+        <span className="mx-2">·</span>
         <Link to={volverA} className="hover:text-solar-700 hover:underline">
           Historial
         </Link>

@@ -63,11 +63,11 @@ const campo = (nombre: string) => screen.getByLabelText(nombre) as HTMLInputElem
 const generar = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Generar layout" })));
 
 describe("Paso 3: dos pasillos", () => {
-  it("parten en 2 m y cada uno se envía con su nombre de la API", async () => {
+  it("parten en 1,5 m, como en las proformas de HEXtructure, y cada uno se envía con su nombre de la API", async () => {
     paso3();
     await screen.findByLabelText("Pasillo entre columnas (m)");
-    expect(campo("Pasillo entre columnas (m)").value).toBe("2");
-    expect(campo("Pasillo dentro de la columna (m)").value).toBe("2");
+    expect(campo("Pasillo entre columnas (m)").value).toBe("1,5");
+    expect(campo("Pasillo dentro de la columna (m)").value).toBe("1,5");
 
     fireEvent.change(campo("Pasillo entre columnas (m)"), { target: { value: "2,26" } });
     fireEvent.change(campo("Pasillo dentro de la columna (m)"), { target: { value: "0,95" } });

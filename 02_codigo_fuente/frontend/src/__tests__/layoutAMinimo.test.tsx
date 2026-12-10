@@ -1,7 +1,7 @@
 /**
- * "Solo bloques completos" del Paso 3 (revisión del 6 de diciembre, en vez
- * del campo "A mínimo" de SQ-170): marcada, el backend recibe A mínimo = A
- * y no pone bloques más cortos al final de las columnas; sin marcar, 1.
+ * Bloques siempre completos en el Paso 3 (revisión del 9 de diciembre):
+ * sin casilla, el backend recibe siempre A mínimo = A y nunca pone bloques
+ * más cortos al final de las columnas.
  */
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -45,31 +45,29 @@ afterEach(() => {
 
 const paso3 = () => montar(<LayoutPage />, "/generar/5/layout", ["/generar/:proyectoId/layout"]);
 
-describe("Solo bloques completos (Paso 3)", () => {
+describe("Bloques siempre completos (Paso 3)", () => {
   const generar = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Generar layout" })));
 
-  it("parte sin marcar: se envía A mínimo = 1, se usa todo el espacio", async () => {
+  it("no hay casilla de bloques completos", async () => {
     paso3();
-    const casilla = (await screen.findByLabelText("Solo bloques completos")) as HTMLInputElement;
-    expect(casilla.checked).toBe(false);
+    await screen.findByLabelText("Paneles en el largo (L)");
+    expect(screen.queryByLabelText("Solo bloques completos")).toBeNull();
     expect(screen.queryByLabelText("A mínimo")).toBeNull();
-    await generar();
-    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_largo: 4, paneles_ancho_minimo: 1 });
   });
 
-  it("marcada y con A vacío, el A mínimo es 3 × L, el bloque compacto", async () => {
+  it("con A vacío, el A mínimo es 3 × L, el bloque compacto", async () => {
     paso3();
-    fireEvent.click(await screen.findByLabelText("Solo bloques completos"));
+    await screen.findByLabelText("Paneles en el largo (L)");
     await generar();
     // L = 4: 12
-    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_ancho: null, paneles_ancho_minimo: 12 });
+    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_largo: 4, paneles_ancho: null, paneles_ancho_minimo: 12 });
   });
 
-  it("marcada y con A escrito, el A mínimo es ese A", async () => {
+  it("con A escrito, el A mínimo es ese A", async () => {
     paso3();
-    fireEvent.click(await screen.findByLabelText("Solo bloques completos"));
-    fireEvent.change(screen.getByLabelText("Paneles en el ancho (A)"), { target: { value: "10" } });
+    fireEvent.change(await screen.findByLabelText("Paneles en el ancho (A)"), { target: { value: "28" } });
+    fireEvent.change(screen.getByLabelText("Paneles en el largo (L)"), { target: { value: "10" } });
     await generar();
-    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_ancho: 10, paneles_ancho_minimo: 10 });
+    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_largo: 10, paneles_ancho: 28, paneles_ancho_minimo: 28 });
   });
 });

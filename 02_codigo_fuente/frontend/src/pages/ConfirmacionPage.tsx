@@ -278,7 +278,6 @@ export function ConfirmacionPage() {
                   ))}
                 </tbody>
               </table>
-              <p className="mt-2 text-xs text-acero-400">L: paneles en el largo (pendiente) · A: paneles en el ancho (fila) · Compacto: A = 3 × L</p>
             </div>
           )}
 

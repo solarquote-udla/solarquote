@@ -75,6 +75,13 @@ class ResultadoCalculoCotizacion(BaseModel):
     total: Decimal
 
 
+# Máximos de las condiciones (revisión del 9 de diciembre: se aceptaba un
+# plazo de 450 días). Iguales en el frontend (utils/condiciones.ts).
+PLAZO_MAXIMO_DIAS = 365
+VALIDEZ_MAXIMA_DIAS = 180
+GARANTIA_MAXIMA_ANIOS = 25
+
+
 class TramoPago(BaseModel):
     """Un tramo de la forma de pago (ej. "Anticipo", 40%)."""
 
@@ -94,9 +101,9 @@ class CondicionesProforma(BaseModel):
     precio de referencia del mercado.
     """
 
-    plazo_dias: int | None = Field(default=None, ge=1)
-    validez_dias: int | None = Field(default=None, ge=1)
-    garantia_anios: int | None = Field(default=None, ge=1)
+    plazo_dias: int | None = Field(default=None, ge=1, le=PLAZO_MAXIMO_DIAS)
+    validez_dias: int | None = Field(default=None, ge=1, le=VALIDEZ_MAXIMA_DIAS)
+    garantia_anios: int | None = Field(default=None, ge=1, le=GARANTIA_MAXIMA_ANIOS)
     logistica_monto: Decimal | None = Field(
         default=None,
         ge=0,
@@ -135,9 +142,9 @@ class CotizacionCondicionesEditar(BaseModel):
     cotización no tiene línea LOG, se rechaza (no hay dónde guardarlo).
     """
 
-    plazo_dias: int | None = Field(default=None, ge=1)
-    validez_dias: int | None = Field(default=None, ge=1)
-    garantia_anios: int | None = Field(default=None, ge=1)
+    plazo_dias: int | None = Field(default=None, ge=1, le=PLAZO_MAXIMO_DIAS)
+    validez_dias: int | None = Field(default=None, ge=1, le=VALIDEZ_MAXIMA_DIAS)
+    garantia_anios: int | None = Field(default=None, ge=1, le=GARANTIA_MAXIMA_ANIOS)
     logistica_monto: Decimal | None = Field(default=None, ge=0)
     pagos: list[TramoPago] | None = Field(default=None, min_length=1)
 
