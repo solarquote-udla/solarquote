@@ -24,6 +24,11 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, mo
 
 from app.models.cotizacion import EstadoCotizacion
 
+# Mismo límite que MAXIMO_CANTIDAD en schemas/validacion.py: sin tope, un
+# número fuera de rango de `Integer` (ej. escrito a mano por error) revienta
+# el UPDATE/INSERT con un 500 en vez de un 422 — ver NumericValueOutOfRange.
+MAXIMO_CANTIDAD_MATERIAL = 1_000_000
+
 
 class ItemCalculoEntrada(BaseModel):
     """Un bloque de estructura: L (paneles en el largo, par), A (paneles en el ancho), B (bloques)."""
@@ -106,6 +111,61 @@ class CondicionesProforma(BaseModel):
                 partes = " + ".join(f"{t.nombre} {t.porcentaje}" for t in pagos)
                 raise ValueError(f"Los porcentajes de la forma de pago deben sumar 100 ({partes} = {suma})")
         return pagos
+
+
+class CotizacionCondicionesEditar(BaseModel):
+    """
+    Corrige las condiciones de una cotización ya emitida, mientras no se
+    haya enviado al cliente (ver `enviada_at` en models/cotizacion.py).
+
+    A diferencia de `CondicionesProforma` (al confirmar, donde lo que no
+    se manda usa el valor de `settings`), acá lo que no se manda queda
+    igual: es una edición parcial, no una que vuelva a los valores por
+    defecto. `logistica_monto`, si se manda, cambia el precio unitario
+    de la línea LOG ya emitida (recalcula subtotal/IVA/total); si la
+    cotización no tiene línea LOG, se rechaza (no hay dónde guardarlo).
+    """
+
+    plazo_dias: int | None = Field(default=None, ge=1)
+    validez_dias: int | None = Field(default=None, ge=1)
+    garantia_anios: int | None = Field(default=None, ge=1)
+    logistica_monto: Decimal | None = Field(default=None, ge=0)
+    pagos: list[TramoPago] | None = Field(default=None, min_length=1)
+
+    @field_validator("pagos")
+    @classmethod
+    def validar_forma_de_pago(cls, pagos: list["TramoPago"] | None) -> list["TramoPago"] | None:
+        if pagos is not None:
+            suma = sum((tramo.porcentaje for tramo in pagos), start=Decimal("0"))
+            if suma != 100:
+                partes = " + ".join(f"{t.nombre} {t.porcentaje}" for t in pagos)
+                raise ValueError(f"Los porcentajes de la forma de pago deben sumar 100 ({partes} = {suma})")
+        return pagos
+
+
+class MaterialCotizadoAgregar(BaseModel):
+    """
+    Agrega un material que calc-service no produjo (ej. un repuesto o un
+    cargo puntual) a una cotización ya emitida, mientras no se haya
+    enviado. Se cotiza a su precio vigente; 404 si el material no existe
+    o no tiene precio vigente, 409 si ya está en la cotización — para
+    cambiar una cantidad ya puesta no es este endpoint.
+    """
+
+    material_id: int = Field(gt=0)
+    cantidad: int = Field(gt=0, le=MAXIMO_CANTIDAD_MATERIAL)
+
+
+class MaterialCotizadoCantidadEditar(BaseModel):
+    """
+    Corrige la cantidad de un material que ya está en la cotización (de la
+    fórmula o agregado a mano) — ej. SOP_V_E en 349 en vez de los 348 que
+    dio la fórmula, por el redondeo real del empaque (caso Envasur). No
+    cambia `cantidad_calculada`: esa sigue siendo la de la fórmula, para
+    poder mostrar "349 (fórmula: 348)".
+    """
+
+    cantidad: int = Field(gt=0, le=MAXIMO_CANTIDAD_MATERIAL)
 
 
 class CotizacionCrear(BaseModel):
@@ -198,6 +258,10 @@ class MaterialCotizadoLeer(BaseModel):
     nombre: str
     unidad: str
     cantidad: int
+    # La cantidad que dio la fórmula (o el cargo fijo, como LOG), si `cantidad`
+    # se corrigió después — nula si la línea se agregó a mano, no hay con
+    # qué compararla. Ver MaterialCotizado en models/cotizacion.py.
+    cantidad_calculada: int | None
     precio_unitario: Decimal
 
 
@@ -214,6 +278,8 @@ class CotizacionDetalleLeer(BaseModel):
     id: int
     numero_proforma: str | None
     estado: EstadoCotizacion
+    # null: todavía se puede editar (condiciones, materiales). Ver enviar_cotizacion().
+    enviada_at: datetime | None
 
     cliente_id: int | None
     cliente_nombre: str

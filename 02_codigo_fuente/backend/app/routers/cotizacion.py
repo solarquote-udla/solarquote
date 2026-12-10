@@ -26,12 +26,15 @@ from app.core.permisos import Permiso
 from app.models.cotizacion import Cotizacion, EstadoCotizacion
 from app.models.usuario import Usuario
 from app.schemas.cotizacion import (
+    CotizacionCondicionesEditar,
     CotizacionCrear,
     CotizacionDetalleLeer,
     CotizacionesPaginaLeer,
     CotizacionLeer,
     CotizacionResumenLeer,
     ItemCotizacionLeer,
+    MaterialCotizadoAgregar,
+    MaterialCotizadoCantidadEditar,
     MaterialCotizadoLeer,
     ResultadoCalculoCotizacion,
     TramoPagoLeer,
@@ -39,7 +42,17 @@ from app.schemas.cotizacion import (
 from app.services import cotizacion as servicio
 from app.services import documentos
 from app.services.calc_service import CalcServiceError
-from app.services.cotizacion import ProyectoNoDisponible
+from app.services.cotizacion import (
+    CotizacionNoEditable,
+    CotizacionNoEncontrada,
+    LineaLogisticaFaltante,
+    MaterialNoEliminable,
+    MaterialNoEncontrado,
+    MaterialNoEstaEnCotizacion,
+    MaterialSinPrecioVigente,
+    MaterialYaAgregado,
+    ProyectoNoDisponible,
+)
 from app.services.material import PrecioVigenteFaltante
 from app.services.proyecto import ClienteNoDisponible
 
@@ -78,6 +91,7 @@ def _detalle(cotizacion: Cotizacion) -> CotizacionDetalleLeer:
         id=cotizacion.id,
         numero_proforma=cotizacion.numero_proforma,
         estado=cotizacion.estado,
+        enviada_at=cotizacion.enviada_at,
         cliente_id=cotizacion.cliente_id,
         cliente_nombre=cotizacion.cliente_nombre,
         cliente_email=cotizacion.cliente_email,
@@ -103,6 +117,7 @@ def _detalle(cotizacion: Cotizacion) -> CotizacionDetalleLeer:
                 nombre=m.material.nombre,
                 unidad=m.material.unidad,
                 cantidad=m.cantidad,
+                cantidad_calculada=m.cantidad_calculada,
                 precio_unitario=m.precio_unitario,
             )
             for m in cotizacion.materiales
@@ -199,3 +214,119 @@ def proforma_excel(cotizacion_id: int, db: Session = Depends(get_db)) -> Respons
     """Proforma en Excel: mismas cantidades que el Word, en hoja de cálculo."""
     cotizacion = _obtener_o_404(db, cotizacion_id)
     return _respuesta_proforma(cotizacion, "xlsx", documentos.generar_excel(cotizacion))
+
+
+# ─── Edición mientras no se haya enviado ────────────────────────────
+
+
+@router.patch("/{cotizacion_id}/condiciones", response_model=CotizacionDetalleLeer, dependencies=[Depends(puede_cotizar)])
+def editar_condiciones(
+    cotizacion_id: int, datos: CotizacionCondicionesEditar, db: Session = Depends(get_db)
+) -> CotizacionDetalleLeer:
+    """
+    Corrige plazo, validez, garantía, forma de pago o el monto de
+    logística de una cotización ya emitida. 409 si ya se envió o ya se
+    despachó; 422 si no tiene línea de logística y se manda `logistica_monto`.
+    """
+    try:
+        cotizacion = servicio.editar_condiciones(db, cotizacion_id, datos)
+    except CotizacionNoEncontrada as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except CotizacionNoEditable as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except LineaLogisticaFaltante as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from error
+    return _detalle(cotizacion)
+
+
+@router.post(
+    "/{cotizacion_id}/materiales",
+    response_model=CotizacionDetalleLeer,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(puede_cotizar)],
+)
+def agregar_material(
+    cotizacion_id: int, datos: MaterialCotizadoAgregar, db: Session = Depends(get_db)
+) -> CotizacionDetalleLeer:
+    """
+    Agrega un material que no viene de la fórmula (ej. un repuesto) a una
+    cotización ya emitida. 404 si la cotización o el material no existen,
+    409 si ya se envió/despachó o si el material ya está en la propuesta,
+    422 si el material no tiene precio vigente.
+    """
+    try:
+        cotizacion = servicio.agregar_material(db, cotizacion_id, datos)
+    except CotizacionNoEncontrada as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except CotizacionNoEditable as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except MaterialNoEncontrado as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except MaterialYaAgregado as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except MaterialSinPrecioVigente as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from error
+    return _detalle(cotizacion)
+
+
+@router.patch(
+    "/{cotizacion_id}/materiales/{material_id}",
+    response_model=CotizacionDetalleLeer,
+    dependencies=[Depends(puede_cotizar)],
+)
+def editar_cantidad_material(
+    cotizacion_id: int, material_id: int, datos: MaterialCotizadoCantidadEditar, db: Session = Depends(get_db)
+) -> CotizacionDetalleLeer:
+    """
+    Corrige la cantidad de una línea ya puesta (de la fórmula o agregada a
+    mano) — ej. SOP_V_E en 349 en vez de los 348 que dio la fórmula. 404
+    si la cotización o la línea no existen, 409 si ya se envió/despachó.
+    """
+    try:
+        cotizacion = servicio.editar_cantidad_material(db, cotizacion_id, material_id, datos)
+    except CotizacionNoEncontrada as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except CotizacionNoEditable as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except MaterialNoEstaEnCotizacion as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    return _detalle(cotizacion)
+
+
+@router.delete(
+    "/{cotizacion_id}/materiales/{material_id}",
+    response_model=CotizacionDetalleLeer,
+    dependencies=[Depends(puede_cotizar)],
+)
+def quitar_material(cotizacion_id: int, material_id: int, db: Session = Depends(get_db)) -> CotizacionDetalleLeer:
+    """
+    Quita una línea agregada a mano (por si se agregó por error). Las que
+    vienen de la fórmula no se quitan, solo se corrige la cantidad. 404 si
+    la cotización o la línea no existen, 409 si ya se envió/despachó o si
+    la línea viene de la fórmula.
+    """
+    try:
+        cotizacion = servicio.quitar_material(db, cotizacion_id, material_id)
+    except CotizacionNoEncontrada as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except CotizacionNoEditable as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except MaterialNoEstaEnCotizacion as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except MaterialNoEliminable as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    return _detalle(cotizacion)
+
+
+@router.post("/{cotizacion_id}/enviada", response_model=CotizacionDetalleLeer, dependencies=[Depends(puede_ver_historial)])
+def marcar_enviada(cotizacion_id: int, db: Session = Depends(get_db)) -> CotizacionDetalleLeer:
+    """
+    La pantalla la llama al usar "Enviar por correo" o "Enviar por
+    WhatsApp": de ahí en más la cotización ya no se puede corregir.
+    Idempotente.
+    """
+    try:
+        cotizacion = servicio.marcar_enviada(db, cotizacion_id)
+    except CotizacionNoEncontrada as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    return _detalle(cotizacion)
