@@ -2,8 +2,8 @@
  * Asistente, Paso 3: layout (RF-03).
  *
  * El plano con los bloques a la izquierda y, a la derecha, el resumen, la
- * planta, los bloques y los inversores. Se eligen L, A, la capacidad, los
- * dos pasillos y si van solo bloques completos; el backend distribuye los
+ * planta, los bloques y los inversores. Se eligen L, A, la capacidad y los
+ * dos pasillos; el backend distribuye los
  * bloques y devuelve todo calculado: esta pantalla no recalcula ninguna
  * cifra.
  *
@@ -13,6 +13,9 @@
  * de "A mínimo", la orientación la elige el backend (la que más paneles
  * ubica), si un bloque es compacto lo dice solo la tabla, y los inversores
  * son solo la lista.
+ *
+ * 9 de diciembre: sin la casilla, los bloques siempre son completos
+ * (nunca cortos) y los pasillos parten en 1,5 m.
  */
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -45,18 +48,16 @@ import { aCompacto } from "@/utils/bloque";
 const CAMPO =
   "w-full rounded-lg border border-acero-300 px-3 py-2 text-sm focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500";
 
-// Mismos valores por defecto que el backend (schemas/layout.py). A vacío =
-// bloque compacto (A = 3 × L).
+// A vacío = bloque compacto (A = 3 × L).
 const PARAMETROS_DEFECTO = {
   L: "4",
   A: "",
   // Pasillo entre columnas de bloques (separación este-oeste) y entre
-  // bloques de una misma columna (norte-sur), en metros.
-  pasilloColumnas: "2",
-  pasilloDentro: "2",
+  // bloques de una misma columna (norte-sur), en metros. 1,5 m como en las
+  // proformas de HEXtructure (revisión del 9 de diciembre).
+  pasilloColumnas: "1,5",
+  pasilloDentro: "1,5",
   kwp: "",
-  // "Solo bloques completos": A mínimo = A (revisión del 6 de diciembre); sin marcar, 1 (se usa todo el espacio)
-  soloCompletos: false,
 };
 type Parametros = typeof PARAMETROS_DEFECTO;
 
@@ -85,8 +86,6 @@ function desdeLayout(l: Layout | null, objetivoKwp: number | null = null): Param
       : l.parametros.capacidad_deseada_kwp == null
         ? ""
         : String(l.parametros.capacidad_deseada_kwp),
-    soloCompletos:
-      (l.parametros.paneles_ancho_minimo ?? 1) >= (l.parametros.paneles_ancho ?? aCompacto(l.parametros.paneles_largo)),
   };
 }
 
@@ -125,7 +124,8 @@ function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } 
       pasillo_este_oeste_m: pasilloColumnas as number,
       pasillo_norte_sur_m: pasilloDentro as number,
       capacidad_deseada_kwp: kwp,
-      paneles_ancho_minimo: p.soloCompletos ? (ancho ?? aCompacto(largo)) : 1,
+      // Siempre bloques completos, nunca cortos (revisión del 9 de diciembre): A mínimo = A
+      paneles_ancho_minimo: ancho ?? aCompacto(largo),
       // La orientación ya no se elige: el backend usa la que más paneles ubica (revisión del 6 de diciembre)
       orientacion_bloques: "mejor",
     },
@@ -304,7 +304,7 @@ export function LayoutPage() {
     };
   }, [idValido, proyectoId]);
 
-  function actualizar(campo: Exclude<keyof Parametros, "soloCompletos">, valor: string) {
+  function actualizar(campo: keyof Parametros, valor: string) {
     setParametros((p) => ({ ...p, [campo]: valor }));
   }
 
@@ -431,15 +431,6 @@ export function LayoutPage() {
               <Entrada etiqueta="Capacidad deseada (kWp)">
                 <input className={CAMPO} inputMode="decimal" aria-label="Capacidad deseada (kWp)" value={parametros.kwp} onChange={(e) => actualizar("kwp", e.target.value)} />
               </Entrada>
-              <label className="flex items-center gap-2 self-end pb-2 text-sm text-acero-700 sm:col-span-3">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-solar-500"
-                  checked={parametros.soloCompletos}
-                  onChange={(e) => setParametros((p) => ({ ...p, soloCompletos: e.target.checked }))}
-                />
-                Solo bloques completos
-              </label>
               <CamposPasillos
                 columnas={parametros.pasilloColumnas}
                 dentro={parametros.pasilloDentro}

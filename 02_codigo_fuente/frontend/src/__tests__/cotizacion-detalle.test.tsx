@@ -111,6 +111,23 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+describe("Volver desde la cotización (revisión del 9 de diciembre)", () => {
+  it("vuelve a la pantalla anterior, por ejemplo la confirmación del proyecto", async () => {
+    const { router } = montar(<CotizacionDetallePage />, "/generar/5/confirmacion", ["/cotizaciones/:cotizacionId"]);
+    await act(async () => {
+      await router.navigate("/cotizaciones/7");
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "← Volver" }));
+    expect(await screen.findByText("CONFIRMACION")).toBeTruthy();
+  });
+
+  it("abierta directo, vuelve al historial", async () => {
+    montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
+    fireEvent.click(await screen.findByRole("button", { name: "← Volver" }));
+    expect(await screen.findByText("HISTORIAL")).toBeTruthy();
+  });
+});
+
 describe("Descarga de la proforma (RF-07)", () => {
   it("descarga el Word con el nombre de la proforma", async () => {
     const descargas = espiarDescargas();

@@ -95,6 +95,8 @@ describe("Diagrama de confirmación", () => {
     expect(screen.getByText("Canadian Solar 550 Wp")).toBeTruthy();
     expect(screen.getByText("Inv. 2")).toBeTruthy();
     expect(screen.getByText("En revisión")).toBeTruthy();
+    // Sin la línea suelta de abreviaturas bajo la tabla (revisión del 9 de diciembre)
+    expect(screen.queryByText(/paneles en el largo \(pendiente\)/)).toBeNull();
   });
 
   it("con bloques fuera de proporción exige aceptarlos, y confirma una sola vez con doble clic", async () => {

@@ -151,7 +151,7 @@ describe("Paso 3", () => {
     ["capacidad deseada sin volver a generar", () =>
       fireEvent.change(screen.getByLabelText("Capacidad deseada (kWp)"), { target: { value: "316" } })],
     ["pasillo entre columnas sin volver a generar", () => fireEvent.change(screen.getByLabelText("Pasillo entre columnas (m)"), { target: { value: "3" } })],
-    ["pasillo dentro de la columna sin volver a generar", () => fireEvent.change(screen.getByLabelText("Pasillo dentro de la columna (m)"), { target: { value: "1,5" } })],
+    ["pasillo dentro de la columna sin volver a generar", () => fireEvent.change(screen.getByLabelText("Pasillo dentro de la columna (m)"), { target: { value: "2,5" } })],
   ];
   for (const [cambio, hacer] of cambios) {
     for (const [salida, salir] of salidas) {

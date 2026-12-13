@@ -88,8 +88,17 @@ describe("reglas del formulario de condiciones", () => {
   it("plazo, validez y garantía son enteros mayores que cero", () => {
     const errores = erroresCondiciones(formulario({ plazo: "", validez: "2.5", garantia: "0" }));
     expect(errores.plazo).toBe("Ingresa el plazo en días.");
-    expect(errores.validez).toBe("Debe ser un número entero mayor que cero.");
-    expect(errores.garantia).toBe("Debe ser un número entero mayor que cero.");
+    expect(errores.validez).toBe("Debe ser un número entero entre 1 y 180.");
+    expect(errores.garantia).toBe("Debe ser un número entero entre 1 y 25.");
+  });
+
+  it("plazo, validez y garantía tienen máximo y no aceptan negativos (revisión del 9 de diciembre)", () => {
+    const fuera = erroresCondiciones(formulario({ plazo: "450", validez: "-5", garantia: "26" }));
+    expect(fuera.plazo).toBe("Debe ser un número entero entre 1 y 365.");
+    expect(fuera.validez).toBe("Debe ser un número entero entre 1 y 180.");
+    expect(fuera.garantia).toBe("Debe ser un número entero entre 1 y 25.");
+    const limite = erroresCondiciones(formulario({ plazo: "365", validez: "180", garantia: "25" }));
+    expect([limite.plazo, limite.validez, limite.garantia]).toEqual([undefined, undefined, undefined]);
   });
 
   it("cada tramo necesita etapa y un porcentaje de 0 a 100 con hasta dos decimales", () => {
@@ -148,17 +157,27 @@ describe("Confirmación del Paso 3 con las condiciones", () => {
   }
   const confirmar = () => screen.getByText("Confirmar y generar cotización") as HTMLButtonElement;
   const tramos = (seccion: HTMLElement) =>
-    within(within(seccion).getByRole("list", { name: "Tramos de pago" }))
+    within(within(seccion).getByRole("list", { name: "Pagos" }))
       .getAllByRole("listitem")
       .map((li) => Array.from(li.querySelectorAll("input")).map((i) => i.value));
 
-  it("parte de la configuración, aplica la forma de pago 40 / 60 y la manda al confirmar", async () => {
+  it("parte de la configuración, sin botones de formas de pago armadas, y manda lo escrito al confirmar", async () => {
     vi.mocked(condiciones.obtenerCondicionesPorDefecto).mockResolvedValue(DEFECTO);
     const seccion = await abrir();
     expect((within(seccion).getByLabelText(/^Plazo/) as HTMLInputElement).value).toBe("20");
     expect(tramos(seccion)).toHaveLength(3);
+    for (const boton of ["40 / 60", "30 / 25 / 25 / 20", "Configuración"]) {
+      expect(within(seccion).queryByRole("button", { name: boton })).toBeNull();
+    }
 
-    fireEvent.click(within(seccion).getByRole("button", { name: "40 / 60" }));
+    // 40 / 60 a mano: se quita el tercer pago y se corrigen los otros dos
+    fireEvent.click(within(seccion).getByRole("button", { name: "Quitar el pago 3" }));
+    const [primero, segundo] = within(seccion).getAllByRole("listitem");
+    const [, porcentaje1] = Array.from(primero.querySelectorAll("input"));
+    const [etapa2, porcentaje2] = Array.from(segundo.querySelectorAll("input"));
+    fireEvent.change(porcentaje1, { target: { value: "40" } });
+    fireEvent.change(etapa2, { target: { value: "Entrega total" } });
+    fireEvent.change(porcentaje2, { target: { value: "60" } });
     fireEvent.change(within(seccion).getByLabelText(/^Validez/), { target: { value: "2" } });
     expect((within(seccion).getByLabelText(/^Logística/) as HTMLInputElement).value).toBe("2000");
     fireEvent.change(within(seccion).getByLabelText(/^Logística/), { target: { value: "200" } });
@@ -184,16 +203,15 @@ describe("Confirmación del Paso 3 con las condiciones", () => {
     });
   });
 
-  it("la logística va primero, dice cuándo cambia y avisa si queda en 0, sin bloquear", async () => {
+  it("la logística va primero, sin textos de ayuda ni aviso en 0, y en 0 se puede confirmar", async () => {
     vi.mocked(condiciones.obtenerCondicionesPorDefecto).mockResolvedValue(DEFECTO);
     const seccion = await abrir();
     const campos = within(seccion).getAllByRole("textbox") as HTMLInputElement[];
     expect(campos[0]).toBe(within(seccion).getByLabelText(/^Logística/));
-    expect(within(seccion).getByText(/Cambia cuando la obra es fuera de Ibarra/)).toBeTruthy();
-    expect(within(seccion).queryByText(/Logística en 0 USD/)).toBeNull();
+    expect(within(seccion).queryByText(/Cambia cuando la obra es fuera de Ibarra|Se suma al subtotal/)).toBeNull();
 
     fireEvent.change(within(seccion).getByLabelText(/^Logística/), { target: { value: "0" } });
-    expect(within(seccion).getByText("Logística en 0 USD: la proforma sale sin ese valor. Revísalo antes de confirmar.")).toBeTruthy();
+    expect(within(seccion).queryByText(/Logística en 0 USD/)).toBeNull();
     expect(confirmar().disabled).toBe(false);
     // El texto del precio por Wp ya no está en la confirmación (revisión del 1 de diciembre)
     expect(screen.queryByText(/El precio por Wp se calcula al emitir/)).toBeNull();
@@ -203,12 +221,12 @@ describe("Confirmación del Paso 3 con las condiciones", () => {
     vi.mocked(condiciones.obtenerCondicionesPorDefecto).mockResolvedValue(DEFECTO);
     const seccion = await abrir();
 
-    fireEvent.click(within(seccion).getByRole("button", { name: "Quitar el tramo 3" }));
+    fireEvent.click(within(seccion).getByRole("button", { name: "Quitar el pago 3" }));
     expect(within(seccion).getByText("Los porcentajes deben sumar 100 (ahora suman 70).")).toBeTruthy();
     expect(confirmar().disabled).toBe(true);
     expect(screen.getByText("Revisa las condiciones de la proforma.")).toBeTruthy();
 
-    fireEvent.click(within(seccion).getByRole("button", { name: "+ Agregar tramo" }));
+    fireEvent.click(within(seccion).getByRole("button", { name: "+ Agregar pago" }));
     const nuevo = within(seccion).getAllByRole("listitem")[2];
     const [etapa, porcentaje] = Array.from(nuevo.querySelectorAll("input"));
     fireEvent.change(etapa, { target: { value: "Saldo" } });

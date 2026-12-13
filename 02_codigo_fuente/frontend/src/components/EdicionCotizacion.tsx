@@ -164,7 +164,6 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
         estado={{
           formulario,
           setFormulario,
-          porDefecto: null,
           errores: erroresForm,
           errorCarga: false,
           condiciones: undefined,

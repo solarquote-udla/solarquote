@@ -5,6 +5,9 @@
  * o cuántos faltan, y la relación paneles / inversores va con su cuenta. El
  * porqué del 1,3 (recorte en las horas de más sol) y cómo se calculan los
  * inversores que faltan los explica el equipo, no la pantalla.
+ *
+ * Revisión del 9 de diciembre: si la relación sale de 1 a 1,3 se marca en
+ * rojo como alerta, pero no bloquea: la ingeniería del proyecto decide.
  */
 import type { ReactNode } from "react";
 
@@ -33,6 +36,7 @@ export function ResumenInversores({ datos: d, accion }: { datos: DatosResumenInv
   const modelo = d.potenciasKw[0] ?? 0;
   const faltanConexiones = d.admitidos !== null && d.paneles > d.admitidos;
   const alcanzan = d.estado !== "recorte" && !faltanConexiones;
+  const fueraDeRango = d.estado !== "normal";
 
   const inversoresTexto = iguales
     ? `${d.potenciasKw.length} × ${numero(modelo, 1)} kW = ${numero(totalKw, 1)} kW`
@@ -43,7 +47,7 @@ export function ResumenInversores({ datos: d, accion }: { datos: DatosResumenInv
       aria-label="Resumen de inversores"
       className={[
         "rounded-lg border px-4 py-3 text-sm",
-        alcanzan ? "border-green-200 bg-green-50 text-green-900" : "border-amber-300 bg-amber-50 text-amber-900",
+        alcanzan && !fueraDeRango ? "border-green-200 bg-green-50 text-green-900" : "border-amber-300 bg-amber-50 text-amber-900",
       ].join(" ")}
     >
       <p className="font-semibold">
@@ -52,7 +56,7 @@ export function ResumenInversores({ datos: d, accion }: { datos: DatosResumenInv
       <p className="mt-1 text-xs">
         Paneles: {numero(d.dcKwp, 1)} kWp · Inversores: {inversoresTexto}
       </p>
-      <p className="mt-1 text-xs">
+      <p className={fueraDeRango ? "mt-1 text-xs font-semibold text-red-700" : "mt-1 text-xs"} data-fuera-de-rango={fueraDeRango || undefined}>
         Relación paneles / inversores (DC/AC): {numero(d.dcKwp, 1)} ÷ {numero(totalKw, 1)} = {numero(d.relacion, 2)}. Lo normal es
         entre 1 y {numero(RELACION_DC_AC_MAXIMA, 1)}.
       </p>

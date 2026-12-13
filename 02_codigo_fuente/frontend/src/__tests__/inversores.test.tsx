@@ -4,6 +4,7 @@
  * (revisión del 2 de diciembre: sin reparto por bloque ni strings).
  */
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { hayCambiosPendientes } from "@/hooks/useCambiosSinGuardar";
@@ -296,7 +297,7 @@ describe("Paso 2: varios inversores", () => {
   it("elegir del catálogo llena los datos del inversor", async () => {
     paso2();
     await screen.findByText("Panel solar");
-    const catalogo = await within(tarjeta(1)).findByDisplayValue("Escrito a mano");
+    const catalogo = await within(tarjeta(1)).findByDisplayValue("Ingreso manual");
     fireEvent.change(catalogo, { target: { value: "3" } });
 
     const [marca, modelo, potencia, vmax, vmin, mppts] = camposDe(1) as HTMLInputElement[];
@@ -308,6 +309,69 @@ describe("Paso 2: varios inversores", () => {
       "200",
       "6",
     ]);
+  });
+
+  it("los datos del inversor del catálogo no se editan; «Ingreso manual» los deja en blanco para escribirlos", async () => {
+    paso2();
+    await screen.findByText("Panel solar");
+    const catalogo = await within(tarjeta(1)).findByDisplayValue("Ingreso manual");
+    fireEvent.change(catalogo, { target: { value: "3" } });
+    expect((camposDe(1) as HTMLInputElement[]).every((c) => c.disabled)).toBe(true);
+
+    fireEvent.change(catalogo, { target: { value: "" } });
+    const campos = camposDe(1) as HTMLInputElement[];
+    expect(campos.every((c) => !c.disabled && c.value === "")).toBe(true);
+    expect((catalogo as HTMLSelectElement).value).toBe("");
+    // Escribir la marca y el modelo de uno del catálogo no lo vuelve a bloquear
+    escribir(campos[0], "Huawei");
+    escribir(campos[1], "SUN2000-150K");
+    expect((camposDe(1)[2] as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it("un error del servidor no se queda pegado al elegir el inversor del catálogo, que bloquea el campo", async () => {
+    const respuesta = {
+      status: 422,
+      statusText: "Unprocessable Entity",
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+      data: { detail: [{ loc: ["body", "inversores", 0, "potencia_kw"], msg: "Fuera de rango.", type: "less_than_equal" }] },
+    };
+    vi.mocked(equipo.guardarEquipo).mockRejectedValueOnce(new AxiosError("422", "ERR", undefined, undefined, respuesta as never));
+    paso2();
+    await screen.findByText("Panel solar");
+    llenarPanel("316");
+    llenarInversor(1);
+    await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
+    expect(within(tarjeta(1)).getByText("Fuera de rango.")).toBeTruthy();
+
+    fireEvent.change(within(tarjeta(1)).getByDisplayValue("Ingreso manual"), { target: { value: "3" } });
+    expect(within(tarjeta(1)).queryByText("Fuera de rango.")).toBeNull();
+    expect((camposDe(1)[2] as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it("la relación fuera de 1 a 1,3 se marca en rojo; dentro del rango, no", async () => {
+    paso2();
+    await screen.findByText("Panel solar");
+    llenarPanel("316");
+    llenarInversor(1, "Huawei", "SUN2000", "300");
+    // 316,3 ÷ 300 = 1,05: dentro del rango
+    const relacion = () => screen.getByText(/^Relación paneles \/ inversores/);
+    expect(relacion().getAttribute("data-fuera-de-rango")).toBeNull();
+    // 316,3 ÷ 400 = 0,79: fuera del rango, se puede seguir
+    escribir(camposDe(1)[2], "400");
+    expect(relacion().getAttribute("data-fuera-de-rango")).toBe("true");
+    expect(relacion().className).toContain("text-red-700");
+    expect(screen.getByLabelText("Resumen de inversores").textContent).toContain("Los inversores alcanzan");
+  });
+
+  it("la sugerencia sale con el primer inversor que tiene potencia, aunque otro esté en blanco", async () => {
+    paso2();
+    await screen.findByText("Panel solar");
+    llenarPanel("316");
+    llenarInversor(1);
+    fireEvent.click(screen.getByText("+ Agregar"));
+    escribir(camposDe(2)[2], "");
+    expect(screen.getByLabelText("Resumen de inversores").textContent).toContain("Inversores: 1 × 160 kW = 160 kW");
   });
 
   it("quitar un inversor con datos pide confirmación en un aviso de la pantalla; el único no se puede quitar", async () => {
