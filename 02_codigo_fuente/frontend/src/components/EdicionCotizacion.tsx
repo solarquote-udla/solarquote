@@ -168,6 +168,8 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
           errores: erroresForm,
           errorCarga: false,
           condiciones: undefined,
+          // Sin línea LOG el backend rechaza el monto: no se ofrece el campo
+          sinLogistica: !tieneLogistica,
         }}
         deshabilitado={guardando}
       />

@@ -20,6 +20,8 @@ export interface EstadoCondiciones {
   errorCarga: boolean;
   /** Lo que se manda al confirmar; undefined = las de la configuración */
   condiciones: CondicionesProforma | undefined;
+  /** Sin campo de logística: la cotización emitida no tiene línea LOG donde guardarla */
+  sinLogistica?: boolean;
 }
 
 export function useCondicionesProforma(): EstadoCondiciones {

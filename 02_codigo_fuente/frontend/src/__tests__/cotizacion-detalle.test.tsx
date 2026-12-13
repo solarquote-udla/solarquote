@@ -331,6 +331,76 @@ describe("Corregir la cotización antes de enviarla (pedido de Joseph del 7 de d
     expect(screen.queryByText("Editar cotización")).toBeNull();
   });
 
+  it("si no se puede marcar como enviada, no abre WhatsApp y sigue editable", async () => {
+    const ventana = { close: vi.fn(), opener: {}, location: { href: "" } };
+    const abrirVentana = vi.spyOn(window, "open").mockReturnValue(ventana as never);
+    marcarCotizacionEnviada.mockRejectedValueOnce(new Error("sin red"));
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
+    await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByText("Enviar por WhatsApp")));
+    expect(abrirVentana).toHaveBeenCalledTimes(1);
+    expect(ventana.close).toHaveBeenCalled();
+    expect(ventana.location.href).toBe("");
+    expect(await screen.findByText(/No se pudo marcar la cotización como enviada/)).toBeTruthy();
+    expect(screen.getByText("Editar cotización")).toBeTruthy();
+    abrirVentana.mockRestore();
+  });
+
+  it("marcada como enviada, la pestaña abierta en el clic va a WhatsApp", async () => {
+    const ventana = { close: vi.fn(), opener: {}, location: { href: "" } };
+    const abrirVentana = vi.spyOn(window, "open").mockReturnValue(ventana as never);
+    const base = await obtenerCotizacion();
+    marcarCotizacionEnviada.mockResolvedValueOnce({ ...base, enviada_at: "2026-12-08T15:00:00Z" } as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
+    await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByText("Enviar por WhatsApp")));
+    expect(ventana.location.href).toMatch(/^https:\/\/wa\.me\/593991234567/);
+    expect(ventana.opener).toBeNull();
+    expect(ventana.close).not.toHaveBeenCalled();
+    abrirVentana.mockRestore();
+  });
+
+  it("mientras se edita, los botones de envío no tienen enlace ni se alcanzan con el teclado", async () => {
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    for (const nombre of ["Enviar por correo", "Enviar por WhatsApp"]) {
+      const enlace = screen.getByText(nombre) as HTMLAnchorElement;
+      expect(enlace.getAttribute("href")).toBeNull();
+      expect(enlace.tabIndex).toBe(-1);
+    }
+    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("sin línea de logística no se ofrece el campo; con ella, se corrige el monto", async () => {
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    expect((screen.getByLabelText(/^Logística/).closest("div") as HTMLDivElement).hidden).toBe(true);
+    cleanup();
+
+    const base = await obtenerCotizacion();
+    const conLog = {
+      ...base,
+      plazo_dias: 30,
+      validez_dias: 15,
+      garantia_anios: 10,
+      pagos: [{ nombre: "Anticipo", porcentaje: "100" }],
+      materiales: [
+        ...base.materiales,
+        { material_id: 20, codigo: "LOG", nombre: "Logística", unidad: "u", cantidad: 1, cantidad_calculada: 1, precio_unitario: "2000.00" },
+      ],
+    };
+    obtenerCotizacion.mockResolvedValueOnce(conLog as never);
+    editarCondicionesCotizacion.mockResolvedValueOnce(conLog as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    const logistica = screen.getByLabelText(/^Logística/) as HTMLInputElement;
+    expect((logistica.closest("div") as HTMLDivElement).hidden).toBe(false);
+    fireEvent.change(logistica, { target: { value: "2500" } });
+    await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
+    expect(editarCondicionesCotizacion).toHaveBeenCalledWith(7, { logistica_monto: 2500 });
+  });
+
   it("cancelar el envío no marca nada", async () => {
     await abrir();
     fireEvent.click(screen.getByText("Enviar por WhatsApp"));
