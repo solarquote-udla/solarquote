@@ -9,11 +9,13 @@ interface Props {
   titulo: string;
   mensaje: string;
   confirmar: string;
+  /** "peligro" (rojo) para quitar o borrar; "normal" para seguir con una acción */
+  tono?: "peligro" | "normal";
   onConfirmar: () => void;
   onCancelar: () => void;
 }
 
-export function DialogoConfirmar({ titulo, mensaje, confirmar, onConfirmar, onCancelar }: Props) {
+export function DialogoConfirmar({ titulo, mensaje, confirmar, tono = "peligro", onConfirmar, onCancelar }: Props) {
   const cancelar = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -53,7 +55,11 @@ export function DialogoConfirmar({ titulo, mensaje, confirmar, onConfirmar, onCa
           <button
             type="button"
             onClick={onConfirmar}
-            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+            className={
+              tono === "peligro"
+                ? "rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                : "rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 hover:bg-solar-600"
+            }
           >
             {confirmar}
           </button>
