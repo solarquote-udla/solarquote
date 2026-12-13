@@ -45,7 +45,7 @@ export function FormularioCondiciones({ estado, deshabilitado = false }: { estad
       <h2 className="text-xs font-semibold tracking-wider text-acero-400">CONDICIONES DE LA PROFORMA</h2>
 
       <fieldset disabled={deshabilitado} className="mt-3 space-y-3">
-        <div>
+        <div hidden={estado.sinLogistica}>
           <Campo etiqueta="Logística (USD)" obligatorio error={errores.logistica}>
             <input
               className={`${CAMPO} ${bordeCampo(errores.logistica)}`}

@@ -71,23 +71,43 @@ export function CotizacionDetallePage() {
   /** Antes del primer envío se confirma: desde ahí la cotización ya no se corrige. */
   function alEnviar(medio: "correo" | "whatsapp") {
     return (evento: React.MouseEvent<HTMLAnchorElement>) => {
-      if (enviada || editando) return;
+      // Mientras se edita no se envía, tampoco con el teclado
+      if (editando) {
+        evento.preventDefault();
+        return;
+      }
+      if (enviada) return;
       evento.preventDefault();
       setEnvio(medio);
     };
   }
 
+  /**
+   * Primero se marca como enviada y solo si eso funciona se abre el correo
+   * o WhatsApp: así el cliente nunca recibe una versión que el sistema siga
+   * dejando corregir. La pestaña de WhatsApp se abre vacía en el mismo clic
+   * (si no, el navegador la bloquea) y se cierra si el servidor falla.
+   */
   async function confirmarEnvio() {
     if (!cotizacion || !envio) return;
     const medio = envio;
     setEnvio(null);
-    // Se abre en el mismo clic, para que el navegador no lo bloquee
-    if (medio === "correo" && correoHref) window.location.href = correoHref;
-    if (medio === "whatsapp" && whatsappHref) window.open(whatsappHref, "_blank", "noreferrer");
+    const ventana = medio === "whatsapp" ? window.open("", "_blank") : null;
     try {
       setCotizacion(await marcarCotizacionEnviada(cotizacion.id));
     } catch (e) {
+      ventana?.close();
       setAvisoEdicion({ tipo: "error", texto: mensajeDeError(e, "No se pudo marcar la cotización como enviada") });
+      return;
+    }
+    if (medio === "correo" && correoHref) window.location.href = correoHref;
+    if (medio === "whatsapp" && whatsappHref) {
+      if (ventana) {
+        ventana.opener = null;
+        ventana.location.href = whatsappHref;
+      } else {
+        window.open(whatsappHref, "_blank", "noreferrer");
+      }
     }
   }
 
@@ -201,7 +221,8 @@ export function CotizacionDetallePage() {
               </div>
               <div className="mt-2 flex justify-end gap-2">
                 <a
-                  href={correoHref ?? undefined}
+                  href={editando ? undefined : (correoHref ?? undefined)}
+                  tabIndex={editando ? -1 : undefined}
                   onClick={alEnviar("correo")}
                   aria-disabled={!correoHref || editando}
                   title={correoHref ? undefined : "El cliente no tiene correo registrado"}
@@ -210,7 +231,8 @@ export function CotizacionDetallePage() {
                   Enviar por correo
                 </a>
                 <a
-                  href={whatsappHref ?? undefined}
+                  href={editando ? undefined : (whatsappHref ?? undefined)}
+                  tabIndex={editando ? -1 : undefined}
                   target={whatsappHref ? "_blank" : undefined}
                   rel="noreferrer"
                   onClick={alEnviar("whatsapp")}
