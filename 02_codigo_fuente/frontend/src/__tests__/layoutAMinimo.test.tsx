@@ -65,7 +65,9 @@ describe("Bloques siempre completos (Paso 3)", () => {
 
   it("con A escrito, el A mínimo es ese A", async () => {
     paso3();
-    fireEvent.change(await screen.findByLabelText("Paneles en el ancho (A)"), { target: { value: "28" } });
+    await screen.findByLabelText("Paneles en el ancho (A)");
+    fireEvent.click(screen.getByRole("button", { name: "Ingresar a mano" }));
+    fireEvent.change(screen.getByLabelText("Paneles en el ancho (A)"), { target: { value: "28" } });
     fireEvent.change(screen.getByLabelText("Paneles en el largo (L)"), { target: { value: "10" } });
     await generar();
     expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_largo: 10, paneles_ancho: 28, paneles_ancho_minimo: 28 });

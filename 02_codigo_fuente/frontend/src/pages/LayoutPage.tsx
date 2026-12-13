@@ -16,6 +16,9 @@
  *
  * 9 de diciembre: sin la casilla, los bloques siempre son completos
  * (nunca cortos) y los pasillos parten en 1,5 m.
+ *
+ * 13 de diciembre: A se llena solo con 3 × L y queda bloqueado, como el
+ * panel del catálogo en el Paso 2. Con "Ingresar a mano" se escribe otro.
  */
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -260,6 +263,7 @@ export function LayoutPage() {
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
   const [parametros, setParametros] = useState<Parametros>(PARAMETROS_DEFECTO);
+  const [anchoManual, setAnchoManual] = useState(false);
   const [generando, setGenerando] = useState(false);
   const avisos = useAvisos();
   const setError = avisos.error;
@@ -291,6 +295,7 @@ export function LayoutPage() {
         setEquipo(e);
         setLayout(l);
         setParametros(desdeLayout(l, e?.potencia_objetivo_kwp ?? null));
+        setAnchoManual(l?.parametros.paneles_ancho != null);
       })
       .catch((e) => {
         if (!cancelado) setErrorCarga(mensajeDeError(e, "No se pudo cargar el proyecto"));
@@ -308,6 +313,12 @@ export function LayoutPage() {
     setParametros((p) => ({ ...p, [campo]: valor }));
   }
 
+  /** A a mano parte del 3 × L que se estaba viendo; volver a lo automático lo deja vacío (3 × L). */
+  function cambiarAnchoManual(manual: boolean) {
+    setAnchoManual(manual);
+    actualizar("A", manual ? (aCompactoTexto ?? "") : "");
+  }
+
   async function generar(evento: FormEvent) {
     evento.preventDefault();
     setError(null);
@@ -323,6 +334,7 @@ export function LayoutPage() {
       const nuevo = await generarLayout(proyectoId, resultado.datos);
       setLayout(nuevo);
       setParametros(desdeLayout(nuevo, equipo?.potencia_objetivo_kwp ?? null));
+      setAnchoManual(nuevo.parametros.paneles_ancho != null);
     } catch (e) {
       setError(mensajeDeError(e, "No se pudo generar el layout"));
     } finally {
@@ -426,7 +438,24 @@ export function LayoutPage() {
                 <input className={CAMPO} inputMode="numeric" aria-label="Paneles en el largo (L)" value={parametros.L} onChange={(e) => actualizar("L", e.target.value)} />
               </Entrada>
               <Entrada etiqueta="Paneles en el ancho (A)">
-                <input className={CAMPO} inputMode="numeric" aria-label="Paneles en el ancho (A)" placeholder={aCompactoTexto} value={parametros.A} onChange={(e) => actualizar("A", e.target.value)} />
+                <input
+                  className={`${CAMPO} disabled:cursor-not-allowed disabled:bg-acero-100 disabled:text-acero-500`}
+                  inputMode="numeric"
+                  aria-label="Paneles en el ancho (A)"
+                  disabled={!anchoManual}
+                  value={anchoManual ? parametros.A : (aCompactoTexto ?? "")}
+                  onChange={(e) => actualizar("A", e.target.value)}
+                />
+                <span className="mt-1 flex items-center justify-between gap-2 font-normal text-acero-400">
+                  {anchoManual ? "Escrito a mano" : "A = 3 × L, bloque compacto"}
+                  <button
+                    type="button"
+                    className="text-solar-700 hover:underline"
+                    onClick={() => cambiarAnchoManual(!anchoManual)}
+                  >
+                    {anchoManual ? "Usar 3 × L" : "Ingresar a mano"}
+                  </button>
+                </span>
               </Entrada>
               <Entrada etiqueta="Capacidad deseada (kWp)">
                 <input className={CAMPO} inputMode="decimal" aria-label="Capacidad deseada (kWp)" value={parametros.kwp} onChange={(e) => actualizar("kwp", e.target.value)} />
