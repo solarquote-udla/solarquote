@@ -24,7 +24,7 @@ from tests.fabricas import crear_usuario
 SESION = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)
 
 
-# ─── calcular (sin base) ──────────────────────────────────────────────
+# calcular (sin base)
 
 
 def _datos(**campos) -> Datos:
@@ -65,7 +65,7 @@ def test_sin_datos_no_divide_por_cero_y_lo_dice():
     assert "45 min" in texto
 
 
-# ─── recolectar (con base) ────────────────────────────────────────────
+# recolectar (con base)
 
 
 def _escenario(db: Session, cuando: datetime, sufijo: str) -> None:

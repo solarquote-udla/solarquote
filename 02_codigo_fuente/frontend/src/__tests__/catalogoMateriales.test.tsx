@@ -1,6 +1,6 @@
 /**
  * Catálogo de materiales y precios unitarios (RF-09), con el error de cada
- * dato junto a su campo — mismo patrón que PanelesPage/InversoresPage.
+ * dato junto a su campo, con el mismo patrón que PanelesPage/InversoresPage.
  */
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";

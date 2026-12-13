@@ -1,5 +1,5 @@
 """
-Endpoints del boceto del cliente — RF-04 y RF-05.
+Endpoints del boceto del cliente (RF-04 y RF-05).
 
   GET  /api/proyectos/{id}/boceto             → boceto cargado y sus bloques
   POST /api/proyectos/{id}/boceto             → cargar e interpretar (reemplaza el anterior)

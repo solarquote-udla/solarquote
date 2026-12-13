@@ -1,5 +1,5 @@
 """
-Mensajes de validación en español, con el campo (`loc`) correcto —
+Mensajes de validación en español, con el campo (`loc`) correcto:
 pedido de Joseph para que el frontend ponga cada error junto a su campo.
 """
 
@@ -47,7 +47,7 @@ def test_varios_errores_de_campo_salen_todos_con_su_propio_loc(api, h):
     assert ("body", "largo_mm") in locs
 
 
-# ─── Reglas entre dos campos: el loc apunta al campo, no solo al cuerpo ───
+# Reglas entre dos campos: el loc apunta al campo, no solo al cuerpo
 
 
 def test_inversor_crear_vmax_menor_que_vmin_cae_en_vmin(api, h):

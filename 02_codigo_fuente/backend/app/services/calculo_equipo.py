@@ -1,5 +1,5 @@
 """
-Cálculos de la configuración de equipo — RF-02.
+Cálculos de la configuración de equipo (RF-02).
 
 Funciones puras, sin base de datos, para poder probarlas con números
 verificables a mano:
@@ -48,7 +48,7 @@ def paneles_para_potencia(potencia_kwp: float, potencia_panel_wp: float) -> int:
     return math.ceil(potencia_kwp * 1000 / potencia_panel_wp - _EPSILON)
 
 
-# ─── Límites de string ──────────────────────────────────────────────
+# Límites de string
 
 
 @dataclass(frozen=True)
@@ -114,7 +114,7 @@ def limites_string(
     )
 
 
-# ─── Inversores ─────────────────────────────────────────────────────
+# Inversores
 
 
 @dataclass(frozen=True)
@@ -240,7 +240,7 @@ def analizar_inversores(
     )
 
 
-# ─── Potencia objetivo frente al terreno ────────────────────────────
+# Potencia objetivo frente al terreno
 
 
 @dataclass(frozen=True)

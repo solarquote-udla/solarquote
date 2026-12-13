@@ -1,7 +1,7 @@
 """Pruebas del reporte de datos de prueba en producción (scripts/datos_prueba_produccion.py).
 
 Solo prueban el filtro: que encuentra lo que coincide con un patrón de
-prueba y nada más. El script es de solo lectura — no hay nada que
+prueba y nada más. El script es de solo lectura: no hay nada que
 probar de "no borra nada" porque no tiene ninguna sentencia de borrado.
 """
 

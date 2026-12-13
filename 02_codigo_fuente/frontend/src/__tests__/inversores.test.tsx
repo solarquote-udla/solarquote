@@ -406,7 +406,7 @@ describe("Paso 2: varios inversores", () => {
   });
 });
 
-// ─── Paso 3 ─────────────────────────────────────────────────────────
+// Paso 3
 
 const bloque = (x: number, a: number, inversor: number, tipo = "A", en_proporcion = true) => ({
   vertices: [[x + 9.112, 0], [x + 9.112, a * 1.134], [x, a * 1.134], [x, 0]],

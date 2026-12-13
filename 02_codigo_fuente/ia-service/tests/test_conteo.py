@@ -48,7 +48,7 @@ def enviar(contenido: bytes, cabeceras: dict | None = None):
     return client.post(URL, files={"archivo": ("lote.jpg", contenido)}, headers=CABECERA if cabeceras is None else cabeceras)
 
 
-# ─── Servicio ───────────────────────────────────────────────────────
+# Servicio
 
 
 def test_la_foto_se_envia_como_imagen_con_herramienta_obligatoria(llamadas):
@@ -118,7 +118,7 @@ def test_conteo_cero_explica_por_que(monkeypatch, con_clave):
     assert r.cantidad == 0 and r.advertencias
 
 
-# ─── Endpoint ───────────────────────────────────────────────────────
+# Endpoint
 
 
 def test_endpoint_devuelve_el_conteo(llamadas):

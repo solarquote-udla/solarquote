@@ -1,4 +1,4 @@
-"""Schemas de Cliente — RF-12. Ver CONTRATO-CLIENTES.md."""
+"""Schemas de Cliente (RF-12). Ver CONTRATO-CLIENTES.md."""
 
 from datetime import datetime
 
@@ -83,7 +83,7 @@ class ClienteCrear(BaseModel):
 class ClienteActualizar(BaseModel):
     """
     Todos los campos opcionales: omitir uno lo deja igual, mandarlo en
-    null lo borra (salvo los obligatorios — eso lo valida el servicio,
+    null lo borra (salvo los obligatorios: eso lo valida el servicio,
     porque acá no se sabe cuáles de estos campos vinieron realmente en
     el request vs. cuáles tomaron su default `None`).
     """
@@ -114,7 +114,7 @@ class ClienteActualizar(BaseModel):
     @model_validator(mode="after")
     def _identificacion_valida_si_vienen_ambos(self) -> "ClienteActualizar":
         # Si solo viene uno de los dos, el servicio la valida contra lo
-        # que ya está guardado — acá no se tiene esa información.
+        # que ya está guardado; acá no se tiene esa información.
         if self.identificacion is not None and self.tipo_identificacion is not None:
             self.identificacion = validar_identificacion(self.tipo_identificacion, self.identificacion)
         return self

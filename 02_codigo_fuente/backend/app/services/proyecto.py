@@ -53,7 +53,7 @@ def avanzar_a_en_diseno(proyecto: Proyecto) -> None:
 def avanzar_a_cotizado(proyecto: Proyecto) -> None:
     """
     Un proyecto pasa a cotizado en cuanto tiene su primera cotización,
-    venga de borrador, en_diseño o diseñado — a diferencia del layout,
+    venga de borrador, en_diseño o diseñado. A diferencia del layout,
     cotizar no exige un estado previo puntual.
 
     Es el último estado: esto solo evita un UPDATE de más si ya estaba

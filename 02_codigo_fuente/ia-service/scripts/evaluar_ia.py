@@ -1,5 +1,5 @@
 """
-Evaluación de la IA con casos reales de HEXtructure — RNF-01 y RNF-03.
+Evaluación de la IA con casos reales de HEXtructure (RNF-01 y RNF-03).
 
 Mide lo que las pruebas automatizadas no pueden medir: qué tan bien lee
 la IA los bocetos reales (y los planos DXF) y qué tan bien cuenta las
@@ -57,7 +57,7 @@ class CasoInvalido(ValueError):
     """El esperado.json no tiene el formato acordado."""
 
 
-# ─── Comparación de un boceto ─────────────────────────────────────────
+# Comparación de un boceto
 
 
 @dataclass
@@ -150,7 +150,7 @@ def comparar_boceto(esperados: list[dict], detectados: list[dict]) -> Comparacio
     )
 
 
-# ─── Comparación de una foto ──────────────────────────────────────────
+# Comparación de una foto
 
 
 @dataclass
@@ -167,7 +167,7 @@ class ComparacionConteo:
         return abs(self.error) / self.esperado if self.esperado else float(self.detectado > 0)
 
 
-# ─── Casos ────────────────────────────────────────────────────────────
+# Casos
 
 
 def cargar_casos(carpeta: Path, modo: str) -> list[dict]:
@@ -199,7 +199,7 @@ def cargar_casos(carpeta: Path, modo: str) -> list[dict]:
     return casos
 
 
-# ─── Ejecución ────────────────────────────────────────────────────────
+# Ejecución
 
 
 class _MedidorDeTokens:
@@ -217,7 +217,7 @@ class _MedidorDeTokens:
                 uso = respuesta.json().get("usage", {})
                 self.entrada += int(uso.get("input_tokens", 0))
                 self.salida += int(uso.get("output_tokens", 0))
-            except Exception:  # noqa: BLE001 — medir nunca debe romper la evaluación
+            except Exception:  # noqa: BLE001 (medir nunca debe romper la evaluación)
                 pass
             return respuesta
 
@@ -249,7 +249,7 @@ def evaluar_bocetos(carpeta: Path, repeticiones: int) -> list[dict]:
                 try:
                     resultado = interpretar_boceto(contenido, formato)
                     error = None
-                except Exception as exc:  # noqa: BLE001 — un caso fallido se registra y se sigue
+                except Exception as exc:  # noqa: BLE001 (un caso fallido se registra y se sigue)
                     resultado, error = None, f"{type(exc).__name__}: {exc}"
                 segundos = time.perf_counter() - inicio
             detectados = [_a_dict(b) for b in resultado.bloques] if resultado else []
@@ -307,7 +307,7 @@ def evaluar_conteo(carpeta: Path, repeticiones: int) -> list[dict]:
     return filas
 
 
-# ─── Resumen ──────────────────────────────────────────────────────────
+# Resumen
 
 
 def _costo(filas: list[dict], precio_entrada: float, precio_salida: float) -> float:

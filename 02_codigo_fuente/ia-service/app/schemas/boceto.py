@@ -1,5 +1,5 @@
 """
-Contrato del servicio de IA — RF-04.
+Contrato del servicio de IA (RF-04).
 
 Un bloque usa la notación de HEXtructure: L paneles en el largo (la
 dirección de la pendiente, el lado mayor del panel), A paneles en el ancho

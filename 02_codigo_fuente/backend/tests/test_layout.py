@@ -1,5 +1,5 @@
 """
-Pruebas del algoritmo de layout — RF-03.
+Pruebas del algoritmo de layout (RF-03).
 
 Todos los casos usan el panel de 2278 × 1134 mm (Jinko JKM580N), con el
 que se verificó a mano:
@@ -46,7 +46,7 @@ def rectangulo(ancho: float, alto: float, x: float = 0, y: float = 0) -> list[li
     return [[x, y], [x + ancho, y], [x + ancho, y + alto], [x, y + alto]]
 
 
-# ─── Bloque ideal y proporción ──────────────────────────────────────
+# Bloque ideal y proporción
 
 
 @pytest.mark.parametrize("l, a", [(2, 6), (4, 12), (8, 24)])
@@ -134,7 +134,7 @@ def test_medida_fila_y_paneles_que_entran_son_inversas():
         assert paneles_que_entran(medida - 0.001, 1.134, 0.02) == n - 1
 
 
-# ─── Óptimos contados a mano ────────────────────────────────────────
+# Óptimos contados a mano
 
 
 def test_encaje_exacto_sin_bloques_cortos():
@@ -169,7 +169,7 @@ def test_rectangulo_100_por_60():
     assert r.tipos[0].tipo == "A"  # el más repetido
 
 
-# ─── A mínimo de los bloques cortos (SQ-170) ────────────────────────
+# A mínimo de los bloques cortos (SQ-170)
 
 
 def test_a_minimo_descarta_los_bloques_de_una_fila():
@@ -233,7 +233,7 @@ def test_rotar_terreno_y_norte_da_el_mismo_resultado():
     assert r.total_paneles == 1764
 
 
-# ─── Reglas geométricas ─────────────────────────────────────────────
+# Reglas geométricas
 
 
 def _validar_bloques(r, terreno, caminos, separacion_minima):
@@ -315,7 +315,7 @@ def test_inclinacion_reduce_el_largo_en_planta():
     assert r.largo_bloque_m == pytest.approx(LARGO * math.cos(math.radians(7.5)), abs=1e-3)
 
 
-# ─── Advertencias y errores ─────────────────────────────────────────
+# Advertencias y errores
 
 
 def test_sin_orientacion_usa_el_norte_arriba_sin_avisar():
@@ -346,7 +346,7 @@ def test_l_impar_o_cero_se_rechaza(l):
         generar_layout(rectangulo(100, 60), [], PANEL_PLANO, ParametrosLayout(paneles_ancho=24, paneles_largo=l))
 
 
-# ─── Capacidad deseada ──────────────────────────────────────────────
+# Capacidad deseada
 
 
 def test_capacidad_que_cabe_recorta_el_layout():
@@ -394,7 +394,7 @@ def test_capacidad_nunca_deja_un_bloque_mas_angosto_que_3_aunque_a_minimo_este_e
     """
     Revisión de UX del 21 de noviembre de 2026: un camino de acceso parte
     el terreno en tramos más chicos, y recortar a una capacidad deseada
-    puede terminar en un bloque de 1 o 2 paneles — una estructura de
+    puede terminar en un bloque de 1 o 2 paneles, una estructura de
     soporte independiente para eso no es construible, aunque la potencia
     cuadre. Sin que el Gerente toque "A mínimo" (que sigue en 1, su
     valor por defecto), el recorte nunca deja un bloque de menos de 3.
@@ -457,7 +457,7 @@ def test_capacidad_que_no_cabe_devuelve_la_maxima():
     assert any("no cabe" in a for a in r.advertencias)
 
 
-# ─── Configuración eléctrica ────────────────────────────────────────
+# Configuración eléctrica
 
 
 # Jinko JKM580N con un inversor de 1100 / 200 V:
@@ -508,7 +508,7 @@ def test_electrica_inversor_incompatible_con_el_panel():
     assert e.strings is None
 
 
-# ─── Asignación de bloques a inversores ─────────────────────────────
+# Asignación de bloques a inversores
 
 
 def _planta_100x60():

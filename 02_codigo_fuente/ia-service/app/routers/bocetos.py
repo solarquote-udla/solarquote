@@ -1,5 +1,5 @@
 """
-Endpoint de interpretación de bocetos — RF-04.
+Endpoint de interpretación de bocetos (RF-04).
 
   POST /api/bocetos/interpretar   (multipart, campo "archivo")
 

@@ -1,11 +1,11 @@
 """
-Indicadores del tablero — RF-13.
+Indicadores del tablero (RF-13).
 
 Los cuatro indicadores del backlog, calculados sobre `Cotizacion` y
 `MaterialCotizado`: cotizaciones emitidas por periodo, su distribución
 por estado, los clientes más frecuentes y los materiales de mayor
 consumo. Son reportes derivados de las mismas cotizaciones que ya
-protege `HISTORIAL`/`GENERAR_LAYOUT`, no un módulo nuevo — por eso el
+protege `HISTORIAL`/`GENERAR_LAYOUT`, no un módulo nuevo. Por eso el
 router exige el mismo permiso que el historial, sin uno propio.
 
 Los cuatro comparten el mismo rango `desde`/`hasta` (igual convención

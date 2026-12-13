@@ -1,5 +1,5 @@
 """
-Validación de materiales — RF-14 (despacho), RF-15 (recepción) y RF-16
+Validación de materiales: RF-14 (despacho), RF-15 (recepción) y RF-16
 (estado de la propuesta).
 
 El ciclo de una propuesta avanza en un solo sentido:
@@ -74,7 +74,7 @@ class Foto:
     contenido: bytes
 
 
-# ─── Utilidades ─────────────────────────────────────────────────────
+# Utilidades
 
 
 def formato_de_foto(contenido: bytes) -> str:
@@ -168,7 +168,7 @@ def _guardar(db: Session) -> None:
         raise EstadoNoPermitido("La propuesta cambió mientras se registraba. Vuelve a cargarla.") from exc
 
 
-# ─── Listas ─────────────────────────────────────────────────────────
+# Listas
 
 
 def listar(db: Session, estados: list[EstadoCotizacion], buscar: str | None = None) -> list[CotizacionAValidarLeer]:
@@ -202,7 +202,7 @@ def listar(db: Session, estados: list[EstadoCotizacion], buscar: str | None = No
     ]
 
 
-# ─── RF-14: conteo y despacho ──────────────────────────────────────
+# RF-14: conteo y despacho
 
 
 def contar_varillas(db: Session, cotizacion_id: int, foto: Foto) -> dict:
@@ -277,7 +277,7 @@ def registrar_despacho(
     return obtener(db, cotizacion_id)
 
 
-# ─── RF-15: recepción ──────────────────────────────────────────────
+# RF-15: recepción
 
 
 def registrar_recepcion(
@@ -341,7 +341,7 @@ def registrar_recepcion(
     return obtener(db, cotizacion_id)
 
 
-# ─── RF-16: instalación ────────────────────────────────────────────
+# RF-16: instalación
 
 
 def registrar_instalacion(db: Session, cotizacion_id: int, usuario: Usuario) -> Cotizacion:
@@ -364,7 +364,7 @@ def obtener_foto(db: Session, cotizacion_id: int, foto_id: int) -> FotoValidacio
     raise CotizacionNoEncontrada(f"La cotización {cotizacion_id} no tiene la foto {foto_id}")
 
 
-# ─── Respuestas ────────────────────────────────────────────────────
+# Respuestas
 
 
 def _fotos(fotos: list[FotoValidacion]) -> list[FotoLeer]:

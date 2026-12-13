@@ -1,7 +1,7 @@
 """
 El UPDATE de la migración b1f4a9d35c72 (pasaportes existentes a
 mayúsculas): normaliza los que están en minúscula o mixto, y falla si
-dos pasaportes ya colisionan al pasarlos a mayúsculas — en vez de
+dos pasaportes ya colisionan al pasarlos a mayúsculas, en vez de
 fusionarlos en silencio (pedido de Joseph en la revisión de PR #136).
 """
 

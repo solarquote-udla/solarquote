@@ -1,5 +1,5 @@
 """
-Modelos de Terreno y Camino — Módulo 1 (RF-01).
+Modelos de Terreno y Camino, Módulo 1 (RF-01).
 
 Geometría
 ---------

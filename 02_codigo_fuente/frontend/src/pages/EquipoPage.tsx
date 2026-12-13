@@ -1,5 +1,5 @@
 /**
- * Asistente, Paso 2 — Panel + Inversores (RF-02).
+ * Asistente, Paso 2: Panel + Inversores (RF-02).
  *
  * Como en el prototipo: a la izquierda el panel (elegido del catálogo
  * con búsqueda, o ingreso manual) y a la derecha los inversores, cada uno
@@ -541,7 +541,7 @@ export function EquipoPage() {
     if (await persistir()) setAviso("Configuración guardada.");
   }
 
-  // ─── Render ──────────────────────────────────────────
+  // Render
 
   if (!idValido) {
     return <p className="text-sm text-red-600">El identificador del proyecto no es válido.</p>;
@@ -636,7 +636,7 @@ export function EquipoPage() {
         }}
         className="mt-6 grid gap-6 lg:grid-cols-2"
       >
-        {/* ─── Potencia objetivo ─────────────────────────── */}
+        {/* Potencia objetivo */}
         {/* Separada de los inversores (Lenin, 16 nov): es la potencia de los
             paneles en kWp, no la de los inversores en kW. */}
         <section className="rounded-xl border border-acero-200 bg-superficie p-5 lg:col-span-2">
@@ -656,7 +656,7 @@ export function EquipoPage() {
           </div>
         </section>
 
-        {/* ─── Panel solar ──────────────────────────────── */}
+        {/* Panel solar */}
         <div className="space-y-5">
           <section className="rounded-xl border border-acero-200 bg-superficie p-5">
             <h2 className="text-sm font-semibold text-acero-900">Panel solar</h2>
@@ -800,7 +800,7 @@ export function EquipoPage() {
           )}
         </div>
 
-        {/* ─── Inversores ────────────────────────────────── */}
+        {/* Inversores */}
         <div className="space-y-5">
           <section className="rounded-xl border border-acero-200 bg-superficie p-5">
             <h2 className="text-sm font-semibold text-acero-900">Inversores</h2>

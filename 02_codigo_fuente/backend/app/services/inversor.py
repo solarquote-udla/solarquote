@@ -80,7 +80,7 @@ def actualizar_inversor(db: Session, inversor_id: int, datos: InversorActualizar
 
     `exclude_unset`: solo los campos que vinieron en el request, para
     distinguir "no lo mandaron" (queda igual) de "lo mandaron en null"
-    (se borra) — necesario para poder quitar, por ejemplo, `mppts` a
+    (se borra). Hace falta para poder quitar, por ejemplo, `mppts` a
     propósito sin tocar los demás campos opcionales.
     """
     inversor = db.get(Inversor, inversor_id)

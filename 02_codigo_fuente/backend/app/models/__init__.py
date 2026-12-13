@@ -27,12 +27,12 @@ __all__ = [
     "Usuario",
     "Perfil",
     "PerfilPermiso",
-    # Modelos compartidos — ver docs/MODELOS-COMPARTIDOS.md
+    # Modelos compartidos (ver docs/MODELOS-COMPARTIDOS.md
     "Cliente",
     "TipoIdentificacion",
     "Proyecto",
     "EstadoProyecto",
-    # Módulo 1 — Layout solar
+    # Módulo 1: Layout solar
     "Terreno",
     "Camino",
     "TipoCamino",
@@ -40,7 +40,7 @@ __all__ = [
     "InversorEquipo",
     "Layout",
     "BloqueLayout",
-    # Módulo 2 — Bocetos
+    # Módulo 2: Bocetos
     "Boceto",
     "BloqueBoceto",
     # Cotización

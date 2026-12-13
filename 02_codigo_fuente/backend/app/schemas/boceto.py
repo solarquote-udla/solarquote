@@ -1,4 +1,4 @@
-"""Esquemas del boceto del cliente — RF-04 y RF-05."""
+"""Esquemas del boceto del cliente (RF-04 y RF-05)."""
 
 from datetime import datetime
 from typing import Literal

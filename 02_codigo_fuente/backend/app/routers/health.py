@@ -46,7 +46,7 @@ def database_health_check(response: Response, db: Session = Depends(get_db)) -> 
 
     503 si falla, para que un monitor externo (UptimeRobot, RNF-06) lo
     detecte por el código HTTP. El detalle de la excepción solo va al
-    log — en la respuesta pública podría exponer datos de la conexión.
+    log: en la respuesta pública podría exponer datos de la conexión.
     """
     try:
         db.execute(text("SELECT 1"))

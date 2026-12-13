@@ -244,7 +244,7 @@ def test_los_cuatro_indicadores_y_el_resumen_comparten_el_mismo_rango(db: Sessio
     """
     Revisión propia: antes el rango solo acotaba "cotizaciones por
     periodo" y los otros tres indicadores siempre miraban toda la
-    historia — un tablero de 1 mes mezclaba un gráfico de ese mes con
+    historia: un tablero de 1 mes mezclaba un gráfico de ese mes con
     "clientes más frecuentes" de años atrás.
     """
     ahora = datetime.now(ZONA_ECUADOR)
@@ -273,7 +273,7 @@ def test_los_cuatro_indicadores_y_el_resumen_comparten_el_mismo_rango(db: Sessio
     assert tablero.resumen.potencia_total_kwp == Decimal("0")
 
 
-# ─── Router: RangoInvalido -> 422 ────────────────────────────────────
+# Router: RangoInvalido -> 422
 
 
 @pytest.fixture

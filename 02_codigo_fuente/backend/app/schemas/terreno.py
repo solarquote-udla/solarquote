@@ -1,5 +1,5 @@
 """
-Schemas de Terreno y Camino (Pydantic) — RF-01.
+Schemas de Terreno y Camino (Pydantic) (RF-01).
 
 La validación geométrica vive aquí y no en el modelo de base de datos
 para que un polígono mal formado se rechace con un 422 y un mensaje
@@ -18,7 +18,7 @@ from app.services.geometria import MIN_VERTICES, GeometriaInvalida, validar_poli
 # ninguna finca real pasa de eso, y sin este límite un dígito de más al
 # escribir una coordenada a mano (o un plano topográfico mal leído) crea
 # un "terreno" de miles de km² que no revienta al guardarlo, pero sí al
-# generar el layout — tiling de paneles sobre esa área agota la memoria
+# generar el layout: llenar de paneles sobre esa área agota la memoria
 # del proceso y no responde (visto con un vértice en 999 999 999).
 LIMITE_COORDENADA_M = 20_000
 Coordenada = Annotated[float, Field(ge=-LIMITE_COORDENADA_M, le=LIMITE_COORDENADA_M)]
@@ -40,7 +40,7 @@ def _validar_poligono(vertices: list[list[float]], etiqueta: str) -> list[list[f
     return vertices
 
 
-# ─── Camino ─────────────────────────────────────────────────────────
+# Camino
 
 
 class CaminoBase(BaseModel):
@@ -74,7 +74,7 @@ class CaminoLeer(CaminoBase):
     created_at: datetime
 
 
-# ─── Terreno ────────────────────────────────────────────────────────
+# Terreno
 
 
 class TerrenoBase(BaseModel):

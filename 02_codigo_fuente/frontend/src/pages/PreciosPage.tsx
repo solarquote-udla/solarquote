@@ -1,5 +1,5 @@
 /**
- * Administración de precios de materiales — RF-09.
+ * Administración de precios de materiales (RF-09).
  *
  * Listado con el precio vigente de cada material; "Cambiar precio" cierra
  * el anterior y registra uno nuevo (nunca se sobrescribe, ver

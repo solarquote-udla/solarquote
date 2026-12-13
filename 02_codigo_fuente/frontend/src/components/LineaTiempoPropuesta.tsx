@@ -1,5 +1,5 @@
 /**
- * Línea de tiempo de la propuesta — RF-16.
+ * Línea de tiempo de la propuesta (RF-16).
  *
  * Las cuatro etapas en orden (cotizada, despachada, recibida, instalada),
  * con la fecha y el responsable de las que ya se alcanzaron. La etapa

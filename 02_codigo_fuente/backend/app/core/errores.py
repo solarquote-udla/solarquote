@@ -1,11 +1,11 @@
 """
-Mensajes de validación en español — RF-02 y en general toda la API.
+Mensajes de validación en español para toda la API (empezó con RF-02).
 
 FastAPI/Pydantic devuelven el 422 con los mensajes de las restricciones
 de campo (`gt`, `le`, `min_length`, campo faltante, tipo equivocado...)
 en inglés. Los mensajes que nosotros mismos escribimos (un `ValueError`
 levantado en un `field_validator` o `model_validator`) ya están en
-español — este manejador solo traduce lo que viene de Pydantic por
+español. Este manejador solo traduce lo que viene de Pydantic por
 defecto, y conserva el `loc` tal cual para que el frontend sepa junto a
 qué campo poner cada error.
 """

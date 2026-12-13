@@ -1,5 +1,5 @@
 """
-Pruebas del cálculo de áreas — RF-01.
+Pruebas del cálculo de áreas (RF-01).
 
 Los casos usan figuras cuya área se puede verificar a mano, para que un
 fallo señale el error y no obligue a confiar en la misma librería que se
@@ -50,7 +50,7 @@ class TestAreaPoligono:
     def test_demasiado_grande_por_area(self):
         """
         Un cuadrado de 40 × 40 km centrado en el origen: cada coordenada
-        por separado sigue pareciendo razonable, pero son 1.600 km² — el
+        por separado sigue pareciendo razonable, pero son 1.600 km²: el
         mismo tamaño que tumbó el proceso al generar el layout.
         """
         cuadrado_40km = [[-20_000, -20_000], [20_000, -20_000], [20_000, 20_000], [-20_000, 20_000]]

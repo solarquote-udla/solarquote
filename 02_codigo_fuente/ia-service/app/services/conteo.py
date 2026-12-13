@@ -1,5 +1,5 @@
 """
-Conteo de varillas en la foto de un lote con la API de Claude — RF-14.
+Conteo de varillas en la foto de un lote con la API de Claude (RF-14).
 
 El operario fotografía de frente el atado de varillas (bípode) y el modelo
 cuenta los extremos circulares visibles. Igual que en la lectura de

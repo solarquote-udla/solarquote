@@ -1,5 +1,5 @@
 """
-Endpoints del layout solar — RF-03.
+Endpoints del layout solar (RF-03).
 
   GET  /api/proyectos/{id}/layout           → último layout generado
   POST /api/proyectos/{id}/layout           → generar (reemplaza el anterior)
