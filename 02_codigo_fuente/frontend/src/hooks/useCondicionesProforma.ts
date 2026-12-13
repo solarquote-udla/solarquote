@@ -14,8 +14,6 @@ export interface EstadoCondiciones {
   /** null mientras carga o si no se pudo cargar */
   formulario: FormularioCondiciones | null;
   setFormulario: (f: FormularioCondiciones) => void;
-  /** Valores de la configuración, para volver a ellos */
-  porDefecto: FormularioCondiciones | null;
   errores: Record<string, string>;
   errorCarga: boolean;
   /** Lo que se manda al confirmar; undefined = las de la configuración */
@@ -26,7 +24,6 @@ export interface EstadoCondiciones {
 
 export function useCondicionesProforma(): EstadoCondiciones {
   const [formulario, setFormulario] = useState<FormularioCondiciones | null>(null);
-  const [porDefecto, setPorDefecto] = useState<FormularioCondiciones | null>(null);
   const [errorCarga, setErrorCarga] = useState(false);
 
   useEffect(() => {
@@ -34,9 +31,7 @@ export function useCondicionesProforma(): EstadoCondiciones {
     obtenerCondicionesPorDefecto()
       .then((d) => {
         if (cancelado) return;
-        const inicial = desdeDefecto(d);
-        setPorDefecto(inicial);
-        setFormulario(inicial);
+        setFormulario(desdeDefecto(d));
       })
       .catch(() => {
         if (!cancelado) setErrorCarga(true);
@@ -49,5 +44,5 @@ export function useCondicionesProforma(): EstadoCondiciones {
   const errores = useMemo(() => (formulario ? erroresCondiciones(formulario) : {}), [formulario]);
   const condiciones = formulario && Object.keys(errores).length === 0 ? aCondiciones(formulario) : undefined;
 
-  return { formulario, setFormulario, porDefecto, errores, errorCarga, condiciones };
+  return { formulario, setFormulario, errores, errorCarga, condiciones };
 }

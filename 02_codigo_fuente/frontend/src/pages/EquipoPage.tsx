@@ -423,10 +423,19 @@ export function EquipoPage() {
     }));
   }
 
+  /** Quita los errores del servidor cuya clave empieza con `prefijo` (los datos del campo cambiaron enteros). */
+  const limpiarServidorDe = (prefijo: string) =>
+    setErroresServidor((e) => {
+      const resto = Object.fromEntries(Object.entries(e).filter(([clave]) => !clave.startsWith(prefijo)));
+      return Object.keys(resto).length === Object.keys(e).length ? e : resto;
+    });
+
   /** Un inversor del catálogo llena sus datos; "Ingreso manual" los deja en blanco para escribirlos. */
   function elegirDelCatalogo(indice: number, id: string) {
     const elegido = catalogo.find((c) => String(c.id) === id);
     const manual = !elegido;
+    // Un campo bloqueado no se puede corregir: el error del servidor que tenía no debe quedarse pegado
+    limpiarServidorDe(`inversores.${indice}.`);
     setInversorManual((m) => {
       const copia = Array.from({ length: Math.max(m.length, indice + 1) }, (_, i) => m[i] ?? false);
       copia[indice] = manual;
@@ -482,11 +491,12 @@ export function EquipoPage() {
     }));
     setPresetAplicado(preset);
     setPanelManual(false);
+    limpiarServidorDe("panel_");
   }
 
   /** En lugar de un aviso general, lleva al primer campo con error (revisión del 9 de diciembre). */
   function irAlPrimerError() {
-    window.setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0);
+    window.setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus(), 0);
   }
 
   /** Valida y guarda. Devuelve si quedó guardado. Lo usan el formulario y "Siguiente". */
@@ -706,6 +716,7 @@ export function EquipoPage() {
                   onClick={() => {
                     setPresetAplicado(null);
                     setPanelManual(true);
+                    limpiarServidorDe("panel_");
                     setFormulario((f) => ({ ...f, panel_marca: "", panel_modelo: "", panel_potencia_wp: "", panel_largo_mm: "", panel_ancho_mm: "", panel_voc_v: "", panel_vmp_v: "" }));
                   }}
                   className={[

@@ -4,6 +4,7 @@
  * (revisión del 2 de diciembre: sin reparto por bloque ni strings).
  */
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { hayCambiosPendientes } from "@/hooks/useCambiosSinGuardar";
@@ -325,6 +326,27 @@ describe("Paso 2: varios inversores", () => {
     escribir(campos[0], "Huawei");
     escribir(campos[1], "SUN2000-150K");
     expect((camposDe(1)[2] as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it("un error del servidor no se queda pegado al elegir el inversor del catálogo, que bloquea el campo", async () => {
+    const respuesta = {
+      status: 422,
+      statusText: "Unprocessable Entity",
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+      data: { detail: [{ loc: ["body", "inversores", 0, "potencia_kw"], msg: "Fuera de rango.", type: "less_than_equal" }] },
+    };
+    vi.mocked(equipo.guardarEquipo).mockRejectedValueOnce(new AxiosError("422", "ERR", undefined, undefined, respuesta as never));
+    paso2();
+    await screen.findByText("Panel solar");
+    llenarPanel("316");
+    llenarInversor(1);
+    await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
+    expect(within(tarjeta(1)).getByText("Fuera de rango.")).toBeTruthy();
+
+    fireEvent.change(within(tarjeta(1)).getByDisplayValue("Ingreso manual"), { target: { value: "3" } });
+    expect(within(tarjeta(1)).queryByText("Fuera de rango.")).toBeNull();
+    expect((camposDe(1)[2] as HTMLInputElement).disabled).toBe(true);
   });
 
   it("la relación fuera de 1 a 1,3 se marca en rojo; dentro del rango, no", async () => {

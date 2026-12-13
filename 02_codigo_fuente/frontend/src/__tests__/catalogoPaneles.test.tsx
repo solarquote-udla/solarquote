@@ -4,10 +4,12 @@
  * campo.
  */
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { EquipoPage } from "@/pages/EquipoPage";
 import { PanelesPage } from "@/pages/PanelesPage";
+import * as equipo from "@/services/equipo";
 import * as paneles from "@/services/paneles";
 import type { PanelCatalogo } from "@/types/api";
 import { filtrarPaneles } from "@/utils/buscarPanel";
@@ -85,6 +87,30 @@ describe("Paso 2: panel del catálogo", () => {
     fireEvent.change(screen.getAllByLabelText(/^Modelo/)[0], { target: { value: "Tiger Neo 3.0 JKM670N-66QL6-BDV" } });
     fireEvent.change(potencia(), { target: { value: "670" } });
     expect(potencia().disabled).toBe(false);
+  });
+
+  it("un error del servidor en el panel no se queda pegado al elegir uno del catálogo", async () => {
+    vi.mocked(paneles.listarPaneles).mockResolvedValue(CATALOGO);
+    const respuesta = {
+      status: 422,
+      statusText: "Unprocessable Entity",
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+      data: { detail: [{ loc: ["body", "panel", "voc_v"], msg: "Debe ser como máximo 200.", type: "less_than_equal" }] },
+    };
+    vi.mocked(equipo.guardarEquipo).mockRejectedValueOnce(new AxiosError("422", "ERR", undefined, undefined, respuesta as never));
+    paso2();
+    fireEvent.click((await screen.findByText(/Tiger Neo 3.0/)).closest("button") as HTMLElement);
+    fireEvent.change(screen.getByLabelText(/^Potencia objetivo/), { target: { value: "316" } });
+    const inversor = within(screen.getByRole("listitem", { name: "Inversor 1" }));
+    fireEvent.change(inversor.getByLabelText(/^Marca/), { target: { value: "Huawei" } });
+    fireEvent.change(inversor.getByLabelText(/^Modelo/), { target: { value: "SUN2000" } });
+    fireEvent.change(inversor.getByLabelText(/^Potencia\(kW\)/), { target: { value: "100" } });
+    await act(async () => fireEvent.click(screen.getByText("Guardar y calcular")));
+    expect(screen.getByText("Debe ser como máximo 200.")).toBeTruthy();
+
+    fireEvent.click(within(lista()).getByText(/CS6W/).closest("button") as HTMLElement);
+    expect(screen.queryByText("Debe ser como máximo 200.")).toBeNull();
   });
 
   it("dibuja un solo panel de referencia", async () => {
