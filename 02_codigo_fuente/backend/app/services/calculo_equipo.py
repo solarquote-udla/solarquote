@@ -275,8 +275,9 @@ def ocupacion_terreno(
     mensaje = None
     if not cabe:
         mensaje = (
-            f"No caben: {numero_es(paneles)} paneles ocupan {numero_es(area_paneles)} m² y el terreno útil tiene "
-            f"{numero_es(area_terreno_m2)} m². Aun sin pasillos, entran como máximo {numero_es(maximo)} paneles "
+            f"Los {numero_es(paneles)} paneles no entran en el terreno: necesitan {numero_es(area_paneles)} m² y "
+            f"solo hay {numero_es(area_terreno_m2)} m² útiles. Aunque no hubiera pasillos, entrarían como máximo "
+            f"{numero_es(maximo)} paneles "
             f"({numero_es(maximo * potencia_panel_wp / 1000, 1)} kWp)."
         )
     return Ocupacion(
