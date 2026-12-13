@@ -113,10 +113,9 @@ un `.env.example` con las variables que necesita.
 
 ## Metodología
 
-Seguimos el modelo en cascada (decisión CC-01 del 12 de octubre de 2026).
-En Jira se planifican las tareas de cada paquete de la EDT y se agrupan en
-sprints de dos semanas. Las capturas de cada sprint se guardan en
-`05_evidencias/`.
+Trabajamos con Scrum, en sprints de dos semanas. El backlog y la
+planificación de cada sprint están en Jira, y las capturas de cada sprint
+se guardan en `05_evidencias/`.
 
 ### Ramas
 
