@@ -300,10 +300,9 @@ def editar_cantidad_material(
 )
 def quitar_material(cotizacion_id: int, material_id: int, db: Session = Depends(get_db)) -> CotizacionDetalleLeer:
     """
-    Quita una línea agregada a mano (por si se agregó por error). Las que
-    vienen de la fórmula no se quitan, solo se corrige la cantidad. 404 si
-    la cotización o la línea no existen, 409 si ya se envió/despachó o si
-    la línea viene de la fórmula.
+    Quita una línea, de la fórmula o agregada a mano. 404 si la cotización
+    o la línea no existen, 409 si ya se envió/despachó, si la línea es la
+    logística o si es el único material que queda.
     """
     try:
         cotizacion = servicio.quitar_material(db, cotizacion_id, material_id)

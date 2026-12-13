@@ -78,7 +78,7 @@ class MaterialNoEstaEnCotizacion(ValueError):
 
 
 class MaterialNoEliminable(ValueError):
-    """La línea viene de la fórmula (o es un cargo fijo, como LOG): se corrige la cantidad, no se quita."""
+    """La línea es la logística (su monto va en las condiciones) o es el único material que queda."""
 
 
 def tramos_pago_por_defecto() -> list[tuple[str, Decimal]]:
@@ -384,15 +384,21 @@ def editar_cantidad_material(
 
 
 def quitar_material(db: Session, cotizacion_id: int, material_id: int) -> Cotizacion:
-    """Quita una línea agregada a mano (por si se agregó por error). Las de la fórmula no se quitan, se corrigen."""
+    """
+    Quita una línea, agregada a mano o de la fórmula (revisión con Anita
+    del 13 de diciembre: nada queda fijo en la tabla). La logística no se
+    quita aquí porque su monto se corrige en las condiciones, y la
+    propuesta no puede quedarse sin materiales.
+    """
     cotizacion = _bloquear_cotizacion(db, cotizacion_id)
     _verificar_editable(cotizacion)
     linea = _linea_material(cotizacion, material_id)
 
-    if linea.cantidad_calculada is not None:
-        raise MaterialNoEliminable(
-            f"El material {material_id} viene de la fórmula: se puede corregir la cantidad, pero no quitarlo."
-        )
+    if linea.material.codigo == CODIGO_LOGISTICA:
+        raise MaterialNoEliminable("La logística no se quita de la tabla: su monto se cambia en las condiciones.")
+    otros = [m for m in cotizacion.materiales if m is not linea and m.material.codigo != CODIGO_LOGISTICA]
+    if not otros:
+        raise MaterialNoEliminable("La propuesta tiene que quedar con al menos un material.")
 
     cotizacion.materiales.remove(linea)
     db.flush()

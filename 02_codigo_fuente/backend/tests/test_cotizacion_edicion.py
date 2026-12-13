@@ -297,18 +297,45 @@ def test_quita_un_material_agregado_a_mano_y_recalcula(db: Session) -> None:
     assert editada.total == Decimal("106.49")  # 92.60 × 1.15
 
 
-def test_no_se_puede_quitar_un_material_de_formula(db: Session) -> None:
+def test_quita_un_material_de_la_formula_y_recalcula(db: Session) -> None:
+    """Revisión con Anita del 13 de diciembre: también se quitan los que vienen de la fórmula."""
+    cotizacion = _cotizacion(db)  # 8 × 7.20 + 35.00 = 92.60
+    var1650_id = cotizacion.materiales[0].material_id
+    extra = _material(db, "REPUESTO", Decimal("10.00"))
+    agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=extra.id, cantidad=3))
+
+    editada = quitar_material(db, cotizacion.id, var1650_id)
+
+    assert all(m.material_id != var1650_id for m in editada.materiales)
+    assert editada.subtotal == Decimal("65.00")  # 3 × 10.00 + 35.00
+    assert editada.total == Decimal("74.75")
+
+
+def test_un_material_quitado_de_la_formula_se_puede_volver_a_agregar(db: Session) -> None:
     cotizacion = _cotizacion(db)
     var1650_id = cotizacion.materiales[0].material_id
-    with pytest.raises(MaterialNoEliminable):
+    extra = _material(db, "REPUESTO", Decimal("10.00"))
+    agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=extra.id, cantidad=3))
+    quitar_material(db, cotizacion.id, var1650_id)
+
+    editada = agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=var1650_id, cantidad=5))
+
+    linea = next(m for m in editada.materiales if m.material_id == var1650_id)
+    assert (linea.cantidad, linea.cantidad_calculada) == (5, None)
+
+
+def test_no_se_puede_quitar_el_unico_material(db: Session) -> None:
+    cotizacion = _cotizacion(db)
+    var1650_id = cotizacion.materiales[0].material_id
+    with pytest.raises(MaterialNoEliminable, match="al menos un material"):
         quitar_material(db, cotizacion.id, var1650_id)
 
 
 def test_no_se_puede_quitar_la_linea_de_logistica(db: Session) -> None:
-    """LOG es un cargo fijo de la fórmula (cantidad_calculada=1), no algo agregado a mano."""
+    """Su monto se corrige en las condiciones; sin la línea, ese campo ya no tendría dónde guardarse."""
     cotizacion = _cotizacion(db)
     log_id = next(m.material_id for m in cotizacion.materiales if m.material.codigo == "LOG")
-    with pytest.raises(MaterialNoEliminable):
+    with pytest.raises(MaterialNoEliminable, match="logística"):
         quitar_material(db, cotizacion.id, log_id)
 
 
