@@ -16,7 +16,7 @@ Documentación técnica y de gestión del proyecto.
 | Documento | Descripción |
 |---|---|
 | `ROADMAP.md` | Planificación por sprints con entregables y criterios de aceptación. |
-| `jira/solarquote-backlog.csv` | Backlog completo: épicas, historias con criterios de aceptación y subtareas. Es la fuente del tablero Scrum en Jira. |
+| `jira/solarquote-backlog.csv` | Backlog completo: épicas, historias con criterios de aceptación y subtareas. Es lo que se cargó en Jira. |
 
 ### `manuales/`
 
