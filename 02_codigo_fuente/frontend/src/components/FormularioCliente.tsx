@@ -183,7 +183,7 @@ export function FormularioCliente({ cliente, onGuardado, onCancelar, onCambiosSi
       className="rounded-xl border border-acero-200 bg-superficie p-6"
     >
       <h2 className="text-sm font-semibold text-acero-700">
-        {cliente ? `Editar cliente — ${cliente.nombre}` : "Nuevo cliente"}
+        {cliente ? `Editar cliente: ${cliente.nombre}` : "Nuevo cliente"}
       </h2>
 
       {errorServidor && (

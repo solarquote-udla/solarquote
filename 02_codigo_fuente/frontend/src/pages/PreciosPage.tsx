@@ -259,8 +259,9 @@ export function PreciosPage() {
                               <li key={p.id} className="flex gap-2">
                                 <span className="font-medium">{formatoMoneda(p.precio)}</span>
                                 <span className="text-acero-400">
-                                  {formatearFecha(p.vigente_desde)} —{" "}
-                                  {p.vigente_hasta ? formatearFecha(p.vigente_hasta) : "vigente"}
+                                  {p.vigente_hasta
+                                    ? `desde ${formatearFecha(p.vigente_desde)} hasta ${formatearFecha(p.vigente_hasta)}`
+                                    : `desde ${formatearFecha(p.vigente_desde)} (vigente)`}
                                 </span>
                               </li>
                             ))}
