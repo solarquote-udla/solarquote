@@ -629,6 +629,8 @@ export interface Layout {
   /** Con el modelo del inversor 1, por potencia y por entradas (ver analisis_inversores) */
   inversores_sugeridos: number;
   analisis_inversores?: AnalisisInversores | null;
+  /** Algún inversor queda fuera de DC/AC 1 a 1,3 por cómo cayeron los bloques */
+  aviso_reparto?: string | null;
   advertencias: string[];
   /** Giro de los bloques usado al generar (el norte, o el giro que los alinea con el terreno); la edición arma los bloques con este ángulo */
   angulo_norte: number;

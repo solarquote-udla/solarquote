@@ -117,7 +117,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
-from app.services.calculo_equipo import limites_string
+from app.services.calculo_equipo import RELACION_DC_AC_MAXIMA, limites_string, numero_es
 
 # Bloque compacto (antisísmico): A = 3 · L, en paneles.
 RELACION_OBJETIVO = 3.0
@@ -810,6 +810,58 @@ def asignar_inversores(
         asignacion[i] = bisect_left(cortes, acumulado + paneles / 2)
         acumulado += paneles
     return asignacion
+
+
+# Aviso de reparto entre inversores
+
+
+def _lista_es(numeros: list[int]) -> str:
+    """[1] → "1", [1, 3] → "1 y 3", [1, 2, 4] → "1, 2 y 4"."""
+    textos = [str(n) for n in numeros]
+    return textos[0] if len(textos) == 1 else f"{', '.join(textos[:-1])} y {textos[-1]}"
+
+
+def aviso_reparto(
+    paneles_por_inversor: Sequence[int],
+    potencias_kw: Sequence[float],
+    potencia_panel_wp: float,
+    relacion_maxima: float = RELACION_DC_AC_MAXIMA,
+) -> str | None:
+    """
+    Avisa cuando la planta completa tiene una relación DC/AC normal pero
+    algún inversor queda fuera de 1 a `relacion_maxima` por cómo cayeron
+    los bloques. Si la planta entera está fuera, ya lo avisa el análisis
+    de inversores y aquí no se repite.
+
+    No sugiere otro ancho de bloque: el que da un reparto parejo puede no
+    entrar en el terreno o no ser compacto (caso Envasur: 10 × 21 deja
+    420 paneles fuera). Lo decide el Gerente con la planta a la vista.
+    """
+    if len(potencias_kw) < 2 or not all(p > 0 for p in potencias_kw):
+        return None
+    kwp = [p * potencia_panel_wp / 1000 for p in paneles_por_inversor]
+    planta = round(sum(kwp) / sum(potencias_kw), 2)
+    if not 1 <= planta <= relacion_maxima:
+        return None
+
+    fuera: dict[float, list[int]] = {}
+    for i, (k, p) in enumerate(zip(kwp, potencias_kw)):
+        relacion = round(k / p, 2)
+        if not 1 <= relacion <= relacion_maxima:
+            fuera.setdefault(relacion, []).append(i + 1)
+    if not fuera:
+        return None
+
+    partes = []
+    for relacion, numeros in sorted(fuera.items(), reverse=True):
+        if len(numeros) == 1:
+            partes.append(f"el inversor {numeros[0]} queda en {numero_es(relacion, 2)}")
+        else:
+            partes.append(f"los inversores {_lista_es(numeros)} quedan en {numero_es(relacion, 2)}")
+    return (
+        f"Los bloques van enteros a cada inversor: {' y '.join(partes)} de relación DC/AC "
+        f"(lo normal es de 1 a {numero_es(relacion_maxima, 1)})."
+    )
 
 
 # Agrupación por tipo

@@ -216,6 +216,10 @@ class LayoutLeer(BaseModel):
     analisis_inversores: AnalisisInversoresLeer | None = Field(
         default=None, description="Relación DC/AC, entradas y la cuenta de la sugerencia con los paneles del layout"
     )
+    aviso_reparto: str | None = Field(
+        default=None,
+        description="Algún inversor queda fuera de DC/AC 1 a 1,3 por cómo cayeron los bloques",
+    )
     advertencias: list[str]
 
     # Para que el plano pueda editar bloques con la misma geometría que el backend
