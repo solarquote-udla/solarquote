@@ -67,3 +67,6 @@ temp/
 # carga entre integrantes. Material de trabajo, no del
 # entregable: se conserva en local, fuera del repositorio.
 01_documentacion/gestion/jira/SETUP-JIRA.md
+
+# Datos reales para cargar en producción (SQ-198)
+datos_produccion.json
