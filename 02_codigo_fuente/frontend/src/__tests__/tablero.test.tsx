@@ -92,9 +92,9 @@ describe("TableroIndicadores", () => {
     expect(screen.getByText("Materiales de mayor consumo")).toBeTruthy();
     // Tarjetas del resumen (RF-13): cotizaciones, monto, paneles, potencia y tiempo ahorrado.
     expect(screen.getByText("3")).toBeTruthy();
-    expect(screen.getByText("$300.00")).toBeTruthy();
+    expect(screen.getByText("$ 300,00")).toBeTruthy();
     expect(screen.getByText("48")).toBeTruthy();
-    expect(screen.getByText("14.4 kWp")).toBeTruthy();
+    expect(screen.getByText("14,4 kWp")).toBeTruthy();
     expect(screen.getByText("Bocetos procesados").parentElement?.textContent).toBe("Bocetos procesados2");
     // 3 cotizaciones × 35 min (45 manual − 10 con el sistema, acordado con Joseph) = 105 min.
     expect(screen.getByText("1 h 45 min")).toBeTruthy();
