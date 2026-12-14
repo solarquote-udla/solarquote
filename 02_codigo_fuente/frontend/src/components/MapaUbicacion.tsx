@@ -20,7 +20,7 @@ import L from "leaflet";
 import { useEffect, useRef } from "react";
 
 import { normalizarLongitud, redondearCoordenada } from "@/utils/coordenadas";
-import { crearMapaSatelital, iconoTexto } from "@/utils/mapaSatelital";
+import { ATRIBUCION_DIRECCIONES, crearMapaSatelital, iconoTexto } from "@/utils/mapaSatelital";
 import { desplazamientoEtiqueta, type Coordenadas } from "@/utils/terrenoMapa";
 
 export type { Coordenadas } from "@/utils/terrenoMapa";
@@ -135,6 +135,8 @@ export function MapaUbicacion({ valor, onCambio, enfoque = 0, alto = "h-64", dib
       valor ? [valor.latitud, valor.longitud] : CENTRO_ECUADOR,
       valor ? ZOOM_TERRENO : ZOOM_PAIS,
     );
+    // El buscador usa OpenStreetMap: su crédito va junto al de la imagen, no debajo del buscador
+    m.attributionControl.addAttribution(ATRIBUCION_DIRECCIONES);
     capaDibujo.current = L.layerGroup().addTo(m);
     capaPrevia.current = L.layerGroup().addTo(m);
     /** Con tres esquinas o más, el cursor está pegado a la primera: el clic cierra. */

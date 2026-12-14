@@ -16,6 +16,9 @@
  * (confirmación, historial), todos del mismo color. Los no compactos (A
  * lejos de 3 × L) llevan además un borde ámbar punteado. Los caminos solo
  * aparecen en proyectos que los tenían antes de la revisión.
+ *
+ * La leyenda va debajo del dibujo y no encima: en Envasur tapaba el
+ * bloque de abajo (pruebas E2E del 13 de diciembre).
  */
 
 import { LeyendaInversores, type InversorLeyenda } from "@/components/LeyendaInversores";
@@ -82,92 +85,95 @@ export function VistaLayout({ terreno, caminos, caminosGuia, bloques, orientacio
   const fuente = extension / 45;
 
   return (
-    <div className="relative h-[560px] w-full overflow-hidden rounded-xl border border-acero-200 bg-superficie">
-      <svg
-        viewBox={`${lim.minX} ${-lim.maxY} ${ancho} ${alto}`}
-        preserveAspectRatio="xMidYMid meet"
-        className="h-full w-full select-none"
-        role="img"
-        aria-label="Plano del layout solar"
-      >
-        <g transform="scale(1,-1)">
-          {marcas(lim.minX, lim.maxX, paso).map((x) => (
-            <line key={`vx${x}`} x1={x} y1={lim.minY} x2={x} y2={lim.maxY} className="stroke-acero-100" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-          ))}
-          {marcas(lim.minY, lim.maxY, paso).map((y) => (
-            <line key={`hy${y}`} x1={lim.minX} y1={y} x2={lim.maxX} y2={y} className="stroke-acero-100" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-          ))}
-
-          <polygon points={puntos(terreno)} className="fill-acero-50 stroke-acero-500" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-
-          {caminos.map((c, i) =>
-            caminosGuia?.[i] ? (
-              <polygon key={`c${i}`} points={puntos(c)} data-guia="si" className="fill-sky-200/70 stroke-sky-600" strokeWidth={1.5} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
-            ) : (
-              <polygon key={`c${i}`} points={puntos(c)} className="fill-acero-300/70 stroke-acero-500" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-            ),
-          )}
-
-          <g opacity={desactualizado ? 0.35 : 1}>
-            {bloques.map((b) => (
-              <polygon
-                key={b.clave}
-                points={puntos(b.vertices)}
-                className={clase(b)}
-                strokeWidth={1}
-                vectorEffect="non-scaling-stroke"
-              >
-                <title>
-                  {`Bloque ${b.tipo} · ${b.paneles_largo} × ${b.paneles_ancho} = ${b.paneles_largo * b.paneles_ancho} paneles`}
-                  {porInversor ? ` · Inversor ${(b.inversor ?? 0) + 1}` : ""}
-                  {b.en_proporcion ? " · compacto" : " · no compacto"}
-                </title>
-              </polygon>
+    <div className="flex h-[560px] w-full flex-col overflow-hidden rounded-xl border border-acero-200 bg-superficie">
+      <div className="relative min-h-0 flex-1">
+        <svg
+          viewBox={`${lim.minX} ${-lim.maxY} ${ancho} ${alto}`}
+          preserveAspectRatio="xMidYMid meet"
+          className="h-full w-full select-none"
+          role="img"
+          aria-label="Plano del layout solar"
+        >
+          <g transform="scale(1,-1)">
+            {marcas(lim.minX, lim.maxX, paso).map((x) => (
+              <line key={`vx${x}`} x1={x} y1={lim.minY} x2={x} y2={lim.maxY} className="stroke-acero-100" strokeWidth={1} vectorEffect="non-scaling-stroke" />
             ))}
-            {/* Paneles dentro de cada bloque */}
-            {bloques.map((b) => (
-              <path
-                key={`d${b.clave}`}
-                d={divisionesPaneles(b)}
-                data-testid="paneles-bloque"
-                fill="none"
-                className="pointer-events-none stroke-white/70"
-                strokeWidth={0.6}
-                vectorEffect="non-scaling-stroke"
-              />
+            {marcas(lim.minY, lim.maxY, paso).map((y) => (
+              <line key={`hy${y}`} x1={lim.minX} y1={y} x2={lim.maxX} y2={y} className="stroke-acero-100" strokeWidth={1} vectorEffect="non-scaling-stroke" />
             ))}
-            {/* No compacto: borde ámbar punteado encima del bloque */}
-            {bloques
-              .filter((b) => !b.en_proporcion)
-              .map((b) => (
-                <polygon key={`p${b.clave}`} points={puntos(b.vertices)} fill="none" className="pointer-events-none stroke-amber-400" strokeWidth={2.5} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" />
+
+            <polygon points={puntos(terreno)} className="fill-acero-50 stroke-acero-500" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+
+            {caminos.map((c, i) =>
+              caminosGuia?.[i] ? (
+                <polygon key={`c${i}`} points={puntos(c)} data-guia="si" className="fill-sky-200/70 stroke-sky-600" strokeWidth={1.5} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
+              ) : (
+                <polygon key={`c${i}`} points={puntos(c)} className="fill-acero-300/70 stroke-acero-500" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              ),
+            )}
+
+            <g opacity={desactualizado ? 0.35 : 1}>
+              {bloques.map((b) => (
+                <polygon
+                  key={b.clave}
+                  points={puntos(b.vertices)}
+                  className={clase(b)}
+                  strokeWidth={1}
+                  vectorEffect="non-scaling-stroke"
+                >
+                  <title>
+                    {`Bloque ${b.tipo} · ${b.paneles_largo} × ${b.paneles_ancho} = ${b.paneles_largo * b.paneles_ancho} paneles`}
+                    {porInversor ? ` · Inversor ${(b.inversor ?? 0) + 1}` : ""}
+                    {b.en_proporcion ? " · compacto" : " · no compacto"}
+                  </title>
+                </polygon>
               ))}
+              {/* Paneles dentro de cada bloque */}
+              {bloques.map((b) => (
+                <path
+                  key={`d${b.clave}`}
+                  d={divisionesPaneles(b)}
+                  data-testid="paneles-bloque"
+                  fill="none"
+                  className="pointer-events-none stroke-white/70"
+                  strokeWidth={0.6}
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+              {/* No compacto: borde ámbar punteado encima del bloque */}
+              {bloques
+                .filter((b) => !b.en_proporcion)
+                .map((b) => (
+                  <polygon key={`p${b.clave}`} points={puntos(b.vertices)} fill="none" className="pointer-events-none stroke-amber-400" strokeWidth={2.5} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" />
+                ))}
+            </g>
           </g>
-        </g>
 
-        {/* Letras de tipo: fuera del grupo volteado para que no salgan en espejo */}
-        <g fontSize={fuente * 0.8} textAnchor="middle" dominantBaseline="central" className="pointer-events-none font-semibold">
-          {bloques.map((b) => {
-            if (ladoMenor(b.vertices) < fuente) return null;
-            const [x, y] = centro(b.vertices);
-            return (
-              <text key={`t${b.clave}`} x={x} y={-y} className="fill-white">
-                {b.tipo}
-              </text>
-            );
-          })}
-        </g>
-      </svg>
-
-      {/* Rosa del norte */}
-      <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-center rounded-md bg-superficie/90 px-2 py-1.5 shadow-sm">
-        <svg viewBox="-12 -12 24 24" className="h-8 w-8" style={{ transform: `rotate(${orientacionNorte ?? 0}deg)` }} aria-hidden="true">
-          <polygon points="0,-11 5,6 0,2 -5,6" className={orientacionNorte == null ? "fill-acero-500" : "fill-red-600"} />
+          {/* Letras de tipo: fuera del grupo volteado para que no salgan en espejo */}
+          <g fontSize={fuente * 0.8} textAnchor="middle" dominantBaseline="central" className="pointer-events-none font-semibold">
+            {bloques.map((b) => {
+              if (ladoMenor(b.vertices) < fuente) return null;
+              const [x, y] = centro(b.vertices);
+              return (
+                <text key={`t${b.clave}`} x={x} y={-y} className="fill-white">
+                  {b.tipo}
+                </text>
+              );
+            })}
+          </g>
         </svg>
-        <span className="text-[10px] font-semibold text-acero-600">N{orientacionNorte == null ? "?" : ""}</span>
+
+        {/* Rosa del norte */}
+        <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-center rounded-md bg-superficie/90 px-2 py-1.5 shadow-sm">
+          <svg viewBox="-12 -12 24 24" className="h-8 w-8" style={{ transform: `rotate(${orientacionNorte ?? 0}deg)` }} aria-hidden="true">
+            <polygon points="0,-11 5,6 0,2 -5,6" className={orientacionNorte == null ? "fill-acero-500" : "fill-red-600"} />
+          </svg>
+          <span className="text-[10px] font-semibold text-acero-600">N{orientacionNorte == null ? "?" : ""}</span>
+        </div>
+
       </div>
 
-      <div className="pointer-events-none absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-x-3 gap-y-1 rounded-md bg-superficie/90 px-3 py-1.5 text-xs text-acero-600 shadow-sm">
+      <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-acero-100 px-3 py-2 text-xs text-acero-600">
         {porInversor ? (
           <LeyendaInversores inversores={inversores ?? []} />
         ) : (
