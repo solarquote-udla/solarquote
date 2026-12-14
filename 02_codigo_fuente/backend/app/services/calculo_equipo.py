@@ -43,6 +43,14 @@ def numero_es(valor: float, decimales: int = 0) -> str:
     return texto.replace(",", "_").replace(".", ",").replace("_", ".")
 
 
+def numero_corto(valor: float, decimales: int) -> str:
+    """Como numero_es, sin ceros de más al final: 160 y no 160,0, igual que la pantalla."""
+    texto = numero_es(valor, decimales)
+    if "," in texto:
+        texto = texto.rstrip("0").rstrip(",")
+    return texto
+
+
 def paneles_para_potencia(potencia_kwp: float, potencia_panel_wp: float) -> int:
     """Paneles necesarios para una potencia: kWp × 1000 ÷ Wp, hacia arriba."""
     return math.ceil(potencia_kwp * 1000 / potencia_panel_wp - _EPSILON)
@@ -207,24 +215,19 @@ def analizar_inversores(
     sugeridos = max(sugeridos, 1)
     cuenta = "; ".join(partes) + f". Se toma el mayor, hacia arriba: {sugeridos}."
 
+    # Mismas frases que el resumen de inversores del Paso 2
     mensajes: list[str] = []
-    if estado == "reserva":
+    faltan_entradas = admitidos is not None and paneles > admitidos
+    iguales = all(i.potencia_kw == modelo.potencia_kw for i in inversores)
+    if estado == "recorte" or faltan_entradas:
+        mensajes.append(f"Faltan inversores: se necesitan {sugeridos} de {numero_corto(modelo.potencia_kw, 1)} kW.")
+    elif iguales and sugeridos < len(inversores):
+        mensajes.append(f"Sobran inversores: bastan {sugeridos} de {numero_corto(modelo.potencia_kw, 1)} kW.")
+    if estado != "normal":
         mensajes.append(
-            f"Los inversores suman {numero_es(potencia_ac)} kW y los paneles {numero_es(potencia_dc, 1)} kWp "
-            f"(relación DC/AC {numero_es(relacion, 2)}): queda reserva para ampliaciones."
-        )
-    elif estado == "recorte":
-        mensajes.append(
-            f"Los paneles producen {numero_es(potencia_dc, 1)} kWp y los inversores entregan como máximo "
-            f"{numero_es(potencia_ac)} kW (relación DC/AC {numero_es(relacion, 2)}, lo normal es hasta "
-            f"{numero_es(relacion_maxima, 1)}). En las horas de más sol los inversores recortarían la "
-            f"producción. Con el modelo del inversor 1 se sugieren {sugeridos}."
-        )
-    if admitidos is not None and paneles > admitidos:
-        mensajes.append(
-            f"Los inversores admiten {numero_es(admitidos)} paneles por sus entradas (MPPT × strings por "
-            f"MPPT × paneles por string) y hay {numero_es(paneles)}: faltan entradas. Con el modelo del "
-            f"inversor 1 se sugieren {sugeridos}."
+            f"Relación paneles / inversores (DC/AC): {numero_corto(potencia_dc, 1)} ÷ "
+            f"{numero_corto(potencia_ac, 1)} = {numero_corto(relacion, 2)}. Lo normal es entre 1 y "
+            f"{numero_corto(relacion_maxima, 1)}."
         )
     return AnalisisInversores(
         paneles=paneles,
@@ -255,9 +258,7 @@ class Ocupacion:
     mensaje: str | None
 
 
-def ocupacion_terreno(
-    paneles: int, largo_mm: float, ancho_mm: float, potencia_panel_wp: float, area_terreno_m2: float
-) -> Ocupacion | None:
+def ocupacion_terreno(paneles: int, largo_mm: float, ancho_mm: float, area_terreno_m2: float) -> Ocupacion | None:
     """
     Si los paneles de la potencia objetivo caben en el terreno.
 
@@ -276,9 +277,7 @@ def ocupacion_terreno(
     if not cabe:
         mensaje = (
             f"Los {numero_es(paneles)} paneles no entran en el terreno: necesitan {numero_es(area_paneles)} m² y "
-            f"solo hay {numero_es(area_terreno_m2)} m² útiles. Aunque no hubiera pasillos, entrarían como máximo "
-            f"{numero_es(maximo)} paneles "
-            f"({numero_es(maximo * potencia_panel_wp / 1000, 1)} kWp)."
+            f"solo hay {numero_es(area_terreno_m2)} m² útiles. Como máximo entran {numero_es(maximo)} paneles."
         )
     return Ocupacion(
         paneles=paneles,
