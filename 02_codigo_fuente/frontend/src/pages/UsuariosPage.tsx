@@ -225,7 +225,7 @@ export function UsuariosPage() {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-acero-900">Usuarios</h1>
-          <p className="mt-1 text-sm text-acero-500">Cuentas de acceso y el perfil de cada una — RF-11</p>
+          <p className="mt-1 text-sm text-acero-500">Cuentas de acceso y el perfil de cada una</p>
         </div>
         <Link
           to="/seguridad/usuarios/nuevo"

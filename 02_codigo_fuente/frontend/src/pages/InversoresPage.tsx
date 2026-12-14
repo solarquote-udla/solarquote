@@ -324,7 +324,7 @@ export function InversoresPage() {
         <div>
           <h1 className="text-2xl font-bold text-acero-900">Inversores</h1>
           <p className="mt-1 text-sm text-acero-500">
-            Catálogo de referencia para configurar el equipo de un proyecto — RF-08
+            Catálogo de referencia para configurar el equipo de un proyecto
           </p>
         </div>
         <button
