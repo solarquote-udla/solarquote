@@ -22,6 +22,7 @@ import type { CambioPassword, Permiso, UsuarioSesion } from "@/types/api";
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<UsuarioSesion | null>(null);
   const [cargando, setCargando] = useState(true);
+  const [salioConBoton, setSalioConBoton] = useState(false);
 
   // Al arrancar: si hay token, recuperar la sesión
   useEffect(() => {
@@ -54,11 +55,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const iniciarSesion = useCallback(async (email: string, password: string) => {
     const respuesta = await loginApi({ email, password });
     guardarToken(respuesta.access_token);
+    setSalioConBoton(false);
     setUsuario(respuesta.usuario);
   }, []);
 
   const cerrarSesion = useCallback(() => {
     borrarToken();
+    setSalioConBoton(true);
     setUsuario(null);
   }, []);
 
@@ -95,11 +98,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       autenticado: usuario !== null,
       iniciarSesion,
       cerrarSesion,
+      salioConBoton,
       cambiarPassword,
       refrescarSesion,
       tienePermiso,
     }),
-    [usuario, cargando, iniciarSesion, cerrarSesion, cambiarPassword, refrescarSesion, tienePermiso],
+    [usuario, cargando, iniciarSesion, cerrarSesion, salioConBoton, cambiarPassword, refrescarSesion, tienePermiso],
   );
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
