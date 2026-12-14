@@ -120,9 +120,10 @@ from shapely.ops import unary_union
 from app.services.calculo_equipo import RELACION_DC_AC_MAXIMA, limites_string, numero_es
 
 
-def _numero(valor: float) -> str:
-    """Con un decimal solo si hace falta, como en la pantalla: 316 y 1.209,6."""
-    return numero_es(valor, 0 if float(valor).is_integer() else 1)
+def _numero(valor: float, decimales: int = 1) -> str:
+    """Sin ceros de más al final, como en la pantalla: 316, 1.209,6 y un pasillo de 1,25."""
+    texto = numero_es(valor, decimales)
+    return texto.rstrip("0").rstrip(",") if "," in texto else texto
 
 # Bloque compacto (antisísmico): A = 3 · L, en paneles.
 RELACION_OBJETIVO = 3.0
@@ -1401,7 +1402,7 @@ def validar_bloques(
         if pares:
             advertencias.append(
                 f"{'1 par de bloques queda' if pares == 1 else f'{pares} pares de bloques quedan'} "
-                f"a menos de {_numero(pasillo_m)} m, el pasillo configurado. Se puede construir, "
+                f"a menos de {_numero(pasillo_m, 2)} m, el pasillo configurado. Se puede construir, "
                 f"pero dificulta el mantenimiento."
             )
     return advertencias
