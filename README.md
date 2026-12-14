@@ -70,8 +70,8 @@ ponderada basada en ISO/IEC 25010:2023 (4,25 frente a 3,70).
 
 | Módulo | Requerimientos | Qué hace |
 |---|---|---|
-| 1. Layout | RF-01 a RF-03 | Terreno y caminos, panel e inversor, layout solar automático |
-| 2. Boceto | RF-04, RF-05 | Lectura del boceto del cliente con IA y edición del diseño |
+| 1. Layout | RF-01 a RF-03 | Terreno, panel e inversor, layout solar automático |
+| 2. Boceto | RF-04, RF-05 | Lectura del plano del cliente (AutoCAD directo, IA solo para fotos y PDF escaneados) y edición del diseño |
 | 3. Cotización | RF-06, RF-07 | Cálculo de materiales y proforma en Word y Excel |
 | 4. Administración | RF-08 a RF-13 | Catálogos, clientes, historial, usuarios y tablero |
 | 5. Validación | RF-14 a RF-16 | Despacho con conteo de varillas por IA, recepción y seguimiento |
@@ -137,6 +137,6 @@ mergea su propio PR sin esa revisión.
 Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`
 
 ```
-feat(layout): agregar cálculo de área útil descontando caminos
+feat(layout): calcular el área útil del terreno
 fix(auth): corregir expiración del token
 ```
