@@ -28,6 +28,7 @@ import {
   problemaDeLaFoto,
 } from "@/services/validacion";
 import { EstadoCotizacion, type Validacion } from "@/types/api";
+import { formatoCantidad } from "@/utils/dinero";
 import { fechaHora } from "@/utils/fechas";
 
 const CAMPO =
@@ -426,7 +427,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
                         <span className="font-mono text-xs text-acero-500">{m.codigo}</span>
                         <span className="ml-2 text-acero-700">{m.nombre}</span>
                       </td>
-                      <td className="px-3 py-2 text-right text-acero-700">{m.cantidad}</td>
+                      <td className="px-3 py-2 text-right text-acero-700">{formatoCantidad(m.cantidad)}</td>
                       <td className="px-3 py-2 text-right text-acero-500">{conteoPorMaterial[m.material_id] ?? "—"}</td>
                       <td className="px-3 py-2 text-right">
                         <input

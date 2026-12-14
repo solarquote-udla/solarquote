@@ -26,7 +26,7 @@ import { listarMateriales } from "@/services/materiales";
 import type { CondicionesProforma, CotizacionDetalle, Material } from "@/types/api";
 import { bordeCampo } from "@/utils/campo";
 import { aCondiciones, erroresCondiciones, type FormularioCondiciones as Formulario } from "@/utils/condiciones";
-import { formatoMoneda } from "@/utils/dinero";
+import { formatoCantidad, formatoMoneda } from "@/utils/dinero";
 
 /** Igual que MAXIMO_CANTIDAD_MATERIAL del backend. */
 const CANTIDAD_MAXIMA = 1_000_000;
@@ -217,7 +217,7 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
                       />
                     )}
                     {m.cantidad_calculada != null && Number(cantidades[m.material_id]) !== m.cantidad_calculada && (
-                      <p className="mt-0.5 text-xs text-acero-400">fórmula: {m.cantidad_calculada}</p>
+                      <p className="mt-0.5 text-xs text-acero-400">fórmula: {formatoCantidad(m.cantidad_calculada)}</p>
                     )}
                     {error && <p className="mt-0.5 text-xs text-red-600">{error}</p>}
                   </td>

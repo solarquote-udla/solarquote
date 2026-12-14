@@ -30,7 +30,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { obtenerValidacion } from "@/services/validacion";
 import { CondicionesCotizacion } from "@/components/CondicionesCotizacion";
 import { EstadoCotizacion, Permiso, type CotizacionDetalle, type EventoEstado } from "@/types/api";
-import { formatoMoneda } from "@/utils/dinero";
+import { formatoCantidad, formatoMoneda } from "@/utils/dinero";
 import { fechaHora } from "@/utils/fechas";
 import { enlaceCorreoProforma, enlaceWhatsappProforma, nombreArchivoProforma, problemaWhatsapp } from "@/utils/proforma";
 
@@ -383,9 +383,9 @@ export function CotizacionDetallePage() {
                       {m.nombre} <span className="text-acero-400">({m.unidad})</span>
                     </td>
                     <td className="px-5 py-2 text-right text-acero-700">
-                      {m.cantidad}
+                      {formatoCantidad(m.cantidad)}
                       {m.cantidad_calculada != null && m.cantidad_calculada !== m.cantidad && (
-                        <span className="block text-xs text-acero-400">fórmula: {m.cantidad_calculada}</span>
+                        <span className="block text-xs text-acero-400">fórmula: {formatoCantidad(m.cantidad_calculada)}</span>
                       )}
                       {m.cantidad_calculada === null && <span className="block text-xs text-acero-400">agregado a mano</span>}
                     </td>

@@ -97,7 +97,7 @@ export function PlantaCotizacion({ cotizacionId }: { cotizacionId: number }) {
                   <div className="flex justify-between gap-4">
                     <dt className="text-acero-500">Paneles</dt>
                     <dd className="text-acero-800">
-                      {layout.total_paneles} ({numero.format(layout.potencia_kwp)} kWp)
+                      {numero.format(layout.total_paneles)} ({numero.format(layout.potencia_kwp)} kWp)
                     </dd>
                   </div>
                 </>
