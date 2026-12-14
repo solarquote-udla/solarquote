@@ -257,7 +257,7 @@ class MaterialCotizado(Base):
 
     # La cantidad que dio la fórmula (o el cargo fijo, como LOG) al emitir
     # la cotización, aparte de `cantidad`: así, si se corrige a mano (caso
-    # Envasur: SOP_V_E en 349 en vez de los 348 calculados por el empaque
+    # de referencia: SOP_V_E en 349 en vez de los 348 calculados por el empaque
     # real), la pantalla puede seguir mostrando "349 (fórmula: 348)".
     # Nula cuando la línea se agregó a mano (`agregar_material`): ahí no
     # hay con qué compararla, y es la marca que usa `quitar_material` para

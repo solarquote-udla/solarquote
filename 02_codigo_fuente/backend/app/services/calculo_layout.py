@@ -40,7 +40,7 @@ sentido horario desde el eje +Y del canvas. Si no está definida, se toma
 el eje +Y como norte y se advierte.
 
 Los bloques también se pueden alinear con el terreno, como en los planos
-reales de HEXtructure (Envasur, Ecuahielos): se aprovecha mejor el área a
+reales de HEXtructure: se aprovecha mejor el área a
 cambio de una orientación distinta a la del norte. Para cada dirección de
 lado del terreno se prueban las dos posiciones del bloque, con las filas a
 lo largo del lado y de través, y se queda la que ubica más paneles. Las
@@ -840,7 +840,7 @@ def aviso_reparto(
     de inversores y aquí no se repite.
 
     No sugiere otro ancho de bloque: el que da un reparto parejo puede no
-    entrar en el terreno o no ser compacto (caso Envasur: 10 × 21 deja
+    entrar en el terreno o no ser compacto (caso de referencia: 10 × 21 deja
     420 paneles fuera). Lo decide el Gerente con la planta a la vista.
     """
     if len(potencias_kw) < 2 or not all(p > 0 for p in potencias_kw):
@@ -950,7 +950,7 @@ def angulos_del_terreno(terreno: Sequence[Sequence[float]]) -> list[float]:
 
     Por cada dirección de lado (sin repetir las paralelas), las dos
     posiciones del bloque: las filas (A) a lo largo del lado o de través.
-    En Envasur las filas van de través a la franja; en otros terrenos, a lo
+    En el caso de referencia las filas van de través a la franja; en otros terrenos, a lo
     largo: por eso se prueban las dos.
     """
     lados = []
