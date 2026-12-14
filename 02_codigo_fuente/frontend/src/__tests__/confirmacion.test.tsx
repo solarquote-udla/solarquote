@@ -128,7 +128,7 @@ describe("Diagrama de confirmación", () => {
   it("un layout desactualizado no se puede confirmar", async () => {
     await abrir({ ...SOLO_EN_PROPORCION, desactualizado: true });
     expect(botonConfirmar().disabled).toBe(true);
-    expect(screen.getByText(/Vuelve a generarlo en el Paso 3/)).toBeTruthy();
+    expect(screen.getByText(/vuelve a generarlo en el Paso 3/)).toBeTruthy();
   });
 
   it("muestra el error del backend y deja reintentar", async () => {

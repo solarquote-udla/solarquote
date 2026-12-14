@@ -12,8 +12,8 @@ function numeroProforma(cotizacion: CotizacionDetalle): string {
 
 function mensajeEnvio(cotizacion: CotizacionDetalle): string {
   return (
-    `Hola ${cotizacion.cliente_nombre}, te comparto la cotización ${numeroProforma(cotizacion)} de HEXtructure. ` +
-    "Adjunto el documento."
+    `Buen día, ${cotizacion.cliente_nombre}. Le envío la proforma ${numeroProforma(cotizacion)} de HEXtructure, ` +
+    "que va adjunta a este mensaje."
   );
 }
 

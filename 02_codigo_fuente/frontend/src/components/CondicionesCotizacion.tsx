@@ -22,7 +22,7 @@ export function CondicionesCotizacion({ cotizacion }: { cotizacion: CotizacionDe
     <section className="mt-6 rounded-xl border border-acero-200 bg-superficie p-5" aria-label="Condiciones de la proforma">
       <h2 className="text-sm font-semibold text-acero-900">Condiciones de la proforma</h2>
       {sinCondiciones ? (
-        <p className="mt-2 text-sm text-acero-500">Emitida antes de que las condiciones se guardaran por cotización.</p>
+        <p className="mt-2 text-sm text-acero-500">Esta cotización se emitió antes de que el sistema guardara las condiciones, así que no las tiene.</p>
       ) : (
         <div className="mt-3 grid gap-6 sm:grid-cols-2">
           <dl className="space-y-1 text-sm">

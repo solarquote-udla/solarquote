@@ -116,9 +116,9 @@ export function ConfirmacionPage() {
     : !layout
       ? "Todavía no hay layout: genéralo en el Paso 3."
       : layout.desactualizado
-        ? "El terreno, los caminos o el panel cambiaron después de generar el layout. Vuelve a generarlo en el Paso 3."
+        ? "Cambiaste el terreno o el equipo después de generar el layout: vuelve a generarlo en el Paso 3."
         : bloquesFuera > 0 && !acepta
-          ? "Ajusta los bloques no compactos o acéptalos bajo tu responsabilidad."
+          ? "Hay bloques no compactos: vuelve a generar el layout con otro L o A, o acéptalos bajo tu responsabilidad."
           : Object.keys(condiciones.errores).length > 0
             ? "Revisa las condiciones de la proforma."
             : null;
@@ -146,7 +146,7 @@ export function ConfirmacionPage() {
             Generar layout solar
           </Link>
           <span className="mx-2">/</span>
-          <span className="text-acero-700">Diagrama de confirmación</span>
+          <span className="text-acero-700">Confirmar el diseño</span>
         </nav>
         <div className="flex items-center gap-3">
           <span className="text-sm font-semibold text-acero-800">
