@@ -1,14 +1,15 @@
 # Pruebas de extremo a extremo (SQ-137)
 
-Recorren el sistema completo en el navegador con Playwright, con el caso
-real de Envasur (CT203A): 1.209,6 kWp, paneles de 720 W, 4 inversores de
-300 kW, bloques de L = 10 y A = 28 a mano, pasillos de 1,5 m y 1.680
-paneles.
+Recorren el sistema completo en el navegador con Playwright, con los datos
+de una planta real cotizada por HEXtructure (el nombre del cliente se omite
+hasta confirmarlo con HEXtructure): 1.209,6 kWp, paneles de 720 W, 4
+inversores de 300 kW, bloques de L = 10 y A = 28 a mano, pasillos de 1,5 m
+y 1.680 paneles.
 
 | Prueba | Recorrido |
 |---|---|
-| Envasur: del cliente a la proforma | Cliente nuevo → Paso 1 terreno por coordenadas → Paso 2 panel e inversores → Paso 3 layout → confirmación → cotización con los materiales de la fórmula → descarga en Word y Excel |
-| Envasur: despacho en planta y recepción en terreno | Despacho de la cotización anterior con una varilla menos y su justificación → reporte de despacho → recepción con foto de evidencia → seguimiento hasta "Instalada" |
+| Caso de referencia: del cliente a la proforma | Cliente nuevo → Paso 1 terreno por coordenadas → Paso 2 panel e inversores → Paso 3 layout → confirmación → cotización con los materiales de la fórmula → descarga en Word y Excel |
+| Caso de referencia: despacho en planta y recepción en terreno | Despacho de la cotización anterior con una varilla menos y su justificación → reporte de despacho → recepción con foto de evidencia → seguimiento hasta "Instalada" |
 
 La segunda prueba usa la cotización que emite la primera, así que corren
 en orden y en un solo navegador.

@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { CAPTURAS, capturar, iniciarSesion, sinMosaicosDelMapa, sufijo } from "./apoyo.ts";
 
-const ENVASUR = [
+const TERRENO = [
   [0, 0],
   [29, -26],
   [122, 100],
@@ -13,11 +13,11 @@ const ENVASUR = [
 ];
 
 /**
- * Cantidades de la CT203A (6 bloques de 10 × 28) que da la fórmula. En la
- * proforma real de HEXtructure SOP_V y SOP_V_E van 695 y 349: Santiago pasó
- * un soporte de intermedio a extremo a mano. La suma, 1.044, es la misma.
+ * Cantidades que da la fórmula para 6 bloques de 10 × 28. En la proforma
+ * real de referencia SOP_V y SOP_V_E van 695 y 349: Santiago pasó un
+ * soporte de intermedio a extremo a mano. La suma, 1.044, es la misma.
  */
-const MATERIALES_ENVASUR: Record<string, string> = {
+const MATERIALES: Record<string, string> = {
   VAR1650: "870",
   VAR1350: "1044",
   HEX_V18MM: "1914",
@@ -45,7 +45,7 @@ test.describe.configure({ mode: "serial" });
 let proforma = "";
 let cotizacionId = "";
 
-test("Envasur: del cliente a la proforma", async ({ page }, info) => {
+test("Caso de referencia: del cliente a la proforma", async ({ page }, info) => {
   await sinMosaicosDelMapa(page);
   await iniciarSesion(page);
   const marca = sufijo();
@@ -54,19 +54,19 @@ test("Envasur: del cliente a la proforma", async ({ page }, info) => {
     await page.goto("/generar");
     await page.getByRole("button", { name: "+ Nuevo cliente" }).click();
     const dialogo = page.getByRole("dialog", { name: "Nuevo cliente" });
-    await dialogo.getByLabel("Nombre o razón social").fill(`Envasur E2E ${marca}`);
+    await dialogo.getByLabel("Nombre o razón social").fill(`Cliente referencia E2E ${marca}`);
     await dialogo.getByRole("textbox", { name: /^Identificación/ }).fill(rucDePrueba());
-    await dialogo.getByRole("textbox", { name: /^Correo/ }).fill("compras@envasur.example.com");
+    await dialogo.getByRole("textbox", { name: /^Correo/ }).fill("compras@cliente-referencia.example.com");
     await dialogo.getByRole("textbox", { name: /^Teléfono/ }).fill("099 123 4567");
     await dialogo.getByRole("button", { name: "Registrar cliente" }).click();
     await expect(dialogo).toBeHidden();
 
-    await page.getByLabel("Nombre del proyecto").fill(`Planta Envasur E2E ${marca}`);
+    await page.getByLabel("Nombre del proyecto").fill(`Planta de referencia E2E ${marca}`);
     await page.getByLabel("Dirección o lugar").fill("-1.0500, -80.4500");
     await page.getByRole("button", { name: "Buscar", exact: true }).click();
 
     await page.getByRole("button", { name: "Ingresar por coordenadas" }).click();
-    for (const [i, [x, y]] of ENVASUR.entries()) {
+    for (const [i, [x, y]] of TERRENO.entries()) {
       for (const [eje, valor] of [["x", x], ["y", y]] as const) {
         const campo = page.getByLabel(`Vértice ${i + 1}, ${eje}`);
         await campo.fill(String(valor));
@@ -130,7 +130,7 @@ test("Envasur: del cliente a la proforma", async ({ page }, info) => {
     await expect(etiqueta).toBeVisible();
     proforma = (await etiqueta.textContent())!.replace("Proforma ", "");
     await expect(page.getByRole("row", { name: "10 28 6" })).toBeVisible();
-    for (const [codigo, cantidad] of Object.entries(MATERIALES_ENVASUR)) {
+    for (const [codigo, cantidad] of Object.entries(MATERIALES)) {
       const fila = page.getByRole("row").filter({ has: page.getByRole("cell", { name: codigo, exact: true }) });
       await expect(fila.getByRole("cell").nth(2)).toHaveText(cantidad);
     }
@@ -152,7 +152,7 @@ test("Envasur: del cliente a la proforma", async ({ page }, info) => {
   });
 });
 
-test("Envasur: despacho en planta y recepción en terreno", async ({ page }, info) => {
+test("Caso de referencia: despacho en planta y recepción en terreno", async ({ page }, info) => {
   test.skip(!cotizacionId, "Necesita la cotización que emite la prueba anterior");
   await sinMosaicosDelMapa(page);
   await iniciarSesion(page);
@@ -162,14 +162,14 @@ test("Envasur: despacho en planta y recepción en terreno", async ({ page }, inf
     await page.getByRole("searchbox", { name: "Buscar cotización" }).fill(proforma);
     await page.getByRole("link", { name: new RegExp(proforma) }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/despacho/${cotizacionId}$`));
-    for (const [codigo, cantidad] of Object.entries(MATERIALES_ENVASUR)) {
+    for (const [codigo, cantidad] of Object.entries(MATERIALES)) {
       await expect(page.getByLabel(`Despachada ${codigo}`, { exact: true })).toHaveValue(cantidad);
     }
     await page.getByLabel("Despachada VAR1350", { exact: true }).fill("1043");
     for (const [i, campo] of ["Fabricó", "Soldó", "Contó", "Despachó"].entries()) {
       await page.getByLabel(new RegExp(`^${campo}`)).fill(`Operario ${i + 1}`);
     }
-    await page.getByLabel(/^Destino/).fill("Planta Envasur");
+    await page.getByLabel(/^Destino/).fill("Planta de referencia");
     await page.getByLabel(/^Justificación de diferencias/).fill("Una varilla de 1350 salió torcida y se repone en el siguiente envío.");
     await capturar(page, info, "08-despacho");
     await page.getByRole("button", { name: "Confirmar despacho" }).click();
@@ -185,7 +185,7 @@ test("Envasur: despacho en planta y recepción en terreno", async ({ page }, inf
     await page.getByRole("searchbox", { name: "Buscar cotización" }).fill(proforma);
     await page.getByRole("link", { name: new RegExp(proforma) }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/recepcion/${cotizacionId}$`));
-    for (const codigo of Object.keys(MATERIALES_ENVASUR)) {
+    for (const codigo of Object.keys(MATERIALES)) {
       await page.getByRole("group", { name: `Estado de ${codigo}`, exact: true }).getByRole("button", { name: "OK", exact: true }).click();
     }
     await page.getByRole("group", { name: "Estado de LOG", exact: true }).getByRole("button", { name: "OK", exact: true }).click();

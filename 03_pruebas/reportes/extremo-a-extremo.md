@@ -15,11 +15,13 @@ proyecto y una cotización, y consume un número de proforma.
 
 ## Caso de prueba
 
-Planta de Envasur (proforma CT203A de HEXtructure):
+Una planta real cotizada por HEXtructure. El nombre del cliente y el
+número de su proforma se omiten hasta confirmarlo con HEXtructure, porque el
+repositorio es público.
 
 | Dato | Valor |
 |---|---|
-| Terreno | Puntos P7, P8, P6 y P5 del plano 1899-ARQ-PL-001: (0, 0), (29, −26), (122, 100), (92, 122). Área de 5.878 m² |
+| Terreno | (0, 0), (29, −26), (122, 100), (92, 122), en metros. Área de 5.878 m² |
 | Potencia objetivo | 1.209,6 kWp |
 | Panel | Trina Solar Vertex N 720 Wp (2.384 × 1.303 mm) |
 | Inversores | 4 × Huawei SUN2000-330KTL-H1 de 300 kW |
@@ -42,7 +44,7 @@ calc-service):
 | CLAMP_F | 240 |
 | CLAMP_I | 3.240 |
 
-En la proforma real SOP_V y SOP_V_E van en 695 y 349: Santiago pasó un
+En la proforma real de referencia SOP_V y SOP_V_E van en 695 y 349: Santiago pasó un
 soporte de intermedio a extremo a mano. La suma (1.044) es la misma.
 
 ## Corrida 2: 13 de diciembre de 2026, producción (excepción)
@@ -67,13 +69,13 @@ controlado.
 Los pasos tardan entre 2 y 4 veces más que en local por la red. Los más
 lentos son el Paso 1 (7,3 s) y el despacho y la recepción (8 s cada uno).
 
-Capturas en
-[`05_evidencias/capturas/sprint-07/e2e-desplegado/`](../../05_evidencias/capturas/sprint-07/e2e-desplegado/).
-En `06-cotizacion.png` la planta todavía estaba cargando. Desde esta corrida
+Las capturas de esta corrida no se suben al repositorio porque muestran
+datos del cliente creados antes de anonimizar la prueba. En la captura de
+la cotización la planta todavía estaba cargando: desde esta corrida
 la prueba espera al plano antes de tomar la captura.
 
 Esta corrida dejó datos de prueba en producción: el cliente y el proyecto
-"Envasur E2E 202612140235" y la cotización CT-029-2026, ya instalada, y la
+de prueba que crea la corrida y la cotización CT-029-2026, ya instalada, y la
 numeración de proformas avanzó. Esa base se limpia antes de usarla con
 HEXtructure (SQ-198).
 
@@ -113,6 +115,8 @@ por Wp en el de Ecuador ($ 0,0333). LOG sigue en despacho y recepción.
 
 Capturas en
 [`05_evidencias/capturas/sprint-07/e2e/`](../../05_evidencias/capturas/sprint-07/e2e/).
+Son de una repetición en el mismo ambiente, con los nombres del cliente ya
+anonimizados: 2 de 2 aprobadas, 15,5 s.
 
 ### Observaciones
 
@@ -121,7 +125,7 @@ Ninguna detiene el flujo. Las 1 a 4 están corregidas en el PR #157
 
 | # | Pantalla | Observación | Severidad | Estado |
 |---|---|---|---|---|
-| 1 | Paso 3 y confirmación (Mapa y Plano) | En Envasur el bloque de la esquina inferior izquierda queda cortado por el borde del dibujo y por la leyenda | Baja | Corregida en el PR #157 |
+| 1 | Paso 3 y confirmación (Mapa y Plano) | En el caso de referencia el bloque de la esquina inferior izquierda queda cortado por el borde del dibujo y por la leyenda | Baja | Corregida en el PR #157 |
 | 2 | Paso 3, tabla de bloques | Los encabezados "Tipo" y "L × A" se pegan ("TipoL × A"), y "Bloques iguales" con "Compacto" | Baja | Corregida en el PR #157 |
 | 3 | Detalle de la cotización | Los precios salen en formato de EE. UU. ($6,264.00) y las cantidades sin separador de miles (1044); en el resto del sistema y en la proforma va el formato de Ecuador ($ 6.264,00 y 1.044) | Baja | Corregida en el PR #157 |
 | 4 | Detalle de la cotización, "Planta del proyecto" | Dice "1680 (1.209,6 kWp)": el número de paneles sin separador de miles | Baja | Corregida en el PR #157 |
