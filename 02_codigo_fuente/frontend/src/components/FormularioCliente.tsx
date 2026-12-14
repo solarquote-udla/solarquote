@@ -3,7 +3,7 @@
  *
  * Valida mientras se escribe con las mismas reglas que el backend
  * (utils/identificacion.ts), pero el backend sigue decidiendo: si
- * responde con error —por ejemplo, identificación duplicada (409)— se
+ * responde con error, por ejemplo por identificación duplicada (409), se
  * muestra tal cual.
  *
  * En edición solo envía los campos que cambiaron (PATCH parcial).

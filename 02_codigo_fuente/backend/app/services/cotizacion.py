@@ -1,11 +1,11 @@
 """
-Orquestación de cotizaciones — RF-06, SQ-77 parte 3/3.
+Orquestación de cotizaciones (RF-06, SQ-77 parte 3/3).
 
 Junta las dos partes anteriores: resuelve el precio vigente de cada
 material activo, llama a calc-service, y persiste la Cotización con
 sus ítems (L, A, B) y el desglose (subtotal, IVA, total, y la cantidad
 + precio unitario de cada material) tal como salió de calc-service en
-ese momento — es un snapshot, no se recalcula después.
+ese momento: es una copia fija y no se recalcula después.
 """
 
 from datetime import date, datetime, time
@@ -40,7 +40,7 @@ CENTAVOS = Decimal("0.01")
 
 # Cantidad fija de logística por cotización (SQ-76): no escala con L/A/B.
 # El monto ya no sale del precio del catálogo (acuerdo con Santi, 27 de
-# noviembre: depende del lugar de entrega) — ver `condiciones.logistica_monto`.
+# noviembre: depende del lugar de entrega). Ver `condiciones.logistica_monto`.
 CODIGO_LOGISTICA = "LOG"
 CANTIDAD_LOGISTICA = 1
 
@@ -122,7 +122,7 @@ def crear_cotizacion(
     # Los precios se piden solo de los códigos de fórmula que siguen
     # activos: un material de fórmula desactivado queda fuera de las
     # cotizaciones nuevas, igual que uno que no participa del cálculo o
-    # uno nuevo sin precio todavía — ninguno de esos casos debe bloquear
+    # uno nuevo sin precio todavía. Ninguno de esos casos debe bloquear
     # una cotización.
     filas = db.query(Material.id, Material.codigo, Material.activo).all()
     material_id_por_codigo = {fila.codigo: fila.id for fila in filas}
@@ -136,7 +136,7 @@ def crear_cotizacion(
     precios = obtener_precios_vigentes(db, sorted(codigos_formula_activos))
     # El monto ya no depende de que el catálogo tenga un precio vigente
     # para LOG (ver arriba): depende de que el material exista, igual que
-    # antes — si alguna vez se borra del catálogo, una cotización no debe
+    # antes: si alguna vez se borra del catálogo, una cotización no debe
     # reventar por eso, simplemente queda sin esa línea.
     if CODIGO_LOGISTICA in material_id_por_codigo:
         precios[CODIGO_LOGISTICA] = logistica_monto
@@ -176,8 +176,8 @@ def crear_cotizacion(
         tramos_pago = tramos_pago_por_defecto()
 
     # Informativo: el precio por Wp que el cliente compara contra el de
-    # referencia del mercado. Se calcula, no se edita (SQ-213/Joseph) —
-    # nulo si la cotización no tiene potencia (al vuelo, sin layout).
+    # referencia del mercado. Se calcula, no se edita (SQ-213/Joseph).
+    # Es nulo si la cotización no tiene potencia (al vuelo, sin layout).
     precio_wp = (
         (resultado.subtotal / (Decimal(str(potencia_kwp)) * 1000)).quantize(Decimal("0.0001"))
         if potencia_kwp is not None and potencia_kwp > 0
@@ -236,13 +236,13 @@ def crear_cotizacion(
     return cotizacion, resultado
 
 
-# ─── Edición mientras no se haya enviado (pedido de Joseph, 7 de diciembre) ──
+# Edición mientras no se haya enviado (pedido de Joseph, 7 de diciembre)
 #
 # Mientras una cotización esté en estado "cotizada" y no se haya enviado
 # al cliente (`enviada_at`), sus condiciones (plazo, validez, garantía,
 # forma de pago, logística) y sus materiales se pueden corregir: todavía
-# nadie la tiene en mano. En cuanto se envía, o se despacha, queda fija
-# — es un documento comercial que el cliente ya vio.
+# nadie la tiene en mano. En cuanto se envía, o se despacha, queda fija,
+# porque es un documento comercial que el cliente ya vio.
 #
 # Por ahora NO se pueden editar los ítems (L, A, B): eso implica volver a
 # llamar a calc-service con los precios vigentes de hoy y decidir qué
@@ -366,7 +366,7 @@ def editar_cantidad_material(
 ) -> Cotizacion:
     """
     Corrige la cantidad de una línea ya puesta (de la fórmula o agregada a
-    mano) — ej. SOP_V_E en 349 en vez de los 348 que dio la fórmula.
+    mano), por ejemplo SOP_V_E en 349 en vez de los 348 que dio la fórmula.
     `cantidad_calculada` no se toca: sigue siendo la de la fórmula, para
     poder mostrar "349 (fórmula: 348)".
     """
@@ -413,7 +413,7 @@ def marcar_enviada(db: Session, cotizacion_id: int) -> Cotizacion:
     """
     La pantalla la llama cuando el usuario usa "Enviar por correo" o "Enviar
     por WhatsApp". Idempotente: si ya estaba marcada, no la vuelve a tocar
-    (no pisa la fecha del primer envío) ni exige que siga en "cotizada" —
+    (no pisa la fecha del primer envío) ni exige que siga en "cotizada":
     tiene sentido marcarla aunque ya se haya despachado.
     """
     cotizacion = _bloquear_cotizacion(db, cotizacion_id)
@@ -424,7 +424,7 @@ def marcar_enviada(db: Session, cotizacion_id: int) -> Cotizacion:
     return cotizacion
 
 
-# ─── Historial (RF-10) ───────────────────────────────────────────────
+# Historial (RF-10)
 
 
 def listar_cotizaciones(

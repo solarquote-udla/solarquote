@@ -14,7 +14,7 @@ import type {
   UsuarioCrear,
 } from "@/types/api";
 
-// ─── Perfiles ───────────────────────────────────────────
+// Perfiles
 
 export async function listarPermisos(): Promise<PermisoCatalogo[]> {
   const { data } = await api.get<PermisoCatalogo[]>("/api/permisos");
@@ -40,7 +40,7 @@ export async function eliminarPerfil(id: number): Promise<void> {
   await api.delete(`/api/perfiles/${id}`);
 }
 
-// ─── Usuarios ───────────────────────────────────────────
+// Usuarios
 
 export async function listarUsuarios(filtros: {
   buscar?: string;

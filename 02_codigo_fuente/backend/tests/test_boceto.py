@@ -52,7 +52,7 @@ def secreto(monkeypatch):
 
 
 @pytest.fixture
-def ia(monkeypatch, calc):  # noqa: F811 — calc simula calc-service; ia se monta encima
+def ia(monkeypatch, calc):  # noqa: F811 (calc simula calc-service; ia se monta encima)
     """ia-service simulado. `ia["respuesta"]` cambia lo que devuelve."""
     estado: dict = {"respuesta": httpx.Response(200, json=LECTURA), "llamadas": []}
     siguiente = httpx.post
@@ -116,7 +116,7 @@ def crear_panel_catalogo(
     return panel.id
 
 
-# ─── Carga (RF-04) ──────────────────────────────────────────────────
+# Carga (RF-04)
 
 
 def test_cargar_guarda_el_archivo_y_los_bloques(api, db, h, pid, ia):
@@ -155,7 +155,7 @@ def test_con_equipo_usa_su_panel_y_calcula_la_potencia(api, h, pid, ia):
     assert boceto["potencia_kwp"] == round(2960 * 0.58, 2)
 
 
-# ─── Panel propio del boceto (pedido de Joseph, 4 de diciembre) ──────
+# Panel propio del boceto (pedido de Joseph, 4 de diciembre)
 
 
 def test_panel_propio_calcula_la_potencia_sin_equipo(api, db, h, pid, ia):
@@ -312,7 +312,7 @@ def test_requiere_permiso_de_cargar_boceto(api, db, pid, ia):
     assert subir(api, solo_boceto, pid).status_code == 201
 
 
-# ─── Corrección en la confirmación (RF-05) ──────────────────────────
+# Corrección en la confirmación (RF-05)
 
 
 def test_editar_reemplaza_los_tipos_y_conserva_la_confianza_de_los_que_no_cambiaron(api, h, pid, ia):
@@ -346,7 +346,7 @@ def test_editar_sin_tipos_o_sin_boceto(api, h, pid, ia):
     assert editar(api, h, pid).status_code == 422
 
 
-# ─── Cotización (RF-05 → RF-06) ─────────────────────────────────────
+# Cotización (RF-05 → RF-06)
 
 
 def test_confirmar_emite_la_cotizacion_con_los_tipos_del_boceto(api, db, h, pid, ia):
@@ -431,7 +431,7 @@ def test_precio_faltante_no_cotiza(api, db, h, pid, ia):
 
 
 
-# ─── Revisión del PR #44 (Esteban) ──────────────────────────────────
+# Revisión del PR #44 (Esteban)
 
 
 def test_etiqueta_larga_se_recorta_y_no_descarta_la_lectura(api, h, pid, ia):
@@ -488,7 +488,7 @@ def test_dos_cargas_simultaneas_se_ordenan_y_gana_la_ultima(_engine, monkeypatch
                 p = segunda.get(Proyecto, ids["proyecto"])
                 u = segunda.get(Usuario, ids["usuario"])
                 resultado["boceto"] = servicio.cargar_boceto(segunda, p, u, "segunda.pdf", PDF).nombre_archivo
-            except Exception as exc:  # noqa: BLE001 — se reporta en la aserción
+            except Exception as exc:  # noqa: BLE001 (se reporta en la aserción)
                 resultado["error"] = repr(exc)
                 segunda.rollback()
 

@@ -1,9 +1,9 @@
 /**
- * Indicadores del negocio en el Dashboard — RF-13.
+ * Indicadores del negocio en el Dashboard (RF-13).
  *
  * El Dashboard no exige permiso (lo ve todo usuario, ver menu.ts), pero
  * esta sección sí: son los mismos datos que protege el historial, así
- * que solo se pide y se muestra con HISTORIAL o GENERAR_LAYOUT — quien
+ * que solo se pide y se muestra con HISTORIAL o GENERAR_LAYOUT; quien
  * no lo tiene (p. ej. personal de producción) simplemente no la ve.
  */
 

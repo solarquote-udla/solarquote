@@ -1,5 +1,5 @@
 """
-Modelo de Cliente (Módulo 4 — RF-12).
+Modelo de Cliente (Módulo 4: RF-12).
 
 Modelo compartido: lo consumen tanto Cotización (Esteban) como
 Proyecto/Layout (Joseph). Ningún módulo lo modifica sin acordarlo.

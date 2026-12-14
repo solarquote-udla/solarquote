@@ -1,5 +1,5 @@
 """
-Endpoints de configuración de equipo — RF-02.
+Endpoints de configuración de equipo (RF-02).
 
   GET /api/proyectos/{id}/equipo          → configuración con cálculos
   PUT /api/proyectos/{id}/equipo          → crear o reemplazar

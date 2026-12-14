@@ -1,5 +1,5 @@
 """
-Endpoints del catálogo de paneles — RF-02.
+Endpoints del catálogo de paneles (RF-02).
 
   GET   /api/paneles          → listado (?incluir_inactivos=, ?marca=, ?modelo=, ?potencia_wp=, ?q=)
   GET   /api/paneles/{id}     → detalle

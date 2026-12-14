@@ -1,5 +1,5 @@
 """
-Lectura de bocetos PDF por geometría — RF-04, sin IA.
+Lectura de bocetos PDF por geometría (RF-04, sin IA).
 
 Un PDF exportado de AutoCAD conserva los paneles como trazos vectoriales:
 cada panel es un rectángulo pequeño, a veces dibujado con un operador de

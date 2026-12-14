@@ -144,9 +144,9 @@ describe("Paso 2: varios inversores", () => {
 
   it.each([
     // 575 paneles de 2,58 m² ocupan 1.485 m²
-    [2000, "Sí, caben: 575 paneles ocupan 1.485 m² de los 2.000 m² útiles."],
-    [1700, "Sí, caben: 575 paneles ocupan 1.485 m² de los 1.700 m² útiles."],
-  ])("con %d m² útiles, «¿Caben en el terreno?» lo dice sin fórmulas ni porcentaje", async (area, texto) => {
+    [2000, "Los 575 paneles entran en el terreno: ocupan 1.485 m² de los 2.000 m² útiles."],
+    [1700, "Los 575 paneles entran en el terreno: ocupan 1.485 m² de los 1.700 m² útiles."],
+  ])("con %d m² útiles, «Espacio en el terreno» lo dice sin fórmulas ni porcentaje", async (area, texto) => {
     vi.mocked(terreno.obtenerTerreno).mockResolvedValueOnce({
       ...TERRENO(rect(100, 100)),
       areas: { area_bruta: area, area_caminos: 0, area_util: area },
@@ -170,7 +170,7 @@ describe("Paso 2: varios inversores", () => {
     llenarPanel("330");
     const alerta = within(screen.getByLabelText("Paneles en el terreno")).getByRole("alert");
     expect(alerta.textContent).toBe(
-      "No caben: 600 paneles necesitan 1.550 m² y el terreno tiene 1.000 m² útiles. Entran como máximo 387 paneles.",
+      "Los 600 paneles no entran en el terreno: necesitan 1.550 m² y solo hay 1.000 m² útiles. Como máximo entran 387 paneles.",
     );
   });
 
@@ -406,7 +406,7 @@ describe("Paso 2: varios inversores", () => {
   });
 });
 
-// ─── Paso 3 ─────────────────────────────────────────────────────────
+// Paso 3
 
 const bloque = (x: number, a: number, inversor: number, tipo = "A", en_proporcion = true) => ({
   vertices: [[x + 9.112, 0], [x + 9.112, a * 1.134], [x, a * 1.134], [x, 0]],

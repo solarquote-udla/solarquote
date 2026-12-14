@@ -9,7 +9,7 @@ Endpoints de cotización.
 Crear exige poder cotizar (lo mismo que generar un layout o cargar un
 boceto); el historial exige el permiso del menú CÁLCULO > Historial, o
 GENERAR_LAYOUT (quien genera layouts retoma sus propios proyectos desde
-ahí) — igual regla que la ruta /historial del frontend. Los documentos
+ahí), la misma regla que la ruta /historial del frontend. Los documentos
 de la proforma (RF-07) se descargan con el mismo permiso que el detalle:
 es la misma información, solo que en Word o Excel.
 """
@@ -216,7 +216,7 @@ def proforma_excel(cotizacion_id: int, db: Session = Depends(get_db)) -> Respons
     return _respuesta_proforma(cotizacion, "xlsx", documentos.generar_excel(cotizacion))
 
 
-# ─── Edición mientras no se haya enviado ────────────────────────────
+# Edición mientras no se haya enviado
 
 
 @router.patch("/{cotizacion_id}/condiciones", response_model=CotizacionDetalleLeer, dependencies=[Depends(puede_cotizar)])
@@ -279,7 +279,7 @@ def editar_cantidad_material(
 ) -> CotizacionDetalleLeer:
     """
     Corrige la cantidad de una línea ya puesta (de la fórmula o agregada a
-    mano) — ej. SOP_V_E en 349 en vez de los 348 que dio la fórmula. 404
+    mano), por ejemplo SOP_V_E en 349 en vez de los 348 que dio la fórmula. 404
     si la cotización o la línea no existen, 409 si ya se envió/despachó.
     """
     try:

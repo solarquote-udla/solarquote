@@ -7,7 +7,7 @@ El documento de titulación lo define así: "no existe un panel estándar
 formulario; el usuario puede editar cualquier valor antes de guardar.
 
 Criterio de selección
-─────────────────────
+---------------------
 Dos modelos por marca, uno de cada clase de tamaño usada en montaje
 sobre suelo:
 
@@ -24,7 +24,7 @@ Si el lote real es de otro escalón (por ejemplo 585 W en vez de 580 W),
 hay que ajustar potencia, Voc y Vmp con la ficha de ese lote.
 
 Fuentes (consultadas en septiembre de 2026)
-───────────────────────────────────────────
+-------------------------------------------
 Fichas técnicas de los fabricantes, leídas en su transcripción tabular
 del directorio ENF Solar. Para el CS7N se contrastó además con la ficha
 PDF oficial de Canadian Solar (v1.61, marzo 2024): voltajes y medidas
@@ -50,7 +50,7 @@ class PanelReferencia(TypedDict):
 
 
 PANELES_REFERENCIA: list[PanelReferencia] = [
-    # ─── Clase 2278 × 1134 mm ────────────────────────────────────
+    # Clase 2278 × 1134 mm
     {
         "clave": "jinko-jkm580n-72hl4",
         "marca": "Jinko Solar",
@@ -84,7 +84,7 @@ PANELES_REFERENCIA: list[PanelReferencia] = [
         "vmp_v": 43.8,
         "fuente": "https://www.enfsolar.com/pv/panel-datasheet/crystalline/61380",
     },
-    # ─── Clase grande ────────────────────────────────────────────
+    # Clase grande
     {
         "clave": "jinko-jkm670n-66ql6-bdv",
         "marca": "Jinko Solar",

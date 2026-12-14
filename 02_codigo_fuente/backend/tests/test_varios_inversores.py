@@ -109,7 +109,7 @@ def como_edicion(layout: dict, inversores: dict[int, int | None] | None = None) 
     }
 
 
-# ─── Equipo (RF-02) ─────────────────────────────────────────────────
+# Equipo (RF-02)
 
 
 def test_guardar_y_leer_varios_inversores(api, h, pid):
@@ -160,7 +160,7 @@ def test_potencia_objetivo_que_no_cabe_en_el_terreno(api, h, pid):
     """El caso de Anita: mucha más potencia que terreno. 5.000 kWp son 8.621 paneles = 22.270 m² en 6.000 m²."""
     respuesta = guardar(api, h, pid, equipo(inversor(), objetivo=5000))
     assert respuesta["calculos"]["ocupacion"]["cabe"] is False
-    assert respuesta["calculos"]["advertencias"][0].startswith("No caben: 8.621 paneles ocupan 22.270 m²")
+    assert respuesta["calculos"]["advertencias"][0].startswith("Los 8.621 paneles no entran en el terreno: necesitan 22.270 m²")
 
 
 def test_mas_potencia_en_inversores_es_reserva(api, h, pid):
@@ -188,7 +188,7 @@ def test_equipo_sin_inversores_es_422(api, h, pid):
     assert r.status_code == 422
 
 
-# ─── Layout (RF-03) ─────────────────────────────────────────────────
+# Layout (RF-03)
 
 
 def test_generar_reparte_los_bloques_entre_los_inversores(api, h, pid):
@@ -255,7 +255,7 @@ def test_cambiar_el_panel_si_desactualiza(api, h, pid):
     assert leer(api, h, pid)["desactualizado"]
 
 
-# ─── Edición y reagrupar ────────────────────────────────────────────
+# Edición y reagrupar
 
 
 def test_pasar_un_bloque_a_otro_inversor(api, h, pid):

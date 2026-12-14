@@ -2,8 +2,8 @@
 Edición de una cotización ya emitida, mientras no se haya enviado al
 cliente (pedido de Joseph, 7 de diciembre): condiciones (plazo, validez,
 garantía, forma de pago, logística) y agregar materiales que no vienen
-de la fórmula. Los ítems (L, A, B) no se editan todavía — ver el
-comentario en services/cotizacion.py.
+de la fórmula. Los ítems (L, A, B) no se editan todavía (ver el
+comentario en services/cotizacion.py).
 """
 
 from datetime import datetime, timedelta, timezone
@@ -91,7 +91,7 @@ def _cotizacion(db: Session, *, con_logistica: bool = True, estado: EstadoCotiza
     return cotizacion
 
 
-# ─── Condiciones ──────────────────────────────────────────────────────
+# Condiciones
 
 
 def test_edita_plazo_validez_garantia(db: Session) -> None:
@@ -163,7 +163,7 @@ def test_no_se_puede_editar_condiciones_de_una_que_ya_avanzo(db: Session, prepar
         editar_condiciones(db, cotizacion.id, CotizacionCondicionesEditar(plazo_dias=1))
 
 
-# ─── Agregar materiales ────────────────────────────────────────────────
+# Agregar materiales
 
 
 def test_agrega_un_material_nuevo_y_recalcula(db: Session) -> None:
@@ -218,7 +218,7 @@ def test_no_se_puede_agregar_material_a_una_ya_enviada(db: Session) -> None:
         agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=extra.id, cantidad=1))
 
 
-# ─── Editar cantidad ──────────────────────────────────────────────────
+# Editar cantidad
 
 
 def test_edita_la_cantidad_de_un_material_de_formula_y_recalcula(db: Session) -> None:
@@ -282,7 +282,7 @@ def test_no_se_puede_editar_cantidad_de_una_que_ya_avanzo(db: Session, preparar)
         editar_cantidad_material(db, cotizacion.id, var1650_id, MaterialCotizadoCantidadEditar(cantidad=1))
 
 
-# ─── Quitar material ────────────────────────────────────────────────────
+# Quitar material
 
 
 def test_quita_un_material_agregado_a_mano_y_recalcula(db: Session) -> None:
@@ -369,7 +369,7 @@ def test_no_se_puede_quitar_material_de_una_que_ya_avanzo(db: Session, preparar)
         quitar_material(db, cotizacion.id, extra.id)
 
 
-# ─── Marcar enviada ─────────────────────────────────────────────────────
+# Marcar enviada
 
 
 def test_marcar_enviada_pone_la_fecha(db: Session) -> None:

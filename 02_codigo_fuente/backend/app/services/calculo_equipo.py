@@ -1,5 +1,5 @@
 """
-Cálculos de la configuración de equipo — RF-02.
+Cálculos de la configuración de equipo (RF-02).
 
 Funciones puras, sin base de datos, para poder probarlas con números
 verificables a mano:
@@ -48,7 +48,7 @@ def paneles_para_potencia(potencia_kwp: float, potencia_panel_wp: float) -> int:
     return math.ceil(potencia_kwp * 1000 / potencia_panel_wp - _EPSILON)
 
 
-# ─── Límites de string ──────────────────────────────────────────────
+# Límites de string
 
 
 @dataclass(frozen=True)
@@ -114,7 +114,7 @@ def limites_string(
     )
 
 
-# ─── Inversores ─────────────────────────────────────────────────────
+# Inversores
 
 
 @dataclass(frozen=True)
@@ -215,16 +215,16 @@ def analizar_inversores(
         )
     elif estado == "recorte":
         mensajes.append(
-            f"Los paneles ({numero_es(potencia_dc, 1)} kWp) superan a los inversores ({numero_es(potencia_ac)} kW) "
-            f"en un {numero_es((relacion - 1) * 100)} % (relación DC/AC {numero_es(relacion, 2)}; lo habitual es hasta "
-            f"{numero_es(relacion_maxima, 1)}): en las horas de más sol los inversores recortarían la producción. "
-            f"Con el modelo del inversor 1 se sugieren {sugeridos}."
+            f"Los paneles producen {numero_es(potencia_dc, 1)} kWp y los inversores entregan como máximo "
+            f"{numero_es(potencia_ac)} kW (relación DC/AC {numero_es(relacion, 2)}, lo normal es hasta "
+            f"{numero_es(relacion_maxima, 1)}). En las horas de más sol los inversores recortarían la "
+            f"producción. Con el modelo del inversor 1 se sugieren {sugeridos}."
         )
     if admitidos is not None and paneles > admitidos:
         mensajes.append(
-            f"Las entradas de los inversores admiten {numero_es(admitidos)} paneles (MPPT × strings por MPPT × "
-            f"paneles por string) y hay {numero_es(paneles)}: faltan entradas. Con el modelo del inversor 1 se "
-            f"sugieren {sugeridos}."
+            f"Los inversores admiten {numero_es(admitidos)} paneles por sus entradas (MPPT × strings por "
+            f"MPPT × paneles por string) y hay {numero_es(paneles)}: faltan entradas. Con el modelo del "
+            f"inversor 1 se sugieren {sugeridos}."
         )
     return AnalisisInversores(
         paneles=paneles,
@@ -240,7 +240,7 @@ def analizar_inversores(
     )
 
 
-# ─── Potencia objetivo frente al terreno ────────────────────────────
+# Potencia objetivo frente al terreno
 
 
 @dataclass(frozen=True)
@@ -275,8 +275,9 @@ def ocupacion_terreno(
     mensaje = None
     if not cabe:
         mensaje = (
-            f"No caben: {numero_es(paneles)} paneles ocupan {numero_es(area_paneles)} m² y el terreno útil tiene "
-            f"{numero_es(area_terreno_m2)} m². Aun sin pasillos, entran como máximo {numero_es(maximo)} paneles "
+            f"Los {numero_es(paneles)} paneles no entran en el terreno: necesitan {numero_es(area_paneles)} m² y "
+            f"solo hay {numero_es(area_terreno_m2)} m² útiles. Aunque no hubiera pasillos, entrarían como máximo "
+            f"{numero_es(maximo)} paneles "
             f"({numero_es(maximo * potencia_panel_wp / 1000, 1)} kWp)."
         )
     return Ocupacion(

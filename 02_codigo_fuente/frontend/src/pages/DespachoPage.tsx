@@ -1,5 +1,5 @@
 /**
- * Despacho en planta — RF-14.
+ * Despacho en planta (RF-14).
  *
  * Como en el prototipo (Pantalla 7): a la izquierda las cotizaciones por
  * despachar; a la derecha el lote de la seleccionada. El operario

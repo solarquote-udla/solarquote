@@ -1,5 +1,5 @@
 """
-Endpoints de la validación de materiales — RF-14, RF-15 y RF-16.
+Endpoints de la validación de materiales (RF-14, RF-15 y RF-16).
 
   GET  /api/validacion/despachos/pendientes          → por despachar (y despachadas recientes)
   GET  /api/validacion/recepciones/pendientes        → por recibir (y recibidas recientes)
@@ -98,7 +98,7 @@ def por_recibir(buscar: str | None = Query(default=None, max_length=100), db: Se
 def consultar(cotizacion_id: int, db: Session = Depends(get_db)) -> ValidacionLeer:
     try:
         return servicio.a_respuesta(servicio.obtener(db, cotizacion_id))
-    except Exception as error:  # noqa: BLE001 — _errores relanza lo que no reconoce
+    except Exception as error:  # noqa: BLE001 (_errores relanza lo que no reconoce) lo que no reconoce
         raise _errores(error) from error
 
 

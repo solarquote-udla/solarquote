@@ -1,5 +1,5 @@
 """
-Lectura de bocetos en PDF e imagen con la API de Claude — RF-04.
+Lectura de bocetos en PDF e imagen con la API de Claude (RF-04).
 
 El boceto se envía tal cual (el PDF como documento, la imagen como
 imagen) junto con instrucciones sobre la notación de HEXtructure. La

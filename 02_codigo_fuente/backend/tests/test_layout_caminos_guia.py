@@ -1,5 +1,5 @@
 """
-Caminos internos y de mantenimiento — RF-01 y RF-03.
+Caminos internos y de mantenimiento (RF-01 y RF-03).
 
 Revisión de Joseph del 30 de noviembre: dibujó un camino de mantenimiento
 entre los paneles y, al volver a generar, los bloques se fueron a otro lado
@@ -58,7 +58,7 @@ EJE = _girar_puntos([[40, -5], [40, 80]], 40)
 CAMINO = _camino(EJE)
 
 
-# ─── El caso de la prueba ──────────────────────────────────────────
+# El caso de la prueba
 
 
 def test_con_200_kwp_los_bloques_quedan_pegados_a_los_dos_lados_del_camino():
@@ -115,7 +115,7 @@ def test_un_camino_en_l_tambien_queda_rodeado():
     assert all(Polygon(b.vertices).distance(Polygon(camino)) < TOCA for b in r.bloques)
 
 
-# ─── Columnas y tramos pegados al camino ───────────────────────────
+# Columnas y tramos pegados al camino
 
 
 def test_un_camino_de_traves_tiene_bloques_pegados_arriba_y_abajo():
@@ -149,7 +149,7 @@ def test_un_camino_mas_angosto_que_el_pasillo_respeta_el_pasillo():
     assert 31 in columnas and 42 in columnas and 41 not in columnas
 
 
-# ─── Revisión de Esteban del #116: no perder terreno ───────────────
+# Revisión de Esteban del #116: no perder terreno
 
 PANEL_580 = PanelLayout(largo_mm=2278, ancho_mm=1134, potencia_wp=580, angulo_montaje=7.5)
 PARAMETROS_MAXIMO = ParametrosLayout(paneles_largo=4, pasillo_este_oeste_m=2, pasillo_norte_sur_m=2)
@@ -203,7 +203,7 @@ def test_sin_paneles_junto_a_un_camino_se_avisa():
     assert len(avisos) == 1
 
 
-# ─── Ningún bloque se monta, se sale o queda más cerca que el pasillo ──
+# Ningún bloque se monta, se sale o queda más cerca que el pasillo
 
 
 @pytest.mark.parametrize("semilla", range(20))
@@ -250,7 +250,7 @@ def test_terrenos_y_caminos_al_azar_dan_bloques_validos(semilla):
             assert b.distance(otro) >= min(pasillo_eo, pasillo_ns) - 0.005
 
 
-# ─── Por la API ────────────────────────────────────────────────────
+# Por la API
 
 
 def test_api_un_camino_de_mantenimiento_queda_rodeado(api, proyecto):  # noqa: F811

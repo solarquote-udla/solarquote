@@ -2,7 +2,7 @@
  * Proveedor de autenticación.
  *
  * Mantiene el usuario en memoria y el token en localStorage. Al montar,
- * si hay token guardado, pregunta al backend quién es el usuario — así una
+ * si hay token guardado, pregunta al backend quién es el usuario. Así una
  * recarga de página no pierde la sesión, y un token revocado se detecta.
  * Con la sesión abierta, 30 minutos sin actividad la cierran (RNF-04).
  */

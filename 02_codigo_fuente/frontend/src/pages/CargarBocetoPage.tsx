@@ -1,5 +1,5 @@
 /**
- * Cargar boceto — RF-04.
+ * Cargar boceto (RF-04).
  *
  * El cliente instalador ya trae su diseño (un plano de AutoCAD exportado
  * a PDF, una foto o el DXF). Como en el prototipo: la zona para soltar el

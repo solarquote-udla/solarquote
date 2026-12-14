@@ -1,5 +1,5 @@
 """
-Schemas del catálogo de paneles — RF-02.
+Schemas del catálogo de paneles (RF-02).
 
 Mismas reglas de coherencia que `Panel` (`app/schemas/equipo.py`): el Voc
 debe ser mayor que el Vmp, y el largo es el lado mayor (debe ser mayor o
@@ -93,7 +93,7 @@ class PanelCatalogoActualizar(BaseModel):
 
     # Un field_validator no corre si el campo se omite (toma su default
     # sin pasar por acá) y sí corre si se manda explícito, aunque sea en
-    # null — así se distingue "no lo mandaron" de "lo mandaron en null"
+    # null: así se distingue "no lo mandaron" de "lo mandaron en null"
     # sin necesitar `model_fields_set`, y cada campo obligatorio que
     # llegue en null cae con su propio loc, no uno combinado.
     @field_validator(*_CAMPOS_OBLIGATORIOS, mode="after")

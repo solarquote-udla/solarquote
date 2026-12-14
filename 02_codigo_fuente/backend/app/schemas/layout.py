@@ -1,5 +1,5 @@
 """
-Schemas del layout solar — RF-03.
+Schemas del layout solar (RF-03).
 """
 
 from datetime import datetime
@@ -247,7 +247,7 @@ class LayoutLeer(BaseModel):
     updated_at: datetime
 
 
-# ─── Confirmación y cotización (RF-05) ──────────────────────────────
+# Confirmación y cotización (RF-05)
 
 
 class ConfirmarLayout(BaseModel):

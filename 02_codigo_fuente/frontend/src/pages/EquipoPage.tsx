@@ -1,5 +1,5 @@
 /**
- * Asistente, Paso 2 — Panel + Inversores (RF-02).
+ * Asistente, Paso 2: Panel + Inversores (RF-02).
  *
  * Como en el prototipo: a la izquierda el panel (elegido del catálogo
  * con búsqueda, o ingreso manual) y a la derecha los inversores, cada uno
@@ -269,6 +269,39 @@ function aPeticion(f: Formulario): ConfiguracionEquipoGuardar {
   };
 }
 
+/** Todos los inversores son iguales al primero: la cantidad se puede calcular sola. */
+const todosIguales = (lista: FormInversor[]) => lista.every((i) => JSON.stringify(i) === JSON.stringify(lista[0]));
+
+/**
+ * Cuántos inversores como el Inversor 1 hacen falta para la potencia
+ * objetivo, con la misma cuenta del resumen. Null si faltan datos o si
+ * pasan del máximo.
+ */
+function cantidadSugerida(f: Formulario): number | null {
+  const objetivo = aNumero(f.potencia_objetivo_kwp);
+  const wp = aNumero(f.panel_potencia_wp);
+  const primero = f.inversores[0];
+  const kw = primero ? aNumero(primero.potencia_kw) : null;
+  if (!objetivo || !(objetivo > 0) || !wp || !(wp > 0) || !kw || !(kw > 0)) return null;
+  const analisis = analizarInversores(
+    panelesParaPotencia(objetivo, wp),
+    wp,
+    [
+      {
+        potenciaKw: kw,
+        vmaxV: aNumero(primero.vmax_v),
+        vminV: aNumero(primero.vmin_v),
+        mppts: aNumero(primero.mppts),
+        stringsPorMppt: aNumero(primero.strings_por_mppt),
+      },
+    ],
+    aNumero(f.panel_voc_v),
+    aNumero(f.panel_vmp_v),
+  );
+  if (!analisis || analisis.sugeridos > MAX_INVERSORES) return null;
+  return analisis.sugeridos;
+}
+
 const numero = (v: number, decimales = 2) =>
   new Intl.NumberFormat("es-EC", { maximumFractionDigits: decimales }).format(v);
 
@@ -324,6 +357,10 @@ export function EquipoPage() {
   // catálogo no se editan; solo con ingreso manual
   const [panelManual, setPanelManual] = useState(false);
   const [inversorManual, setInversorManual] = useState<boolean[]>([]);
+  // Revisión del 13 de diciembre: la cantidad de inversores sale sola
+  // mientras todos son iguales al Inversor 1. Si el usuario agrega, quita
+  // o cambia otro inversor, la cantidad la decide él.
+  const [cantidadAutomatica, setCantidadAutomatica] = useState(true);
 
   const [guardando, setGuardando] = useState(false);
   const avisos = useAvisos();
@@ -341,6 +378,7 @@ export function EquipoPage() {
     setPresetAplicado(null);
     setPanelManual(false);
     setInversorManual([]);
+    setCantidadAutomatica(!c || todosIguales(c.inversores.map(inversorAFormulario)));
   }, []);
 
   useEffect(() => {
@@ -408,6 +446,26 @@ export function EquipoPage() {
       return resto;
     });
 
+  /**
+   * Guarda el formulario con tantos inversores como hagan falta, copias
+   * del Inversor 1. Se usa al elegir del catálogo y al salir de un campo,
+   * no en cada tecla: mientras se escribe "460", el "4" pediría decenas.
+   */
+  function aplicarConCantidad(f: Formulario, automatica = cantidadAutomatica, manualPrimero = inversorManual[0] ?? false) {
+    const cantidad = automatica ? cantidadSugerida(f) : null;
+    if (cantidad === null || cantidad === f.inversores.length) {
+      setFormulario(f);
+      return;
+    }
+    setInversorManual(Array.from({ length: cantidad }, () => manualPrimero));
+    setFormulario({ ...f, inversores: Array.from({ length: cantidad }, () => ({ ...f.inversores[0] })) });
+  }
+
+  const alSalir = (clave: string) => () => {
+    tocar(clave)();
+    aplicarConCantidad(formulario);
+  };
+
   function actualizar(campo: CampoPanel | "angulo_montaje" | "potencia_objetivo_kwp", valor: string) {
     limpiarServidor(campo);
     setFormulario((f) => ({ ...f, [campo]: valor }));
@@ -417,9 +475,12 @@ export function EquipoPage() {
 
   function actualizarInversor(indice: number, campo: CampoInversor, valor: string) {
     limpiarServidor(`inversores.${indice}.${campo}`);
+    // Con la cantidad automática, las copias siguen al Inversor 1
+    const copiar = cantidadAutomatica && indice === 0;
+    if (indice > 0) setCantidadAutomatica(false);
     setFormulario((f) => ({
       ...f,
-      inversores: f.inversores.map((inv, i) => (i === indice ? { ...inv, [campo]: valor } : inv)),
+      inversores: f.inversores.map((inv, i) => (i === indice || copiar ? { ...f.inversores[indice], [campo]: valor } : inv)),
     }));
   }
 
@@ -434,21 +495,25 @@ export function EquipoPage() {
   function elegirDelCatalogo(indice: number, id: string) {
     const elegido = catalogo.find((c) => String(c.id) === id);
     const manual = !elegido;
+    const nuevo = elegido ? inversorAFormulario(elegido) : { ...INVERSOR_VACIO };
     // Un campo bloqueado no se puede corregir: el error del servidor que tenía no debe quedarse pegado
     limpiarServidorDe(`inversores.${indice}.`);
-    setInversorManual((m) => {
-      const copia = Array.from({ length: Math.max(m.length, indice + 1) }, (_, i) => m[i] ?? false);
-      copia[indice] = manual;
-      return copia;
-    });
-    setFormulario((f) => ({
-      ...f,
-      inversores: f.inversores.map((inv, i) => (i === indice ? (elegido ? inversorAFormulario(elegido) : { ...INVERSOR_VACIO }) : inv)),
-    }));
+    const automatica = cantidadAutomatica && indice === 0;
+    if (indice > 0) setCantidadAutomatica(false);
+    const total = formulario.inversores.length;
+    setInversorManual(
+      Array.from({ length: total }, (_, i) => (i === indice || automatica ? manual : (inversorManual[i] ?? false))),
+    );
+    aplicarConCantidad(
+      { ...formulario, inversores: formulario.inversores.map((inv, i) => (i === indice || automatica ? { ...nuevo } : inv)) },
+      automatica,
+      manual,
+    );
   }
 
   /** Agrega inversores copiando el último: lo común es repetir el mismo modelo. */
   function agregarInversores(cantidad = 1) {
+    setCantidadAutomatica(false);
     const total = formulario.inversores.length;
     const nuevos = Math.min(cantidad, MAX_INVERSORES - total);
     setInversorManual((m) => [
@@ -466,6 +531,7 @@ export function EquipoPage() {
   const [porQuitar, setPorQuitar] = useState<number | null>(null);
 
   function quitar(indice: number) {
+    setCantidadAutomatica(false);
     setFormulario((f) => ({ ...f, inversores: f.inversores.filter((_, i) => i !== indice) }));
     setInversorManual((m) => m.filter((_, i) => i !== indice));
   }
@@ -479,8 +545,8 @@ export function EquipoPage() {
   function aplicarPreset(id: number) {
     const preset = paneles.find((p) => p.id === id);
     if (!preset) return;
-    setFormulario((f) => ({
-      ...f,
+    aplicarConCantidad({
+      ...formulario,
       panel_marca: preset.marca,
       panel_modelo: preset.modelo,
       panel_potencia_wp: texto(preset.potencia_wp),
@@ -488,7 +554,7 @@ export function EquipoPage() {
       panel_ancho_mm: texto(preset.ancho_mm),
       panel_voc_v: texto(preset.voc_v),
       panel_vmp_v: texto(preset.vmp_v),
-    }));
+    });
     setPresetAplicado(preset);
     setPanelManual(false);
     limpiarServidorDe("panel_");
@@ -541,7 +607,7 @@ export function EquipoPage() {
     if (await persistir()) setAviso("Configuración guardada.");
   }
 
-  // ─── Render ──────────────────────────────────────────
+  // Render
 
   if (!idValido) {
     return <p className="text-sm text-red-600">El identificador del proyecto no es válido.</p>;
@@ -636,7 +702,7 @@ export function EquipoPage() {
         }}
         className="mt-6 grid gap-6 lg:grid-cols-2"
       >
-        {/* ─── Potencia objetivo ─────────────────────────── */}
+        {/* Potencia objetivo */}
         {/* Separada de los inversores (Lenin, 16 nov): es la potencia de los
             paneles en kWp, no la de los inversores en kW. */}
         <section className="rounded-xl border border-acero-200 bg-superficie p-5 lg:col-span-2">
@@ -649,14 +715,14 @@ export function EquipoPage() {
                   placeholder="Ej. 316"
                   value={formulario.potencia_objetivo_kwp}
                   onChange={(e) => actualizar("potencia_objetivo_kwp", e.target.value)}
-                  onBlur={tocar("potencia_objetivo_kwp")}
+                  onBlur={alSalir("potencia_objetivo_kwp")}
                 />
               </Entrada>
             </div>
           </div>
         </section>
 
-        {/* ─── Panel solar ──────────────────────────────── */}
+        {/* Panel solar */}
         <div className="space-y-5">
           <section className="rounded-xl border border-acero-200 bg-superficie p-5">
             <h2 className="text-sm font-semibold text-acero-900">Panel solar</h2>
@@ -746,7 +812,7 @@ export function EquipoPage() {
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
               <Entrada etiqueta="Potencia" unidad="Wp" error={visible("panel_potencia_wp")} obligatorio>
-                <input className={clase("panel_potencia_wp")} disabled={panelBloqueado} inputMode="decimal" value={formulario.panel_potencia_wp} onChange={(e) => actualizar("panel_potencia_wp", e.target.value)} onBlur={tocar("panel_potencia_wp")} />
+                <input className={clase("panel_potencia_wp")} disabled={panelBloqueado} inputMode="decimal" value={formulario.panel_potencia_wp} onChange={(e) => actualizar("panel_potencia_wp", e.target.value)} onBlur={alSalir("panel_potencia_wp")} />
               </Entrada>
               <Entrada etiqueta="Largo" unidad="mm, lado mayor" error={visible("panel_largo_mm")} obligatorio>
                 <input className={clase("panel_largo_mm")} disabled={panelBloqueado} inputMode="decimal" value={formulario.panel_largo_mm} onChange={(e) => actualizar("panel_largo_mm", e.target.value)} onBlur={tocar("panel_largo_mm")} />
@@ -755,10 +821,10 @@ export function EquipoPage() {
                 <input className={clase("panel_ancho_mm")} disabled={panelBloqueado} inputMode="decimal" value={formulario.panel_ancho_mm} onChange={(e) => actualizar("panel_ancho_mm", e.target.value)} onBlur={tocar("panel_ancho_mm")} />
               </Entrada>
               <Entrada etiqueta="Voc" unidad="V" error={visible("panel_voc_v")} obligatorio>
-                <input className={clase("panel_voc_v")} disabled={panelBloqueado} inputMode="decimal" value={formulario.panel_voc_v} onChange={(e) => actualizar("panel_voc_v", e.target.value)} onBlur={tocar("panel_voc_v")} />
+                <input className={clase("panel_voc_v")} disabled={panelBloqueado} inputMode="decimal" value={formulario.panel_voc_v} onChange={(e) => actualizar("panel_voc_v", e.target.value)} onBlur={alSalir("panel_voc_v")} />
               </Entrada>
               <Entrada etiqueta="Vmp" unidad="V" error={visible("panel_vmp_v")} obligatorio>
-                <input className={clase("panel_vmp_v")} disabled={panelBloqueado} inputMode="decimal" value={formulario.panel_vmp_v} onChange={(e) => actualizar("panel_vmp_v", e.target.value)} onBlur={tocar("panel_vmp_v")} />
+                <input className={clase("panel_vmp_v")} disabled={panelBloqueado} inputMode="decimal" value={formulario.panel_vmp_v} onChange={(e) => actualizar("panel_vmp_v", e.target.value)} onBlur={alSalir("panel_vmp_v")} />
               </Entrada>
               <Entrada etiqueta="Ángulo de montaje" unidad="°" error={visible("angulo_montaje")} obligatorio>
                 <input className={clase("angulo_montaje")} inputMode="decimal" aria-label="Ángulo de montaje" value={formulario.angulo_montaje} onChange={(e) => actualizar("angulo_montaje", e.target.value)} onBlur={tocar("angulo_montaje")} />
@@ -784,23 +850,23 @@ export function EquipoPage() {
           {/* Siempre que haya datos, y sin fórmulas (revisión del 5 de diciembre) */}
           {ocupacion && (
             <section className="rounded-xl border border-acero-200 bg-superficie p-5" aria-label="Paneles en el terreno">
-              <h2 className="text-sm font-semibold text-acero-700">¿Caben en el terreno?</h2>
+              <h2 className="text-sm font-semibold text-acero-700">Espacio en el terreno</h2>
               {ocupacion.cabe ? (
                 <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
-                  Sí, caben: {numero(ocupacion.paneles, 0)} paneles ocupan {numero(ocupacion.areaPanelesM2, 0)} m² de los{" "}
-                  {numero(ocupacion.areaTerrenoM2, 0)} m² útiles.
+                  Los {numero(ocupacion.paneles, 0)} paneles entran en el terreno: ocupan {numero(ocupacion.areaPanelesM2, 0)} m² de
+                  los {numero(ocupacion.areaTerrenoM2, 0)} m² útiles.
                 </p>
               ) : (
                 <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-                  No caben: {numero(ocupacion.paneles, 0)} paneles necesitan {numero(ocupacion.areaPanelesM2, 0)} m² y el terreno tiene{" "}
-                  {numero(ocupacion.areaTerrenoM2, 0)} m² útiles. Entran como máximo {numero(ocupacion.maximoPaneles, 0)} paneles.
+                  Los {numero(ocupacion.paneles, 0)} paneles no entran en el terreno: necesitan {numero(ocupacion.areaPanelesM2, 0)} m²
+                  y solo hay {numero(ocupacion.areaTerrenoM2, 0)} m² útiles. Como máximo entran {numero(ocupacion.maximoPaneles, 0)} paneles.
                 </p>
               )}
             </section>
           )}
         </div>
 
-        {/* ─── Inversores ────────────────────────────────── */}
+        {/* Inversores */}
         <div className="space-y-5">
           <section className="rounded-xl border border-acero-200 bg-superficie p-5">
             <h2 className="text-sm font-semibold text-acero-900">Inversores</h2>
@@ -852,6 +918,12 @@ export function EquipoPage() {
                 + Agregar
               </button>
             </div>
+
+            {cantidadAutomatica && (
+              <p className="mt-1 text-xs text-acero-500">
+                La cantidad sale de la potencia objetivo y del Inversor 1. Si agregas o quitas uno, la cantidad la pones tú.
+              </p>
+            )}
 
             {/* Scroll propio, como el catálogo de paneles: el resumen de arriba queda a la vista */}
             <ul className="mt-3 max-h-[36rem] space-y-3 overflow-y-auto pr-1" aria-label="Inversores configurados">
@@ -908,23 +980,23 @@ export function EquipoPage() {
                         <input className={clase(`inversores.${i}.modelo`)} disabled={bloqueado} value={inv.modelo} onChange={(e) => actualizarInversor(i, "modelo", e.target.value)} onBlur={tocar(`inversores.${i}.modelo`)} maxLength={100} />
                       </Entrada>
                       <Entrada etiqueta="Potencia" unidad="kW" error={visible(`inversores.${i}.potencia_kw`)} obligatorio>
-                        <input className={clase(`inversores.${i}.potencia_kw`)} disabled={bloqueado} inputMode="decimal" value={inv.potencia_kw} onChange={(e) => actualizarInversor(i, "potencia_kw", e.target.value)} onBlur={tocar(`inversores.${i}.potencia_kw`)} />
+                        <input className={clase(`inversores.${i}.potencia_kw`)} disabled={bloqueado} inputMode="decimal" value={inv.potencia_kw} onChange={(e) => actualizarInversor(i, "potencia_kw", e.target.value)} onBlur={alSalir(`inversores.${i}.potencia_kw`)} />
                       </Entrada>
                     </div>
 
                     {/* Sin título ni ayuda (revisión del 7 de diciembre): los datos salen de la ficha del inversor */}
                     <div className="mt-3 grid gap-3 sm:grid-cols-4">
                       <Entrada etiqueta="Voltaje máx." unidad="V" error={visible(`inversores.${i}.vmax_v`)}>
-                        <input className={clase(`inversores.${i}.vmax_v`)} disabled={bloqueado} inputMode="decimal" value={inv.vmax_v} onChange={(e) => actualizarInversor(i, "vmax_v", e.target.value)} onBlur={tocar(`inversores.${i}.vmax_v`)} />
+                        <input className={clase(`inversores.${i}.vmax_v`)} disabled={bloqueado} inputMode="decimal" value={inv.vmax_v} onChange={(e) => actualizarInversor(i, "vmax_v", e.target.value)} onBlur={alSalir(`inversores.${i}.vmax_v`)} />
                       </Entrada>
                       <Entrada etiqueta="Voltaje mín." unidad="V" error={visible(`inversores.${i}.vmin_v`)}>
-                        <input className={clase(`inversores.${i}.vmin_v`)} disabled={bloqueado} inputMode="decimal" value={inv.vmin_v} onChange={(e) => actualizarInversor(i, "vmin_v", e.target.value)} onBlur={tocar(`inversores.${i}.vmin_v`)} />
+                        <input className={clase(`inversores.${i}.vmin_v`)} disabled={bloqueado} inputMode="decimal" value={inv.vmin_v} onChange={(e) => actualizarInversor(i, "vmin_v", e.target.value)} onBlur={alSalir(`inversores.${i}.vmin_v`)} />
                       </Entrada>
                       <Entrada etiqueta="MPPTs" error={visible(`inversores.${i}.mppts`)}>
-                        <input className={clase(`inversores.${i}.mppts`)} disabled={bloqueado} inputMode="numeric" value={inv.mppts} onChange={(e) => actualizarInversor(i, "mppts", e.target.value)} onBlur={tocar(`inversores.${i}.mppts`)} />
+                        <input className={clase(`inversores.${i}.mppts`)} disabled={bloqueado} inputMode="numeric" value={inv.mppts} onChange={(e) => actualizarInversor(i, "mppts", e.target.value)} onBlur={alSalir(`inversores.${i}.mppts`)} />
                       </Entrada>
                       <Entrada etiqueta="Strings por MPPT" error={visible(`inversores.${i}.strings_por_mppt`)}>
-                        <input className={clase(`inversores.${i}.strings_por_mppt`)} disabled={bloqueado} inputMode="numeric" value={inv.strings_por_mppt} onChange={(e) => actualizarInversor(i, "strings_por_mppt", e.target.value)} onBlur={tocar(`inversores.${i}.strings_por_mppt`)} />
+                        <input className={clase(`inversores.${i}.strings_por_mppt`)} disabled={bloqueado} inputMode="numeric" value={inv.strings_por_mppt} onChange={(e) => actualizarInversor(i, "strings_por_mppt", e.target.value)} onBlur={alSalir(`inversores.${i}.strings_por_mppt`)} />
                       </Entrada>
                     </div>
 

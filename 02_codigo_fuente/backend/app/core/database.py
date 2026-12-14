@@ -13,7 +13,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
 
-# ─── Motor de conexión ──────────────────────────────────
+# Motor de conexión
 # pool_pre_ping evita usar conexiones muertas (importante con Neon,
 # que cierra conexiones inactivas).
 engine = create_engine(

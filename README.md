@@ -3,28 +3,27 @@
 Sistema web para la gestión y cotización de estructuras fotovoltaicas de
 **HEXtructure S.A.S.**
 
-**Proyecto Capstone** — Universidad de Las Américas · Ingeniería de Software
+Proyecto Capstone de Ingeniería de Software, Universidad de Las Américas.
 
 | | |
 |---|---|
 | **Autores** | Joseph Augusto Flores Iza · Esteban Alejandro Narváez Acurio |
-| **Tutor** | Roberth Patricio Almeida Serrano |
-| **Cliente** | HEXtructure S.A.S. — Ibarra, Imbabura |
-| **Periodo** | Septiembre 2026 – Enero 2027 |
+| **Tutora** | Anita Yánez |
+| **Cliente** | HEXtructure S.A.S., Ibarra, Imbabura |
+| **Periodo** | Septiembre 2026 a enero 2027 |
 
 ---
 
 ## Qué resuelve
 
 HEXtructure fabrica estructuras metálicas reutilizables para paneles
-fotovoltaicos montados sobre suelo. Hoy cotiza cada proyecto calculando los
-materiales a mano sobre hojas de cálculo, un proceso lento y propenso a
-errores que además no deja trazabilidad de lo despachado ni de lo recibido
-en obra.
+fotovoltaicos montados sobre suelo. Hasta ahora cada cotización se hacía
+calculando los materiales a mano en hojas de cálculo, unos 45 minutos por
+proyecto, y no quedaba registro de lo que se despachaba ni de lo que llegaba
+a obra.
 
-SolarQuote automatiza ese proceso: interpreta el diseño, calcula los
-materiales requeridos, genera la proforma comercial y da seguimiento a la
-propuesta hasta su instalación.
+SolarQuote lee el diseño, calcula los materiales, arma la proforma y sigue
+la propuesta hasta que se instala.
 
 ---
 
@@ -33,60 +32,58 @@ propuesta hasta su instalación.
 ```
 solarquote/
 ├── 01_documentacion/      Arquitectura, gestión del proyecto y manuales
-├── 02_codigo_fuente/      Código de los cuatro contenedores
+├── 02_codigo_fuente/      Código de los cuatro servicios
 ├── 03_pruebas/            Estrategia, trazabilidad y reportes de pruebas
 ├── 04_despliegue_ci_cd/   Configuración y guías de despliegue
 ├── 05_evidencias/         Evidencias del proceso por sprint
-└── .github/workflows/     Canalización de integración continua
+└── .github/workflows/     Integración continua
 ```
 
-> **`.github/workflows/` vive en la raíz por obligación técnica:** GitHub
-> Actions solo lee esa ruta exacta. Moverla dentro de `04_despliegue_ci_cd/`
-> desactivaría la integración continua.
+`.github/workflows/` está en la raíz porque GitHub Actions solo lee esa
+carpeta. Si se mueve a `04_despliegue_ci_cd/`, la CI deja de correr.
 
-> **El código de pruebas acompaña a cada servicio** (`backend/tests/`,
-> `calc-service/tests/`), como exigen pytest y la canalización de CI.
-> `03_pruebas/` contiene la documentación y evidencia de pruebas —
-> estrategia, matriz de trazabilidad y reportes de ejecución.
+Las pruebas automáticas están junto a cada servicio (`backend/tests/`,
+`calc-service/tests/`, `ia-service/tests/` y `frontend/src/__tests__/`),
+porque ahí las buscan pytest, Vitest y la CI. En `03_pruebas/` va la
+documentación: estrategia, matriz de trazabilidad y reportes.
 
 ---
 
 ## Arquitectura
 
-Arquitectura desacoplada de cinco contenedores, seleccionada sobre una
-alternativa monolítica mediante matriz de decisión ponderada bajo
-ISO/IEC 25010:2023 (puntaje 4,25 frente a 3,70).
+Arquitectura desacoplada. La elegimos frente a una monolítica con una matriz
+ponderada basada en ISO/IEC 25010:2023 (4,25 frente a 3,70).
 
-| Contenedor | Tecnología | Plataforma | Ubicación |
+| Servicio | Tecnología | Plataforma | Ubicación |
 |---|---|---|---|
 | Frontend | React 19 + TypeScript + Vite | Vercel | `02_codigo_fuente/frontend/` |
 | Backend principal | FastAPI + SQLAlchemy | Railway | `02_codigo_fuente/backend/` |
-| Microservicio de cálculo | FastAPI | Railway | `02_codigo_fuente/calc-service/` |
-| Microservicio de IA | FastAPI + Claude API | Railway | `02_codigo_fuente/ia-service/` |
-| Base de datos | PostgreSQL | Neon | — |
+| Servicio de cálculo | FastAPI | Railway | `02_codigo_fuente/calc-service/` |
+| Servicio de IA | FastAPI + API de Claude | Railway | `02_codigo_fuente/ia-service/` |
+| Base de datos | PostgreSQL | Neon | |
 
 ---
 
 ## Alcance funcional
 
-Dieciséis requerimientos funcionales organizados en cinco módulos.
+16 requerimientos funcionales en cinco módulos.
 
-| Módulo | Requerimientos | Descripción |
+| Módulo | Requerimientos | Qué hace |
 |---|---|---|
-| 1 — Layout | RF-01 a RF-03 | Terreno y caminos, selección de equipo, generación del layout solar |
-| 2 — Boceto | RF-04, RF-05 | Interpretación de bocetos mediante IA y edición del diseño |
-| 3 — Cotización | RF-06, RF-07 | Cálculo de materiales y generación de proforma editable |
-| 4 — Administración | RF-08 a RF-13 | Catálogos, clientes, historial e indicadores |
-| 5 — Validación | RF-14 a RF-16 | Despacho con conteo por IA, recepción y seguimiento |
+| 1. Layout | RF-01 a RF-03 | Terreno, panel e inversor, layout solar automático |
+| 2. Boceto | RF-04, RF-05 | Lectura del plano del cliente (AutoCAD directo, IA solo para fotos y PDF escaneados) y edición del diseño |
+| 3. Cotización | RF-06, RF-07 | Cálculo de materiales y proforma en Word y Excel |
+| 4. Administración | RF-08 a RF-13 | Catálogos, clientes, historial, usuarios y tablero |
+| 5. Validación | RF-14 a RF-16 | Despacho con conteo de varillas por IA, recepción y seguimiento |
 
 **Actores:** Gerente General (todos los módulos) y Personal de Producción
-(únicamente el módulo de validación).
+(solo el módulo de validación).
 
 ---
 
 ## Puesta en marcha
 
-Instrucciones completas en
+Los pasos completos están en
 [`01_documentacion/manuales/SETUP-LOCAL.md`](01_documentacion/manuales/SETUP-LOCAL.md).
 
 ```bash
@@ -96,8 +93,8 @@ cd solarquote/02_codigo_fuente
 
 **Requisitos:** Python 3.12, Node.js 20, Git.
 
-> Las credenciales y secretos **no** están en el repositorio. Cada servicio
-> incluye un archivo `.env.example` con las variables necesarias.
+Las credenciales y secretos no se suben al repositorio. Cada servicio tiene
+un `.env.example` con las variables que necesita.
 
 ---
 
@@ -105,33 +102,33 @@ cd solarquote/02_codigo_fuente
 
 | Documento | Contenido |
 |---|---|
-| [Modelos compartidos](01_documentacion/arquitectura/MODELOS-COMPARTIDOS.md) | Acuerdo sobre las entidades que ambos módulos consumen |
-| [Decisiones de seguridad](01_documentacion/arquitectura/DECISIONES-SEGURIDAD.md) | Registro de decisiones con alternativas evaluadas |
-| [Roadmap](01_documentacion/gestion/ROADMAP.md) | Planificación por sprints hasta la entrega |
-| [Product Backlog](01_documentacion/gestion/jira/solarquote-backlog.csv) | Épicas, historias y subtareas gestionadas en Jira |
-| [Setup local](01_documentacion/manuales/SETUP-LOCAL.md) | Puesta en marcha del entorno de desarrollo |
+| [Modelos compartidos](01_documentacion/arquitectura/MODELOS-COMPARTIDOS.md) | Entidades que usan los dos módulos |
+| [Decisiones de seguridad](01_documentacion/arquitectura/DECISIONES-SEGURIDAD.md) | Decisiones tomadas y alternativas que se evaluaron |
+| [Roadmap](01_documentacion/gestion/ROADMAP.md) | Planificación hasta la entrega |
+| [Backlog](01_documentacion/gestion/jira/solarquote-backlog.csv) | Épicas, historias y subtareas de Jira |
+| [Setup local](01_documentacion/manuales/SETUP-LOCAL.md) | Cómo levantar el entorno de desarrollo |
 | [Despliegue](04_despliegue_ci_cd/guias/DESPLIEGUE.md) | Publicación en Railway, Vercel y Neon |
 
 ---
 
 ## Metodología
 
-**Scrum** con iteraciones de dos semanas. La planificación, el backlog y las
-evidencias de ejecución se gestionan en Jira; las capturas por sprint se
-archivan en `05_evidencias/`.
+Trabajamos con Scrum, en sprints de dos semanas. El backlog y la
+planificación de cada sprint están en Jira, y las capturas de cada sprint
+se guardan en `05_evidencias/`.
 
-### Flujo de trabajo
+### Ramas
 
 ```
-main          producción — solo se actualiza al cerrar un sprint
- └── develop  integración continua del equipo
+main          producción, se actualiza al cerrar un sprint o en la entrega
+ └── develop  integración del equipo
       └── feat/SQ-00-descripcion
 ```
 
-Todo cambio entra por pull request con revisión del otro integrante. Nadie
-mergea su propio trabajo sin aprobación.
+Todo cambio entra por pull request y lo revisa el otro integrante. Nadie
+mergea su propio PR sin esa revisión.
 
-### Convención de commits
+### Commits
 
 ```
 <tipo>(<alcance>): <descripción en imperativo>
@@ -140,6 +137,6 @@ mergea su propio trabajo sin aprobación.
 Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`
 
 ```
-feat(layout): agregar cálculo de área útil descontando caminos
+feat(layout): calcular el área útil del terreno
 fix(auth): corregir expiración del token
 ```

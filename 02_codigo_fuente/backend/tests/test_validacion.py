@@ -116,7 +116,7 @@ def _checklist_ok(cotizacion) -> list[dict]:
     return [{"material_id": m.material_id, "estado": "ok"} for m in cotizacion.materiales]
 
 
-# ─── RF-14: despacho ────────────────────────────────────────────────
+# RF-14: despacho
 
 
 def test_despacho_sin_diferencias_pasa_a_despachada(api, db, h):
@@ -199,7 +199,7 @@ def test_despacho_de_cotizacion_inexistente(api, h):
     assert r.status_code == 404
 
 
-# ─── Fotos del lote ─────────────────────────────────────────────────
+# Fotos del lote
 
 
 def test_fotos_del_despacho_se_guardan_y_se_pueden_ver(api, db, h):
@@ -247,7 +247,7 @@ def test_foto_de_mas_de_10_mb(api, db, h):
     assert _despacho(api, h, c.id, datos, [("grande.png", grande)]).status_code == 413
 
 
-# ─── Conteo con IA ──────────────────────────────────────────────────
+# Conteo con IA
 
 
 def test_conteo_de_varillas_reenvia_la_foto_a_ia_service(api, db, h, monkeypatch):
@@ -289,7 +289,7 @@ def test_conteo_errores(api, db, h, monkeypatch):
     assert api.post(ruta, headers=h, files={"foto": ("lote.png", PNG)}).status_code == 409
 
 
-# ─── RF-15: recepción ───────────────────────────────────────────────
+# RF-15: recepción
 
 
 def test_recepcion_antes_del_despacho(api, db, h):
@@ -368,7 +368,7 @@ def test_la_base_rechaza_un_item_de_recepcion_incoherente(api, db, h):
     db.rollback()
 
 
-# ─── RF-16: instalación y línea de tiempo ───────────────────────────
+# RF-16: instalación y línea de tiempo
 
 
 def test_ciclo_completo_hasta_instalada(api, db, h):
@@ -409,7 +409,7 @@ def test_consultar_seguimiento(api, db, h):
     assert api.get("/api/validacion/cotizaciones/999999", headers=h).status_code == 404
 
 
-# ─── Listas ─────────────────────────────────────────────────────────
+# Listas
 
 
 def test_listas_de_despacho_y_recepcion(api, db, h):
@@ -436,7 +436,7 @@ def test_listas_de_despacho_y_recepcion(api, db, h):
     assert por_despachar.id in {f["cotizacion_id"] for f in despacho.values()}
 
 
-# ─── Permisos ───────────────────────────────────────────────────────
+# Permisos
 
 
 def test_permisos_de_cada_opcion(api, db, h):
@@ -467,7 +467,7 @@ def test_permisos_de_cada_opcion(api, db, h):
     assert api.post(f"/api/validacion/cotizaciones/{c.id}/instalacion", headers=solo_historial).status_code == 200
 
 
-# ─── Tablero (RF-13) ────────────────────────────────────────────────
+# Tablero (RF-13)
 
 
 def test_tablero_cuenta_lotes_despachados_y_recibidos(api, db, h):
@@ -481,7 +481,7 @@ def test_tablero_cuenta_lotes_despachados_y_recibidos(api, db, h):
     assert despues.lotes_recibidos - antes.lotes_recibidos == 1
 
 
-# ─── Concurrencia ───────────────────────────────────────────────────
+# Concurrencia
 
 
 def test_dos_despachos_simultaneos_solo_uno_gana(_engine):

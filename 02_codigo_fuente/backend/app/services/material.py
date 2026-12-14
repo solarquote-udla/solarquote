@@ -21,7 +21,7 @@ from app.models.material import Material, PrecioMaterial
 # (calc-service/app/services/calculo_materiales.py::calcular_materiales).
 # Cualquiera se puede desactivar (pedido de Santi): `crear_cotizacion`
 # solo pide precio de los activos, y calc-service excluye del todo los
-# que no tengan precio — una cotización nueva simplemente no los incluye.
+# que no tengan precio: una cotización nueva simplemente no los incluye.
 CODIGOS_FORMULA = frozenset(
     {
         "VAR1650",
