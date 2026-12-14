@@ -163,6 +163,7 @@ def test_potencia_objetivo_que_no_cabe_en_el_terreno(api, h, pid):
     respuesta = guardar(api, h, pid, equipo(inversor(), objetivo=5000))
     assert respuesta["calculos"]["ocupacion"]["cabe"] is False
     assert respuesta["calculos"]["advertencias"][0].startswith("No hay espacio suficiente. Los 8.621 paneles necesitan 22.270 m²")
+    assert respuesta["calculos"]["advertencias"][0].endswith(" Caben hasta 2.322 paneles.")
 
 
 def test_mas_potencia_en_inversores_es_reserva(api, h, pid):

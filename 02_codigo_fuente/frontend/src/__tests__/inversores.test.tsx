@@ -160,7 +160,7 @@ describe("Paso 2: varios inversores", () => {
     expect(seccion.textContent).not.toMatch(/%|=/);
   });
 
-  it("si no caben, dice cuántos paneles entran como máximo, sin kWp", async () => {
+  it("si no caben, dice hasta cuántos paneles caben, sin kWp", async () => {
     vi.mocked(terreno.obtenerTerreno).mockResolvedValueOnce({
       ...TERRENO(rect(100, 100)),
       areas: { area_bruta: 1000, area_caminos: 0, area_util: 1000 },
@@ -171,7 +171,7 @@ describe("Paso 2: varios inversores", () => {
     llenarPanel("330");
     const alerta = within(screen.getByLabelText("Paneles en el terreno")).getByRole("alert");
     expect(alerta.textContent).toBe(
-      "No hay espacio suficiente. Los 600 paneles necesitan 1.550 m² y el terreno tiene 1.000 m² útiles.",
+      "No hay espacio suficiente. Los 600 paneles necesitan 1.550 m² y el terreno tiene 1.000 m² útiles. Caben hasta 387 paneles.",
     );
   });
 

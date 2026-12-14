@@ -859,7 +859,7 @@ export function EquipoPage() {
               ) : (
                 <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
                   No hay espacio suficiente. Los {numero(ocupacion.paneles, 0)} paneles necesitan {numero(ocupacion.areaPanelesM2, 0)} m² y el
-                  terreno tiene {numero(ocupacion.areaTerrenoM2, 0)} m² útiles.
+                  terreno tiene {numero(ocupacion.areaTerrenoM2, 0)} m² útiles. Caben hasta {numero(ocupacion.maximoPaneles, 0)} paneles.
                 </p>
               )}
             </section>
