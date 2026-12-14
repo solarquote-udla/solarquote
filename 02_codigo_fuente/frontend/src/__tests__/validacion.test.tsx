@@ -439,6 +439,24 @@ describe("Seguimiento de la propuesta", () => {
     await waitFor(() => expect(servicio.obtenerFoto).toHaveBeenCalledWith(1, 5));
   });
 
+  it("las cantidades de los reportes llevan punto de miles (corrida 3 de la E2E)", async () => {
+    const grande = { ...DESPACHO.items[1], cantidad_cotizada: 1044, cantidad_despachada: 1043, diferencia: -1 };
+    const recibida = { ...RECEPCION.items[0], cantidad_esperada: 1043, cantidad_recibida: 1040, diferencia: -3 };
+    await abrirSeguimiento(
+      VALIDACION({
+        estado: "recibida",
+        despacho: { ...DESPACHO, items: [grande] },
+        recepcion: { ...RECEPCION, items: [recibida] },
+        linea_tiempo: etapas(3),
+      }),
+    );
+    const filaDespacho = screen.getAllByRole("row").find((f) => f.textContent?.includes("1.044"));
+    expect(filaDespacho?.textContent).toContain("1.043");
+    expect(screen.getAllByText("1.043").length).toBe(2);
+    expect(screen.getByText("1.040")).toBeTruthy();
+    expect(screen.queryByText("1044")).toBeNull();
+  });
+
   it("marca la propuesta recibida como instalada tras confirmar", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.mocked(servicio.marcarInstalada).mockResolvedValue(
