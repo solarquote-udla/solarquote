@@ -14,17 +14,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { mensajeDeError } from "@/services/api";
 import { obtenerTablero } from "@/services/tablero";
 import { ETIQUETAS_ESTADO_COTIZACION, Permiso, type Tablero } from "@/types/api";
+import { formatoMoneda } from "@/utils/dinero";
 import { hoyISO, primerDiaHaceMeses } from "@/utils/fechas";
 
 const OPCIONES_PERIODO = [3, 6, 12] as const;
 const PERIODO_POR_DEFECTO = 6;
 
-// en-US y no es-EC: con es-EC el separador decimal es coma ("$436,77"),
-// distinto del "$436.77" que ya usan Precios y Materiales.
-const formatoIntl = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-const formatoMoneda = (valor: number) => formatoIntl.format(valor);
-const formatoEntero = new Intl.NumberFormat("en-US");
-const formatoDecimalIntl = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+const formatoEntero = new Intl.NumberFormat("es-EC");
+const formatoDecimalIntl = new Intl.NumberFormat("es-EC", { maximumFractionDigits: 1 });
 const formatoKwp = (valor: number) => `${formatoDecimalIntl.format(valor)} kWp`;
 
 // Supuesto acordado con Joseph: 45 min una cotización manual, 10 min con

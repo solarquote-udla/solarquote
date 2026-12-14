@@ -1,11 +1,18 @@
-/** Formato de moneda para la interfaz, compartido entre Historial y el detalle de cotización. */
+/**
+ * Montos con el formato de Ecuador, igual que en la proforma: "$ 6.264,00".
+ * Lo usan el historial y el detalle de la cotización.
+ */
 
-// en-US y no es-EC: con es-EC el separador decimal es coma ("$436,77"),
-// distinto del "$436.77" que ya usan Precios y Materiales; en-US agrega
-// separador de miles sin cambiar cómo se ve el punto decimal.
-const formatoIntl = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const formatoNumero = new Intl.NumberFormat("es-EC", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** "$436.77", o "—" si no hay valor. */
+/** "$ 6.264,00", o "—" si no hay valor. */
 export function formatoMoneda(valor: string | number | null, siVacio = "—"): string {
-  return valor === null ? siVacio : formatoIntl.format(Number(valor));
+  return valor === null ? siVacio : `$ ${formatoNumero.format(Number(valor))}`;
+}
+
+const formatoEntero = new Intl.NumberFormat("es-EC", { maximumFractionDigits: 0 });
+
+/** Cantidades con punto de miles: "1.044". */
+export function formatoCantidad(valor: number): string {
+  return formatoEntero.format(valor);
 }

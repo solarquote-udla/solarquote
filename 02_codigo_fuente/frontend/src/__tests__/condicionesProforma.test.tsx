@@ -266,9 +266,9 @@ describe("Condiciones en el detalle de la cotización", () => {
     expect(screen.getByText("2 días")).toBeTruthy();
     expect(screen.getByText("10 años")).toBeTruthy();
     expect(screen.getByText("$ 0,0390 USD/Wp")).toBeTruthy();
-    expect(screen.getByText("$13,855.74")).toBeTruthy();
-    expect(screen.getByText("$20,783.61")).toBeTruthy();
-    expect(screen.getByText("$34,639.35")).toBeTruthy();
+    expect(screen.getByText("$ 13.855,74")).toBeTruthy();
+    expect(screen.getByText("$ 20.783,61")).toBeTruthy();
+    expect(screen.getByText("$ 34.639,35")).toBeTruthy();
   });
 
   it("una cotización anterior a las condiciones lo explica", () => {
