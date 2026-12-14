@@ -105,11 +105,18 @@ describe("Paso 3: L y A a mano", () => {
     fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
   const generar = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Generar layout" })));
 
-  it("sin A sugiere el bloque compacto y lo envía vacío; la tolerancia y las separaciones las pone el backend", async () => {
+  const aMano = () => fireEvent.click(screen.getByRole("button", { name: "Ingresar a mano" }));
+
+  it("A sale solo con 3 × L, bloqueado, y se envía vacío; la tolerancia y las separaciones las pone el backend", async () => {
     paso3();
     await screen.findByLabelText("Paneles en el ancho (A)");
-    // L = 4: sugiere A = 12. Sin ayudas ni mensaje de compacto bajo el formulario (revisión del 6 de diciembre)
-    expect((screen.getByLabelText("Paneles en el ancho (A)") as HTMLInputElement).placeholder).toBe("12");
+    // L = 4: A = 12, bloqueado (revisión del 13 de diciembre)
+    const ancho = screen.getByLabelText("Paneles en el ancho (A)") as HTMLInputElement;
+    expect([ancho.value, ancho.disabled]).toEqual(["12", true]);
+    expect(screen.getByText("A = 3 × L, bloque compacto")).toBeTruthy();
+    escribir("Paneles en el largo (L)", "10");
+    expect(ancho.value).toBe("30");
+    escribir("Paneles en el largo (L)", "4");
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByText(/Uno al lado del otro|Uno detrás de otro|Si lo dejas vacío/)).toBeNull();
     expect(screen.queryByText(/Tolerancia/)).toBeNull();
@@ -122,17 +129,47 @@ describe("Paso 3: L y A a mano", () => {
     expect(datos).not.toHaveProperty("separacion_paneles_ancho_m");
   });
 
-  it("sin L válido, A no sugiere nada", async () => {
+  it("sin L válido, A queda vacío", async () => {
     paso3();
     await screen.findByLabelText("Paneles en el ancho (A)");
     escribir("Paneles en el largo (L)", "");
-    expect((screen.getByLabelText("Paneles en el ancho (A)") as HTMLInputElement).placeholder).toBe("");
+    expect((screen.getByLabelText("Paneles en el ancho (A)") as HTMLInputElement).value).toBe("");
+  });
+
+  it("«Ingresar a mano» desbloquea A desde 3 × L y «Usar 3 × L» lo vuelve a calcular", async () => {
+    paso3();
+    await screen.findByLabelText("Paneles en el ancho (A)");
+    aMano();
+    const ancho = screen.getByLabelText("Paneles en el ancho (A)") as HTMLInputElement;
+    expect([ancho.value, ancho.disabled]).toEqual(["12", false]);
+    escribir("Paneles en el ancho (A)", "13");
+    fireEvent.click(screen.getByRole("button", { name: "Usar 3 × L" }));
+    expect([ancho.value, ancho.disabled]).toEqual(["12", true]);
+    await generar();
+    expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_largo: 4, paneles_ancho: null });
+  });
+
+  it("un layout guardado con A escrito abre con A a mano", async () => {
+    vi.mocked(layout.obtenerLayout).mockResolvedValueOnce({
+      proyecto_id: 5,
+      parametros: { paneles_largo: 10, paneles_ancho: 28, pasillo_este_oeste_m: 1.5, pasillo_norte_sur_m: 1.5, tolerancia_proporcion: 0.2, capacidad_deseada_kwp: null, paneles_ancho_minimo: 28, orientacion_bloques: "mejor" },
+      bloques: [], tipos: [], total_paneles: 0, potencia_kwp: 0, paneles_ancho_ideal: 30, largo_bloque_m: 23.8, ancho_bloque_m: 31.8,
+      separacion_este_oeste_m: 1.5, separacion_norte_sur_m: 1.5, area_util_m2: 6000, area_ocupada_m2: 0, capacidad: null,
+      inversores: [], inversores_sugeridos: 1, advertencias: [], angulo_norte: 0, lado_menor_m: 1.134, paneles_por_orientacion: null,
+      ediciones_manuales: 0, desactualizado: false, created_at: "2026-12-13T10:00:00Z", updated_at: "2026-12-13T10:00:00Z",
+    } as never);
+    paso3();
+    await screen.findByRole("button", { name: "Usar 3 × L" });
+    const ancho = screen.getByLabelText("Paneles en el ancho (A)") as HTMLInputElement;
+    expect([ancho.value, ancho.disabled]).toEqual(["28", false]);
+    expect(screen.getByText("Escrito a mano")).toBeTruthy();
   });
 
   it("un bloque no compacto se genera igual", async () => {
     paso3();
     await screen.findByLabelText("Paneles en el ancho (A)");
     escribir("Paneles en el largo (L)", "8");
+    aMano();
     escribir("Paneles en el ancho (A)", "13");
     await generar();
     expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_largo: 8, paneles_ancho: 13 });
@@ -142,6 +179,7 @@ describe("Paso 3: L y A a mano", () => {
     paso3();
     await screen.findByLabelText("Paneles en el ancho (A)");
     escribir("Paneles en el largo (L)", "22");
+    aMano();
     escribir("Paneles en el ancho (A)", "28");
     await generar();
     expect(vi.mocked(layout.generarLayout).mock.calls[0][1]).toMatchObject({ paneles_largo: 22, paneles_ancho: 28 });
@@ -155,6 +193,7 @@ describe("Paso 3: L y A a mano", () => {
   ])("%s = %j no genera", async (etiqueta, valor, mensaje) => {
     paso3();
     await screen.findByLabelText("Paneles en el ancho (A)");
+    aMano();
     escribir(etiqueta, valor);
     await generar();
     expect(layout.generarLayout).not.toHaveBeenCalled();
