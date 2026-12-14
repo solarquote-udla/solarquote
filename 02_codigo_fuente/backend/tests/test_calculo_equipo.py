@@ -99,7 +99,10 @@ class TestAnalisisInversores:
         a = analizar_inversores(2084, 720, [SUN2000_330] * 6, VOC, VMP)
         assert a.relacion_dc_ac == pytest.approx(0.834, abs=1e-3)
         assert a.estado == "reserva"
-        assert "queda reserva para ampliaciones" in a.mensajes[0]
+        assert a.mensajes == [
+            "Sobran inversores: bastan 4 de 300 kW.",
+            "Relación paneles / inversores (DC/AC): 1.500,5 ÷ 1.800 = 0,83. Lo normal es entre 1 y 1,3.",
+        ]
         # Por potencia: 1.500,5 ÷ (300 × 1,3) = 3,85 → 4; por entradas: 2.084 ÷ 720 = 2,89 → 3
         assert a.sugeridos == 4
         assert a.cuenta == (
@@ -117,14 +120,20 @@ class TestAnalisisInversores:
         a = analizar_inversores(2084, 720, [SUN2000_330] * 2, VOC, VMP)
         assert a.estado == "recorte"
         assert a.relacion_dc_ac == pytest.approx(2.501, abs=1e-3)
-        assert any("recortarían la producción" in m and "se sugieren 4" in m for m in a.mensajes)
+        assert a.mensajes == [
+            "Faltan inversores: se necesitan 4 de 300 kW.",
+            "Relación paneles / inversores (DC/AC): 1.500,5 ÷ 600 = 2,5. Lo normal es entre 1 y 1,3.",
+        ]
 
     def test_faltan_entradas(self):
         """2 inversores de 1.000 kW con 1 MPPT × 2 strings: la potencia alcanza, las entradas no."""
         grande = InversorElectrico(potencia_kw=1000, vmax_v=1500, vmin_v=500, mppts=1, strings_por_mppt=2)
         a = analizar_inversores(2084, 720, [grande] * 2, VOC, VMP)
         assert a.paneles_admitidos == 120
-        assert any("faltan entradas" in m for m in a.mensajes)
+        assert a.mensajes == [
+            "Faltan inversores: se necesitan 35 de 1.000 kW.",
+            "Relación paneles / inversores (DC/AC): 1.500,5 ÷ 2.000 = 0,75. Lo normal es entre 1 y 1,3.",
+        ]
 
     def test_sin_datos_electricos_se_sugiere_solo_por_potencia(self):
         a = analizar_inversores(2084, 720, [InversorElectrico(potencia_kw=300)] * 6)
@@ -142,24 +151,24 @@ class TestAnalisisInversores:
 class TestOcupacionTerreno:
     def test_caso_de_anita_1500_kwp_en_3536_m2_no_cabe(self):
         """2.084 paneles de 2,384 × 1,303 m ocupan 6.474 m² en un terreno de 3.536 m²."""
-        o = ocupacion_terreno(2084, 2384, 1303, 720, 3536)
+        o = ocupacion_terreno(2084, 2384, 1303, 3536)
         assert not o.cabe
         assert o.area_paneles_m2 == pytest.approx(6473.64, abs=0.01)
-        # 3.536 ÷ 3,1064 = 1.138,3 → 1.138 paneles pegados, 819,4 kWp
+        # 3.536 ÷ 3,1064 = 1.138,3 → 1.138 paneles pegados
         assert o.maximo_paneles == 1138
         assert o.mensaje == (
             "Los 2.084 paneles no entran en el terreno: necesitan 6.474 m² y solo hay 3.536 m² útiles. "
-            "Aunque no hubiera pasillos, entrarían como máximo 1.138 paneles (819,4 kWp)."
+            "Como máximo entran 1.138 paneles."
         )
 
     def test_envasur_cabe_y_ocupa_el_89_por_ciento(self):
         """CT203A: 1.680 paneles en la planta de Envasur (5.878 m²)."""
-        o = ocupacion_terreno(1680, 2384, 1303, 720, 5878)
+        o = ocupacion_terreno(1680, 2384, 1303, 5878)
         assert o.cabe and o.mensaje is None
         assert o.porcentaje == pytest.approx(88.8, abs=0.1)
 
     def test_sin_terreno_no_hay_calculo(self):
-        assert ocupacion_terreno(100, 2384, 1303, 720, 0) is None
+        assert ocupacion_terreno(100, 2384, 1303, 0) is None
 
 
 class TestValidacionSchemas:
