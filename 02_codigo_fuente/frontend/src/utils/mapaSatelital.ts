@@ -11,6 +11,8 @@ export const TILES_URL: string =
   import.meta.env.VITE_MAPA_TILES_URL ??
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 export const ATRIBUCION = "Imagen: Esri, Maxar, Earthstar Geographics";
+/** Crédito del buscador de direcciones (Nominatim, licencia ODbL): va en la esquina del mapa del Paso 1. */
+export const ATRIBUCION_DIRECCIONES = "Direcciones: © OpenStreetMap";
 export const ZOOM_MAXIMO = 19;
 
 /** Mapa con la capa satelital, sin girar (el norte siempre arriba). */

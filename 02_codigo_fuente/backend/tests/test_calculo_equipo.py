@@ -94,13 +94,21 @@ class TestPanelesQueAdmite:
 
 
 class TestAnalisisInversores:
+    def test_reserva_sin_inversores_de_mas_lo_dice_como_el_paso_2(self):
+        """1 × 400 kW para 316,8 kWp: no sobra ninguno, pero la relación queda en 0,79."""
+        a = analizar_inversores(440, 720, [InversorElectrico(potencia_kw=400)])
+        assert a.estado == "reserva"
+        assert a.mensajes[0] == "El inversor cubre la potencia, pero le sobra capacidad."
+        dos = analizar_inversores(880, 720, [InversorElectrico(potencia_kw=330)] * 2)
+        assert dos.mensajes[0] == "Los 2 inversores cubren la potencia, pero les sobra capacidad."
+
     def test_caso_de_anita_seis_de_300_para_1500_deja_reserva(self):
         """6 × 300 kW = 1.800 kW para 1.500 kWp: DC/AC 0,83, reserva para ampliaciones (Lenin: no es error)."""
         a = analizar_inversores(2084, 720, [SUN2000_330] * 6, VOC, VMP)
         assert a.relacion_dc_ac == pytest.approx(0.834, abs=1e-3)
         assert a.estado == "reserva"
         assert a.mensajes == [
-            "Sobran inversores: bastan 4 de 300 kW.",
+            "Con 4 inversores de 300 kW es suficiente.",
             "Relación paneles / inversores (DC/AC): 1.500,5 ÷ 1.800 = 0,83. Lo normal es entre 1 y 1,3.",
         ]
         # Por potencia: 1.500,5 ÷ (300 × 1,3) = 3,85 → 4; por entradas: 2.084 ÷ 720 = 2,89 → 3
@@ -121,7 +129,7 @@ class TestAnalisisInversores:
         assert a.estado == "recorte"
         assert a.relacion_dc_ac == pytest.approx(2.501, abs=1e-3)
         assert a.mensajes == [
-            "Faltan inversores: se necesitan 4 de 300 kW.",
+            "Hacen falta 4 inversores de 300 kW.",
             "Relación paneles / inversores (DC/AC): 1.500,5 ÷ 600 = 2,5. Lo normal es entre 1 y 1,3.",
         ]
 
@@ -131,7 +139,7 @@ class TestAnalisisInversores:
         a = analizar_inversores(2084, 720, [grande] * 2, VOC, VMP)
         assert a.paneles_admitidos == 120
         assert a.mensajes == [
-            "Faltan inversores: se necesitan 35 de 1.000 kW.",
+            "Hacen falta 35 inversores de 1.000 kW.",
             "Relación paneles / inversores (DC/AC): 1.500,5 ÷ 2.000 = 0,75. Lo normal es entre 1 y 1,3.",
         ]
 
@@ -157,8 +165,7 @@ class TestOcupacionTerreno:
         # 3.536 ÷ 3,1064 = 1.138,3 → 1.138 paneles pegados
         assert o.maximo_paneles == 1138
         assert o.mensaje == (
-            "Los 2.084 paneles no entran en el terreno: necesitan 6.474 m² y solo hay 3.536 m² útiles. "
-            "Como máximo entran 1.138 paneles."
+            "No hay espacio suficiente. Los 2.084 paneles necesitan 6.474 m² y el terreno tiene 3.536 m² útiles."
         )
 
     def test_envasur_cabe_y_ocupa_el_89_por_ciento(self):

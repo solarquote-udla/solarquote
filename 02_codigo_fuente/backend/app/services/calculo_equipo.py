@@ -51,6 +51,11 @@ def numero_corto(valor: float, decimales: int) -> str:
     return texto
 
 
+def _inversores(n: int) -> str:
+    """"4 inversores" o "1 inversor", como el título del Paso 2."""
+    return f"{n} {'inversor' if n == 1 else 'inversores'}"
+
+
 def paneles_para_potencia(potencia_kwp: float, potencia_panel_wp: float) -> int:
     """Paneles necesarios para una potencia: kWp × 1000 ÷ Wp, hacia arriba."""
     return math.ceil(potencia_kwp * 1000 / potencia_panel_wp - _EPSILON)
@@ -219,10 +224,15 @@ def analizar_inversores(
     mensajes: list[str] = []
     faltan_entradas = admitidos is not None and paneles > admitidos
     iguales = all(i.potencia_kw == modelo.potencia_kw for i in inversores)
+    kw = f"{numero_corto(modelo.potencia_kw, 1)} kW"
     if estado == "recorte" or faltan_entradas:
-        mensajes.append(f"Faltan inversores: se necesitan {sugeridos} de {numero_corto(modelo.potencia_kw, 1)} kW.")
+        mensajes.append(f"Hacen falta {_inversores(sugeridos)} de {kw}.")
     elif iguales and sugeridos < len(inversores):
-        mensajes.append(f"Sobran inversores: bastan {sugeridos} de {numero_corto(modelo.potencia_kw, 1)} kW.")
+        mensajes.append(f"Con {_inversores(sugeridos)} de {kw} es suficiente.")
+    elif estado == "reserva":
+        n = len(inversores)
+        sujeto = "El inversor cubre" if n == 1 else f"Los {n} inversores cubren"
+        mensajes.append(f"{sujeto} la potencia, pero {'le' if n == 1 else 'les'} sobra capacidad.")
     if estado != "normal":
         mensajes.append(
             f"Relación paneles / inversores (DC/AC): {numero_corto(potencia_dc, 1)} ÷ "
@@ -276,8 +286,8 @@ def ocupacion_terreno(paneles: int, largo_mm: float, ancho_mm: float, area_terre
     mensaje = None
     if not cabe:
         mensaje = (
-            f"Los {numero_es(paneles)} paneles no entran en el terreno: necesitan {numero_es(area_paneles)} m² y "
-            f"solo hay {numero_es(area_terreno_m2)} m² útiles. Como máximo entran {numero_es(maximo)} paneles."
+            f"No hay espacio suficiente. Los {numero_es(paneles)} paneles necesitan {numero_es(area_paneles)} m² y "
+            f"el terreno tiene {numero_es(area_terreno_m2)} m² útiles."
         )
     return Ocupacion(
         paneles=paneles,

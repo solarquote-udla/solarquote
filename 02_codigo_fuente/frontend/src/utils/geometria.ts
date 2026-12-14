@@ -116,8 +116,7 @@ export function formatearMetros(valor: number): string {
   return `${numero.format(valor)} m`;
 }
 
-/** Metros cuadrados con su equivalente en hectáreas, que es como habla HEXtructure. */
+/** Área en metros cuadrados. Sin hectáreas (revisión del 14 de diciembre): se veía como ruido en cada paso. */
 export function formatearArea(m2: number): string {
-  const hectareas = new Intl.NumberFormat("es-EC", { maximumFractionDigits: 3 }).format(m2 / 10_000);
-  return `${numero.format(m2)} m² · ${hectareas} ha`;
+  return `${numero.format(m2)} m²`;
 }

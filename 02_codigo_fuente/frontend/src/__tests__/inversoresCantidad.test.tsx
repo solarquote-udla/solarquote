@@ -64,7 +64,7 @@ describe("Paso 2: la cantidad de inversores sale sola", () => {
     elegir(1, "1");
     // 1.092 ÷ (300 × 1,3) = 2,8 → 3
     expect(tarjetas()).toHaveLength(3);
-    expect(resumen()).toContain("Los inversores alcanzan");
+    expect(resumen()).toContain("Los 3 inversores cubren la potencia de los paneles.");
     expect(resumen()).toContain("Inversores: 3 × 300 kW = 900 kW");
     expect(resumen()).toContain("1.092 ÷ 900 = 1,21");
     expect(screen.queryByText(/^Usar \d+ inversores$/)).toBeNull();
@@ -72,7 +72,7 @@ describe("Paso 2: la cantidad de inversores sale sola", () => {
     elegir(1, "2");
     // 1.092 ÷ (460 × 1,3) = 1,83 → 2
     expect(tarjetas()).toHaveLength(2);
-    expect(resumen()).toContain("Los inversores alcanzan");
+    expect(resumen()).toContain("Los 2 inversores cubren la potencia de los paneles.");
     expect(resumen()).toContain("Inversores: 2 × 460 kW = 920 kW");
     expect(resumen()).toContain("1.092 ÷ 920 = 1,19");
     expect(screen.getByText(/^Relación paneles/).getAttribute("data-fuera-de-rango")).toBeNull();
@@ -107,11 +107,11 @@ describe("Paso 2: la cantidad de inversores sale sola", () => {
     llenarPanel();
     elegir(1, "2");
     expect(tarjetas()).toHaveLength(2);
-    expect(screen.getByText(/^La cantidad sale de la potencia objetivo/)).toBeTruthy();
+    // Sin el texto que explicaba la cantidad (revisión del 14 de diciembre)
+    expect(screen.queryByText(/^La cantidad sale de la potencia objetivo/)).toBeNull();
 
     fireEvent.click(screen.getByText("+ Agregar"));
     expect(tarjetas()).toHaveLength(3);
-    expect(screen.queryByText(/^La cantidad sale de la potencia objetivo/)).toBeNull();
     elegir(1, "1");
     expect(tarjetas()).toHaveLength(3);
   });
@@ -128,7 +128,7 @@ describe("Paso 2: la cantidad de inversores sale sola", () => {
     } as never);
     await paso2();
     // 1.092 ÷ 1.380 = 0,79: con 2 de 460 kW basta
-    expect(resumen()).toContain("Sobran inversores: bastan 2 de 460 kW");
+    expect(resumen()).toContain("Con 2 inversores de 460 kW es suficiente.");
     expect(screen.getByText(/^Relación paneles/).className).toContain("text-red-700");
     // Al abrir un proyecto guardado no se cambia nada solo
     expect(tarjetas()).toHaveLength(3);
