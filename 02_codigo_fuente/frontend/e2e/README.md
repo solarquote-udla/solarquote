@@ -26,8 +26,10 @@ porque necesita fotos reales (SQ-196 y SQ-201) y la clave de Anthropic.
 No corren en el CI porque necesitan todo el sistema. Se corren a mano en
 cada corte y los resultados se guardan en `03_pruebas/reportes/`.
 
-Cada corrida crea un cliente, un proyecto y una cotización nuevos con
-"E2E" en el nombre. No las corras contra la base de producción.
+Se corren en el ambiente controlado: el sistema completo en local con
+una base propia. Cada corrida crea un cliente, un proyecto y una
+cotización nuevos con "E2E" en el nombre, y consume un número de
+proforma. No las corras contra producción.
 
 ## Cómo correrlas
 
@@ -40,8 +42,8 @@ npx playwright install chromium
 E2E_EMAIL=gerente@ejemplo.com E2E_PASSWORD='la-clave' npm run e2e
 ```
 
-Contra un ambiente desplegado (por ejemplo, una preview de Vercel con su
-backend de pruebas):
+Contra un ambiente desplegado que tenga su propia base de pruebas (hoy no
+hay ninguno):
 
 ```bash
 E2E_BASE_URL=https://la-preview.vercel.app E2E_EMAIL=gerente@ejemplo.com E2E_PASSWORD='la-clave' npm run e2e

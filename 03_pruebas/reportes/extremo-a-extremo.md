@@ -5,6 +5,14 @@ la forma de correrlas están en
 [`02_codigo_fuente/frontend/e2e/`](../../02_codigo_fuente/frontend/e2e/README.md).
 Cada corrida se registra aquí, de la más reciente a la más antigua.
 
+## Dónde se corren
+
+En el ambiente controlado: el sistema completo levantado en local, con una
+base de PostgreSQL propia de la prueba. Es el ambiente que define el
+alcance para las pruebas. No hay una preview con base de pruebas, y las
+pruebas no se corren contra producción: cada corrida crea un cliente, un
+proyecto y una cotización, y consume un número de proforma.
+
 ## Caso de prueba
 
 Planta de Envasur (proforma CT203A de HEXtructure):
@@ -37,7 +45,11 @@ calc-service):
 En la proforma real SOP_V y SOP_V_E van en 695 y 349: Santiago pasó un
 soporte de intermedio a extremo a mano. La suma (1.044) es la misma.
 
-## Corrida 2: 13 de diciembre de 2026, ambiente desplegado
+## Corrida 2: 13 de diciembre de 2026, producción (excepción)
+
+Se corrió una sola vez contra producción para comprobar el sistema
+desplegado. No se repite ahí: las siguientes corridas van en el ambiente
+controlado.
 
 | Dato | Valor |
 |---|---|
@@ -60,16 +72,16 @@ Capturas en
 En `06-cotizacion.png` la planta todavía estaba cargando. Desde esta corrida
 la prueba espera al plano antes de tomar la captura.
 
-Esta corrida deja datos de prueba en esa base: el cliente y el proyecto
-"Envasur E2E 202612140235" y la cotización CT-029-2026, ya instalada. La
-numeración de proformas siguió en esa base: la siguiente real será la
-CT-030-2026, salvo que la producción arranque con la base limpia de SQ-198.
+Esta corrida dejó datos de prueba en producción: el cliente y el proyecto
+"Envasur E2E 202612140235" y la cotización CT-029-2026, ya instalada, y la
+numeración de proformas avanzó. Esa base se limpia antes de usarla con
+HEXtructure (SQ-198).
 
 Se confirman las observaciones 3 y 5 de la corrida 1. En el detalle de la
 cotización, los precios salen en formato de EE. UU. ($6,612.00) y el precio
 por Wp en el de Ecuador ($ 0,0333). LOG sigue en despacho y recepción.
 
-## Corrida 1: 13 de diciembre de 2026, local
+## Corrida 1: 13 de diciembre de 2026, ambiente controlado
 
 | Dato | Valor |
 |---|---|
@@ -104,8 +116,8 @@ Capturas en
 
 ### Observaciones
 
-Ninguna detiene el flujo. Cada una va en su propia rama si se decide
-corregirla.
+Ninguna detiene el flujo. Las 2, 3 y 4 se corrigen en el PR del Paso 3
+del Desarrollador 1. La 5 la revisa el Desarrollador 2 con Santiago.
 
 | # | Pantalla | Observación | Severidad |
 |---|---|---|---|
