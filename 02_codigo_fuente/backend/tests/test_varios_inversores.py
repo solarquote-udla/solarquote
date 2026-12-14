@@ -142,8 +142,10 @@ def test_analisis_de_inversores_con_potencia_objetivo(api, h, pid):
     assert analisis["paneles_admitidos"] == 420
     assert analisis["sugeridos"] == 3
     advertencias = respuesta["calculos"]["advertencias"]
-    assert any("recortarían la producción" in a for a in advertencias)
-    assert any("faltan entradas" in a for a in advertencias)
+    assert advertencias == [
+        "Faltan inversores: se necesitan 3 de 250 kW.",
+        "Relación paneles / inversores (DC/AC): 500,5 ÷ 250 = 2. Lo normal es entre 1 y 1,3.",
+    ]
 
     # El terreno de 100 × 60 m: 863 paneles de 2,583 m² ocupan 2.229 m², el 37 %
     ocupacion = respuesta["calculos"]["ocupacion"]
@@ -167,7 +169,9 @@ def test_mas_potencia_en_inversores_es_reserva(api, h, pid):
     """Lenin: más kW en inversores que kWp en paneles no es un error, es reserva para ampliaciones."""
     respuesta = guardar(api, h, pid, equipo(inversor(300), inversor(300), objetivo=500))
     assert respuesta["calculos"]["inversores"]["estado"] == "reserva"
-    assert any("queda reserva para ampliaciones" in a for a in respuesta["calculos"]["advertencias"])
+    assert "Relación paneles / inversores (DC/AC): 500,5 ÷ 600 = 0,83. Lo normal es entre 1 y 1,3." in (
+        respuesta["calculos"]["advertencias"]
+    )
 
 
 def test_angulo_de_montaje_por_defecto_es_el_de_la_estructura(api, h, pid):

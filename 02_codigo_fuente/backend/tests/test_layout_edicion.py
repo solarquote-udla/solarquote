@@ -136,7 +136,7 @@ def test_bloques_que_se_tocan_no_se_superponen():
 def test_pasillo_angosto_solo_advierte():
     advertencias = validar_bloques(TERRENO, [], [_bloque(0, 0), _bloque(LARGO + 1, 0)], 2.0)
     assert advertencias == [
-        "1 par(es) de bloques quedan a menos de 2 m, el pasillo configurado. "
+        "1 par de bloques queda a menos de 2 m, el pasillo configurado. "
         "Se puede construir, pero dificulta el mantenimiento."
     ]
 

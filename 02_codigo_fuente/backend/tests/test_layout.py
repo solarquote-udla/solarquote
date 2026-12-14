@@ -455,7 +455,7 @@ def test_capacidad_que_no_cabe_devuelve_la_maxima():
     )
     assert not r.capacidad.cabe
     assert r.total_paneles == 1764  # no bloquea: entrega el máximo
-    assert any("no cabe" in a for a in r.advertencias)
+    assert any(a.startswith("Los 5.000 kWp pedidos no entran en el terreno. Con estos datos, lo máximo es ") for a in r.advertencias)
 
 
 # Configuración eléctrica
