@@ -215,7 +215,7 @@ def analizar_inversores(
         )
     elif estado == "recorte":
         mensajes.append(
-            f"Los paneles producen {numero_es(potencia_dc, 1)} kWp y los inversores solo reciben "
+            f"Los paneles producen {numero_es(potencia_dc, 1)} kWp y los inversores entregan como máximo "
             f"{numero_es(potencia_ac)} kW (relación DC/AC {numero_es(relacion, 2)}, lo normal es hasta "
             f"{numero_es(relacion_maxima, 1)}). En las horas de más sol los inversores recortarían la "
             f"producción. Con el modelo del inversor 1 se sugieren {sugeridos}."
