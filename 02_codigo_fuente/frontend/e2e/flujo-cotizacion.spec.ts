@@ -242,7 +242,6 @@ test("Personal de Producción: despacho completo y recepción con faltantes", as
   await test.step("El Gerente emite una cotización nueva", async () => {
     await iniciarSesion(page);
     ({ numero, id } = await emitirCotizacion(page, info, false));
-    page.once("dialog", (dialogo) => void dialogo.accept());
     await page.getByRole("button", { name: "Salir" }).click();
     await expect(page).toHaveURL(/\/login/);
   });
@@ -256,7 +255,7 @@ test("Personal de Producción: despacho completo y recepción con faltantes", as
       await expect(menu.getByRole("link", { name: opcion })).toHaveCount(0);
     }
     await capturar(page, info, "13-produccion-menu");
-    for (const ruta of ["/generar", `/cotizaciones/${id}`, "/usuarios"]) {
+    for (const ruta of ["/generar", `/cotizaciones/${id}`, "/seguridad/usuarios"]) {
       await page.goto(ruta);
       await expect(page).toHaveURL(/\/sin-permisos$/);
     }
