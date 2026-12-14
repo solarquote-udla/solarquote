@@ -567,17 +567,17 @@ export function LayoutPage() {
                 <table className="mt-3 w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-acero-400">
-                      <th className="pb-2 font-medium">Tipo</th>
-                      <th className="pb-2 font-medium">L × A</th>
-                      <th className="pb-2 text-right font-medium">Paneles por bloque</th>
-                      <th className="pb-2 text-right font-medium">Bloques iguales</th>
+                      <th className="pb-2 pr-3 font-medium">Tipo</th>
+                      <th className="whitespace-nowrap pb-2 pr-3 font-medium">L × A</th>
+                      <th className="pb-2 pr-3 text-right font-medium">Paneles por bloque</th>
+                      <th className="pb-2 pr-3 text-right font-medium">Bloques iguales</th>
                       <th className="pb-2 text-right font-medium">Compacto</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-acero-100">
                     {layout.tipos.map((t) => (
                       <tr key={t.tipo}>
-                        <td className="py-1.5">
+                        <td className="py-1.5 pr-3">
                           <span
                             className={[
                               "inline-block min-w-6 rounded px-1.5 text-center text-xs font-semibold",
@@ -587,11 +587,11 @@ export function LayoutPage() {
                             {t.tipo}
                           </span>
                         </td>
-                        <td className="py-1.5 text-acero-700">
+                        <td className="whitespace-nowrap py-1.5 pr-3 text-acero-700">
                           {t.paneles_largo} × {t.paneles_ancho}
                         </td>
-                        <td className="py-1.5 text-right text-acero-700">{numero(t.paneles_largo * t.paneles_ancho, 0)}</td>
-                        <td className="py-1.5 text-right font-medium text-acero-800">{t.repeticiones}</td>
+                        <td className="py-1.5 pr-3 text-right text-acero-700">{numero(t.paneles_largo * t.paneles_ancho, 0)}</td>
+                        <td className="py-1.5 pr-3 text-right font-medium text-acero-800">{t.repeticiones}</td>
                         <td className="py-1.5 text-right text-acero-600">{t.en_proporcion ? "Sí" : "No"}</td>
                       </tr>
                     ))}
