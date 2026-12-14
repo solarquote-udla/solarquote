@@ -196,8 +196,8 @@ backend por la red interna, protegido además por `CALC_SERVICE_SECRET`
 
 Lee los bocetos del cliente. Los DXF se procesan directo de la geometría,
 sin IA. Los PDF se intentan igual, por geometría (`pdf_vectorial.py`);
-solo si el PDF no trae los paneles dibujados como vectores (escaneo,
-plano girado) se envía a la API de Claude (Anthropic), igual que las
+solo si el PDF no trae los paneles dibujados como vectores (escaneo)
+se envía a la API de Claude (Anthropic), igual que las
 imágenes (PNG/JPG), que siempre van por ahí. Sin clave de Anthropic el
 servicio arranca igual: los DXF y los PDF con geometría funcionan; los
 PDF sin geometría y las imágenes responden 503 con un mensaje claro.

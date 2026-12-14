@@ -3,7 +3,8 @@ Lectura de PDF de CAD por geometría (app/services/pdf_vectorial.py), sin IA.
 
 PDF vectoriales generados en la prueba con medidas conocidas: rectángulos
 con el operador `re` y polilíneas cerradas con remates, las dos formas en
-que AutoCAD los exporta.
+que AutoCAD los exporta. También planos con el dibujo girado y páginas
+con /Rotate (SQ-197).
 """
 
 import io
@@ -13,7 +14,7 @@ from PIL import Image
 
 from app.services import ia, lectura
 from app.services.pdf_vectorial import interpretar_pdf_vectorial
-from tests.fabricas_pdf import crear_pdf, pagina
+from tests.fabricas_pdf import crear_pdf, crear_pdf_rotado, pagina, pagina_girada
 
 
 def _tipos(resultado):
@@ -80,3 +81,58 @@ def test_un_pdf_sin_geometria_pasa_a_la_ia(monkeypatch):
     Image.new("RGB", (842, 1191), "white").save(buffer, format="PDF")
     assert lectura.interpretar_boceto(buffer.getvalue(), "pdf") == "ia"
     assert llamadas == ["pdf"]
+
+
+def _bloques_girados(grados: float, segundo_giro: float | None = None) -> list[tuple[float, float, int, int, float]]:
+    """Cuatro bloques de 6 × 28 y dos de 4 × 28, como en San Pablo, todos con el mismo giro salvo que se indique otro."""
+    otro = grados if segundo_giro is None else segundo_giro
+    bloques = [(200 + c * 160, 200 + f * 160, 6, 28, grados) for c in range(2) for f in range(2)]
+    bloques += [(200 + c * 160, 600, 4, 28, otro) for c in range(2)]
+    return bloques
+
+
+@pytest.mark.parametrize("como", ["polilinea", "lineas"])
+@pytest.mark.parametrize(
+    "grados, orientacion",
+    [(2, "vertical"), (30, "vertical"), (63.8, "horizontal"), (120, "horizontal")],
+)
+def test_plano_girado_se_lee_por_geometria(grados, orientacion, como):
+    """Antes, con el dibujo girado aunque sea 2°, no se encontraban los paneles y el plano iba a la IA."""
+    r = interpretar_pdf_vectorial(crear_pdf(pagina_girada(_bloques_girados(grados), como)))
+    assert r is not None and r.metodo == "pdf"
+    assert _tipos(r) == [(4, 28, 2, orientacion), (6, 28, 4, orientacion)]
+
+
+def test_bloques_con_giros_un_poco_distintos():
+    """Como Ecuahielos: unos bloques a 63,8° y otros a 65°. Se cuentan todos."""
+    r = interpretar_pdf_vectorial(crear_pdf(pagina_girada(_bloques_girados(63.8, segundo_giro=65))))
+    assert _tipos(r) == [(4, 28, 2, "horizontal"), (6, 28, 4, "horizontal")]
+
+
+def test_texto_girado_no_se_confunde_con_paneles():
+    """Tramos sueltos con otro giro (rótulos, cotas) no agregan paneles ni avisos."""
+    rotulos = "".join(f"{100 + i * 7:.2f} 1100 m {103 + i * 7:.2f} 1105 l S\n" for i in range(40))
+    r = interpretar_pdf_vectorial(crear_pdf(pagina_girada(_bloques_girados(30)) + rotulos))
+    assert _tipos(r) == [(4, 28, 2, "vertical"), (6, 28, 4, "vertical")]
+    assert not any("rectángulos" in a for a in r.advertencias)
+
+
+@pytest.mark.parametrize("rotacion", [90, 180, 270])
+def test_pagina_con_rotate_da_los_mismos_bloques(rotacion):
+    """
+    Con /Rotate el visor muestra la hoja girada. L, A y B no cambian; la
+    orientación se lee como se ve la hoja en pantalla.
+    """
+    contenido = pagina([(100, 100 + f * 100, 6, 28) for f in range(3)])
+    r = interpretar_pdf_vectorial(crear_pdf_rotado(contenido, rotacion))
+    esperada = "vertical" if rotacion == 180 else "horizontal"
+    assert _tipos(r) == [(6, 28, 3, esperada)]
+
+
+def test_un_plano_girado_no_llama_a_la_ia(monkeypatch):
+    def prohibido(*a, **k):
+        raise AssertionError("no debía llamar a la API de Claude")
+
+    monkeypatch.setattr(ia.httpx, "post", prohibido)
+    r = lectura.interpretar_boceto(crear_pdf(pagina_girada(_bloques_girados(30))), "pdf")
+    assert r.metodo == "pdf"

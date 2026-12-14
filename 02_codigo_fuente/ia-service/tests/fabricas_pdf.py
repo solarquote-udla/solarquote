@@ -1,5 +1,7 @@
 """PDF vectoriales sintéticos para las pruebas (como los que exporta AutoCAD), con medidas conocidas."""
 
+import math
+
 # Panel en puntos PDF, con la misma proporción que en el boceto real (≈ 6,36 × 3,0)
 LARGO, CORTO = 6.36, 3.0
 HUECO = 0.12
@@ -53,3 +55,33 @@ def pagina(bloques: list[tuple[float, float, int, int]], como: str = "re", largo
 
 def crear_pdf(*paginas: str) -> bytes:
     return _pdf(list(paginas))
+
+
+def pagina_girada(bloques: list[tuple[float, float, int, int, float]], como: str = "polilinea") -> str:
+    """
+    Como `pagina`, pero cada bloque (x0, y0, L, A, grados) girado alrededor de
+    su esquina. Las coordenadas van redondeadas a dos decimales, como en el
+    PDF que exporta AutoCAD.
+    """
+    trazos = ["0.58 0.58 0.6 RG 0.72 w\n", "1 0 0 RG 50 50 700 1000 re S 0.58 0.58 0.6 RG\n"]
+    for x0, y0, L, A, grados in bloques:
+        c, s = math.cos(math.radians(grados)), math.sin(math.radians(grados))
+
+        def punto(u: float, v: float) -> str:
+            return f"{x0 + u * c - v * s:.2f} {y0 + u * s + v * c:.2f}"
+
+        for i in range(L):
+            for j in range(A):
+                u, v = i * (LARGO + HUECO), j * (CORTO + HUECO)
+                esquinas = [punto(u, v), punto(u + LARGO, v), punto(u + LARGO, v + CORTO), punto(u, v + CORTO)]
+                if como == "lineas":
+                    lados = zip(esquinas, esquinas[1:] + esquinas[:1])
+                    trazos += [f"{a} m {b} l S\n" for a, b in lados]
+                else:
+                    trazos.append(f"{esquinas[0]} m {esquinas[1]} l {esquinas[2]} l {esquinas[3]} l h S\n")
+    return "".join(trazos)
+
+
+def crear_pdf_rotado(contenido: str, rotacion: int) -> bytes:
+    """Una página con /Rotate: el visor la muestra girada, el dibujo queda igual."""
+    return crear_pdf(contenido).replace(b"/Type /Page /Parent", f"/Type /Page /Rotate {rotacion} /Parent".encode())
