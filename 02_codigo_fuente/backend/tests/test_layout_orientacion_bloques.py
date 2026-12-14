@@ -282,7 +282,7 @@ def test_si_alineado_no_entra_nada_se_usa_el_norte_y_se_avisa(monkeypatch):
         rectangulo(100, 60), [], PANEL_PLANO, ParametrosLayout(paneles_ancho=24), orientacion_norte=0, orientacion_bloques="terreno"
     )
     assert r.orientacion_bloques == "norte"
-    assert any("así no entra ningún bloque: se usó el norte" in a for a in r.advertencias)
+    assert any("así no entra ningún bloque. Se alinearon con el norte." in a for a in r.advertencias)
 
 
 def test_se_guarda_la_orientacion_que_se_uso(api, proyecto, monkeypatch):
