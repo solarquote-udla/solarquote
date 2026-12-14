@@ -1,0 +1,91 @@
+# Pruebas de extremo a extremo (SQ-137)
+
+Recorrido completo del usuario en el navegador con Playwright. El código y
+la forma de correrlas están en
+[`02_codigo_fuente/frontend/e2e/`](../../02_codigo_fuente/frontend/e2e/README.md).
+Cada corrida se registra aquí, de la más reciente a la más antigua.
+
+## Caso de prueba
+
+Planta de Envasur (proforma CT203A de HEXtructure):
+
+| Dato | Valor |
+|---|---|
+| Terreno | Puntos P7, P8, P6 y P5 del plano 1899-ARQ-PL-001: (0, 0), (29, −26), (122, 100), (92, 122). Área de 5.878 m² |
+| Potencia objetivo | 1.209,6 kWp |
+| Panel | Trina Solar Vertex N 720 Wp (2.384 × 1.303 mm) |
+| Inversores | 4 × Huawei SUN2000-330KTL-H1 de 300 kW |
+| Bloques | L = 10, A = 28 a mano, pasillos de 1,5 m |
+| Resultado esperado | 6 bloques de 10 × 28, 1.680 paneles, 1.209,6 kWp |
+
+Cantidades que se comprueban en la cotización (fórmula f(L, A, B) de
+calc-service):
+
+| Material | Cantidad |
+|---|---|
+| VAR1650 | 870 |
+| VAR1350 | 1.044 |
+| HEX_V18MM | 1.914 |
+| SOP_A | 870 |
+| SOP_V | 696 |
+| SOP_V_E | 348 |
+| ANT_B | 1.740 |
+| ANT_VAR | 1.740 |
+| CLAMP_F | 240 |
+| CLAMP_I | 3.240 |
+
+En la proforma real SOP_V y SOP_V_E van en 695 y 349: Santiago pasó un
+soporte de intermedio a extremo a mano. La suma (1.044) es la misma.
+
+## Corrida 1: 14 de diciembre de 2026
+
+| Dato | Valor |
+|---|---|
+| Versión | `develop` en `eafda3e` (tras el PR #153) |
+| Ambiente | Local: frontend con Vite, backend y calc-service con uvicorn, PostgreSQL 16 con las migraciones al día |
+| Navegador | Chromium 1243 (Playwright 1.63.0), 1440 px de ancho, zona horaria America/Guayaquil |
+| Usuario | Gerente General creado para la prueba |
+| Resultado | **2 de 2 pruebas aprobadas**, 15,4 s en total |
+
+### Del cliente a la proforma (7,8 s)
+
+| Paso | Qué se comprueba | Resultado | Captura |
+|---|---|---|---|
+| Paso 1 | Cliente nuevo desde el asistente, ubicación por coordenadas, terreno por coordenadas con área de 5.878 m² | Aprobado | 01-terreno.png |
+| Paso 2 | Panel de 720 W del catálogo, inversor de 300 kW; la cantidad sale sola: 4 inversores | Aprobado | 02-equipo.png |
+| Paso 3 | L = 10, A = 28 a mano, pasillos de 1,5 m: 6 bloques compactos de 10 × 28, 1.680 paneles, 1.209,6 kWp | Aprobado | 03-layout-mapa.png, 04-layout-plano.png |
+| Confirmación | El resumen muestra el bloque 10 × 28 × 6 compacto y los 4 inversores | Aprobado | 05-confirmacion.png |
+| Cotización | Número de proforma CT-NNN-AAAA, ítem 10 × 28 × 6 y las 10 cantidades de la tabla | Aprobado | 06-cotizacion.png |
+| Proforma | Descarga en Word y en Excel con el número de proforma en el nombre | Aprobado | (no se suben: `.docx` y `.xlsx` están excluidos de git) |
+
+### Despacho, recepción y seguimiento (7,6 s)
+
+| Paso | Qué se comprueba | Resultado | Captura |
+|---|---|---|---|
+| Despacho | La cotización aparece en la lista; las cantidades a despachar vienen de la cotización; VAR1350 sale con 1.043 y la justificación | Aprobado | 08-despacho.png |
+| Reporte de despacho | VAR1350 queda con 1.043 despachadas y diferencia −1 | Aprobado | 09-reporte-despacho.png |
+| Recepción | Los 11 materiales marcados como recibidos, quién recibe y una foto de evidencia | Aprobado | 10-recepcion.png, 11-reporte-recepcion.png |
+| Seguimiento | La propuesta pasa por Cotizada, Despachada, Recibida e Instalada | Aprobado | 12-seguimiento-instalada.png |
+
+Capturas en
+[`05_evidencias/capturas/sprint-07/e2e/`](../../05_evidencias/capturas/sprint-07/e2e/).
+
+### Observaciones
+
+Ninguna detiene el flujo. Cada una va en su propia rama si se decide
+corregirla.
+
+| # | Pantalla | Observación | Severidad |
+|---|---|---|---|
+| 1 | Paso 3 y confirmación (Mapa y Plano) | En Envasur el bloque de la esquina inferior izquierda queda cortado por el borde del dibujo y por la leyenda | Baja |
+| 2 | Paso 3, tabla de bloques | Los encabezados "Tipo" y "L × A" se pegan ("TipoL × A"), y "Bloques iguales" con "Compacto" | Baja |
+| 3 | Detalle de la cotización | Los precios salen en formato de EE. UU. ($6,264.00) y las cantidades sin separador de miles (1044); en el resto del sistema y en la proforma va el formato de Ecuador ($ 6.264,00 y 1.044) | Baja |
+| 4 | Detalle de la cotización, "Planta del proyecto" | Dice "1680 (1.209,6 kWp)": el número de paneles sin separador de miles | Baja |
+| 5 | Despacho y recepción | La logística (LOG) aparece como un material más para despachar y recibir, con cantidad 1 | Media: confirmar con Santiago si se quita de la validación |
+
+### Lo que falta para cerrar SQ-137
+
+- Correr las mismas pruebas contra el ambiente desplegado (criterio de la
+  historia), con un usuario y una base que no sean los de producción.
+- El conteo de varillas por IA no entra en esta prueba: se mide con fotos
+  reales en SQ-196 y SQ-201.
