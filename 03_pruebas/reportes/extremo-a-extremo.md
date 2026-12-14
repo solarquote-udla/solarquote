@@ -47,6 +47,49 @@ calc-service):
 En la proforma real de referencia SOP_V y SOP_V_E van en 695 y 349: Santiago pasó un
 soporte de intermedio a extremo a mano. La suma (1.044) es la misma.
 
+## Corrida 3: 14 de diciembre de 2026, ambiente controlado
+
+Comprueba que las observaciones 1 a 4 de la corrida 1 quedaron corregidas
+en `develop`.
+
+| Dato | Valor |
+|---|---|
+| Versión | `develop` en `b82daf3` (tras los PR #157, #159 y #160) |
+| Ambiente | Local: frontend con Vite, backend, calc-service e ia-service con uvicorn, PostgreSQL 16 nueva con las migraciones al día |
+| Navegador | Chromium 1243 (Playwright 1.63.0), 1440 px de ancho, zona horaria America/Guayaquil |
+| Usuario | Gerente General creado para la prueba |
+| Resultado | **2 de 2 pruebas aprobadas**, 14,2 s en total |
+
+| Prueba | Duración | Resultado |
+|---|---|---|
+| Del cliente a la proforma | 6,9 s | Aprobada: 1.680 paneles, 1.209,6 kWp, las 10 cantidades de la tabla y la proforma en Word y Excel |
+| Despacho, recepción y seguimiento | 6,8 s | Aprobada: VAR1350 con 1.043 y diferencia −1, recepción con foto y la propuesta en "Instalada" |
+
+El primer intento falló en la cotización: la prueba esperaba "1044" y la
+pantalla ya muestra "1.044". Es la observación 3 corregida, así que se
+ajustó la prueba para comparar con el formato de Ecuador.
+
+Estado de las observaciones de la corrida 1:
+
+| # | Estado en la corrida 3 | Captura |
+|---|---|---|
+| 1 | Corregida: los 6 bloques se ven completos y la leyenda va debajo del dibujo | 03-layout-mapa.png, 04-layout-plano.png |
+| 2 | Corregida: "Tipo", "L × A", "Paneles por bloque", "Bloques iguales" y "Compacto" se leen separados | 04-layout-plano.png |
+| 3 | Corregida: precios como "$ 6.264,00" y cantidades como "1.044" en el detalle de la cotización | 06-cotizacion.png |
+| 4 | Corregida: "1.680 (1.209,6 kWp)" en la planta del proyecto | 06-cotizacion.png |
+| 5 | Sigue igual: LOG aparece en despacho y recepción. Pendiente con Santiago | 08-despacho.png, 10-recepcion.png |
+
+Observaciones nuevas:
+
+| # | Pantalla | Observación | Severidad | Estado |
+|---|---|---|---|---|
+| 6 | Seguimiento, reportes de despacho y de recepción | Las cantidades salen sin separador de miles (1740, 3240, 1044), mientras que el detalle de la cotización ya muestra 1.740 | Baja | Corregida en la rama `fix/SQ-138-formato-seguimiento` |
+| 7 | Detalle de la cotización, totales | Dice "IVA (15.00%)", con punto decimal | Baja | Corregida en la rama `fix/SQ-138-formato-seguimiento` |
+
+Las capturas de
+[`05_evidencias/capturas/sprint-07/e2e/`](../../05_evidencias/capturas/sprint-07/e2e/)
+son ahora las de esta corrida.
+
 ## Corrida 2: 13 de diciembre de 2026, producción (excepción)
 
 Se corrió una sola vez contra producción para comprobar el sistema
@@ -113,10 +156,7 @@ por Wp en el de Ecuador ($ 0,0333). LOG sigue en despacho y recepción.
 | Recepción | Los 11 materiales marcados como recibidos, quién recibe y una foto de evidencia | Aprobado | 10-recepcion.png, 11-reporte-recepcion.png |
 | Seguimiento | La propuesta pasa por Cotizada, Despachada, Recibida e Instalada | Aprobado | 12-seguimiento-instalada.png |
 
-Capturas en
-[`05_evidencias/capturas/sprint-07/e2e/`](../../05_evidencias/capturas/sprint-07/e2e/).
-Son de una repetición en el mismo ambiente, con los nombres del cliente ya
-anonimizados: 2 de 2 aprobadas, 15,5 s.
+Las capturas de esta corrida se reemplazaron por las de la corrida 3.
 
 ### Observaciones
 
