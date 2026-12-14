@@ -218,7 +218,7 @@ export function MaterialesPage() {
         <div>
           <h1 className="text-2xl font-bold text-acero-900">Materiales</h1>
           <p className="mt-1 text-sm text-acero-500">
-            Catálogo usado por el cálculo — RF-09. El código no se puede cambiar una vez creado.
+            Catálogo usado por el cálculo. El código no se puede cambiar una vez creado.
           </p>
         </div>
         <button

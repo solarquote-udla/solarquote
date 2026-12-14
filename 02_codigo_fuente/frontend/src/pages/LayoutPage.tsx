@@ -47,6 +47,7 @@ import {
   type Terreno,
 } from "@/types/api";
 import { aCompacto } from "@/utils/bloque";
+import { formatoCantidad } from "@/utils/dinero";
 
 const CAMPO =
   "w-full rounded-lg border border-acero-300 px-3 py-2 text-sm focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500";
@@ -555,12 +556,9 @@ export function LayoutPage() {
                     <Fila nombre="Máximo que entra" valor={`${numero(capacidad.maxima_kwp, 1)} kWp`} />
                   )}
                   <Fila nombre="Área útil" valor={`${numero(layout.area_util_m2, 2)} m²`} />
-                  <Fila
-                    nombre="Ocupación"
-                    valor={`${numero((100 * layout.area_ocupada_m2) / layout.area_util_m2, 1)} %`}
-                  />
+                  {/* En m² y sin la fórmula debajo (recorrido del 14 de diciembre): el área de los bloques vista desde arriba */}
+                  <Fila nombre="Área ocupada" valor={`${formatoCantidad(layout.area_ocupada_m2)} m²`} />
                 </dl>
-                <p className="mt-2 text-xs text-acero-400">Ocupación = área de los bloques ÷ área útil del terreno.</p>
               </Tarjeta>
 
               <Tarjeta titulo="Bloques">

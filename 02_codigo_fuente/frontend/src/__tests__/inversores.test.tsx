@@ -493,8 +493,11 @@ describe("Paso 3: inversores simples (revisión del 2 de diciembre)", () => {
     // Área útil solo en m², sin hectáreas
     expect(screen.getByText("10.000 m²")).toBeTruthy();
     expect(screen.queryByText(/ha$/)).toBeNull();
-    // 600 m² de bloques en 10.000 m² útiles
-    expect(screen.getByText("6 %")).toBeTruthy();
+    // Área ocupada en m², sin porcentaje ni la fórmula (recorrido del 14 de diciembre)
+    expect(screen.getByText("Área ocupada")).toBeTruthy();
+    expect(screen.getByText("600 m²")).toBeTruthy();
+    expect(screen.queryByText(/%$/)).toBeNull();
+    expect(screen.queryByText(/Ocupación/)).toBeNull();
     // La tabla dice los paneles de cada tipo; sin bloque completo, medidas ni separaciones
     expect(screen.getByText("Paneles por bloque")).toBeTruthy();
     expect(screen.getByText("96")).toBeTruthy();
