@@ -334,7 +334,7 @@ Evidencia: PR #40 y #43.
 | | bcrypt con factor ≥ 10 | `test_rnf`: `test_rnf04_bcrypt_con_factor_de_al_menos_10` (factor 12) | Cumple |
 | | Expiración tras 30 minutos de inactividad | `inactividad.test.tsx` | Cumple desde este corte |
 | **RNF-05** Compatibilidad | Chrome, Firefox, Safari y Edge recientes | Revisión manual en cada navegador, con la [checklist de compatibilidad](../compatibilidad/CHECKLIST-RNF-05.md) | Pendiente de medición |
-| **RNF-06** Fiabilidad | Disponibilidad ≥ 99 %, recuperación ≤ 5 min | Endpoints `/health` probados (`calc: test_health`, `test_cors`, `test_health`: `/health/servicios`); medición con el [procedimiento de disponibilidad](../fiabilidad/RNF-06-DISPONIBILIDAD.md) (UptimeRobot); corte del 13/12 en el [informe de disponibilidad](../reportes/disponibilidad-rnf-06.md): 100 % y 0 caídas, recuperación sin medir | Parcial |
+| **RNF-06** Fiabilidad | Disponibilidad ≥ 99 %, recuperación ≤ 5 min | Endpoints `/health` probados (`calc: test_health`, `test_cors`, `test_health`: `/health/servicios`); medición con el [procedimiento de disponibilidad](../fiabilidad/RNF-06-DISPONIBILIDAD.md) (UptimeRobot); corte del 13/12 en el [informe de disponibilidad](../reportes/disponibilidad-rnf-06.md): la base de datos estuvo caída 46 h (28 al 30/11), 94,2 % | No cumple |
 
 ---
 

@@ -29,7 +29,7 @@ horas. La medición válida empieza en la fecha de la tabla de arriba.
 
 | Fecha | Uptime del período — `/health` | Uptime del período — `/health/db` | Uptime del período — `/health/servicios` | Boceto real cargado (dependiente de Anthropic) | Observaciones |
 |---|---|---|---|---|---|
-| 13/12/2026 | 100 % (10/11 al 13/12) | 100 % (últimos 30 días) | 100 % (últimos 30 días) | No anotado | Primer corte. Solo está la captura de `/health`; faltan las otras dos. `/health/db` dice "Up 13 days": falta confirmar si fue caída o reinicio del monitor. Informe: [disponibilidad-rnf-06.md](../reportes/disponibilidad-rnf-06.md) |
+| 13/12/2026 | 100 % (10/11 al 13/12) | 94,207 % (10/11 al 13/12) | 100 % (10/11 al 13/12) | No anotado | Primer corte. Una caída de `/health/db` del 28 al 30/11 (ver Incidentes). Informe: [disponibilidad-rnf-06.md](../reportes/disponibilidad-rnf-06.md) |
 
 ## Incidentes (si hubo caídas)
 
@@ -38,11 +38,15 @@ correo y en el dashboard de cada monitor.
 
 | Fecha | Monitor (servicio) | Hora de la primera falla | Hora de recuperación | Minutos de caída | ¿≤ 5 min? | Causa |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| 28/11/2026 al 30/11/2026 | SolarQuote - Base de datos (`/health/db`, 503) | Sábado 28/11, 21:10 | Lunes 30/11, 19:06 aprox. | 2.756 | No | Sin confirmar. Probable: cuota de cómputo del plan gratuito de Neon (volvió al empezar diciembre en UTC) |
 
 ## Cálculo de disponibilidad del período
 
+Horario laboral supuesto: lunes a viernes, de 08:00 a 17:00 (RNF-06 no lo
+define).
+
 | Período | Horas de horario laboral | Minutos de caída | Disponibilidad | ¿≥ 99 %? |
 |---|---|---|---|---|
-| 10/11 al 13/12/2026, `/health` | No hace falta: 0 minutos de caída en las 24 horas | 0 | 100 % | Sí |
-| 10/11 al 13/12/2026, `/health/db` y `/health/servicios` | | 0 (según Joseph) | 100 % en los últimos 30 días | Pendiente de captura |
+| 10/11 al 13/12/2026, `/health` | 212,25 | 0 | 100 % | Sí |
+| 10/11 al 13/12/2026, `/health/db` | 212,25 | 540 en horario laboral (2.756 en total) | 95,76 % (94,207 % en 24 h) | No |
+| 10/11 al 13/12/2026, `/health/servicios` | 212,25 | 0 | 100 % | Sí |
