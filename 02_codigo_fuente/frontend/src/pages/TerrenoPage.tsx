@@ -148,7 +148,6 @@ function extension(vertices: Punto[]): { ancho: number; largo: number } | null {
 
 const formatoCoordenada = new Intl.NumberFormat("es-EC", { minimumFractionDigits: 4, maximumFractionDigits: 6 });
 
-const formatoFecha = new Intl.DateTimeFormat("es-EC", { day: "2-digit", month: "2-digit", year: "numeric" });
 
 export function TerrenoPage() {
   const { proyectoId: parametro } = useParams();
@@ -551,7 +550,6 @@ export function TerrenoPage() {
   }
 
   const clienteActual = proyecto?.cliente;
-  const fecha = formatoFecha.format(proyecto ? new Date(proyecto.created_at) : new Date());
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -669,10 +667,6 @@ export function TerrenoPage() {
                   + Nuevo cliente
                 </button>
               )}
-              <label className={ETIQUETA}>
-                Fecha
-                <input className={`mt-1 ${CAMPO}`} value={fecha} disabled />
-              </label>
               <div>
                 <label className={ETIQUETA} htmlFor="direccion-proyecto">
                   Dirección o lugar
@@ -712,7 +706,6 @@ export function TerrenoPage() {
                     ))}
                   </ul>
                 )}
-                <p className="mt-1 text-[11px] text-acero-400">Direcciones: © OpenStreetMap</p>
                 {coordenadas ? (
                   <p className="mt-1 flex items-center justify-between gap-2 text-xs text-acero-500">
                     <span data-testid="coordenadas">

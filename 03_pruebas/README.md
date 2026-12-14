@@ -30,6 +30,7 @@ encontrados por severidad y correcciones aplicadas.
 - [Reporte del Sprint 2](reportes/sprint-02.md)
 - [Reporte del Sprint 3](reportes/sprint-03.md)
 - [Reporte del Sprint 4](reportes/sprint-04.md)
+- [Pruebas de extremo a extremo](reportes/extremo-a-extremo.md)
 
 ### `aceptacion/`
 
@@ -70,8 +71,10 @@ aprobadas. Detalle por requisito en la
 | ia-service | 96 | 94 % |
 | Frontend (interfaz) | 237 | — |
 
-Pendientes: pruebas de extremo a extremo (Sprint 7) y las mediciones de
-RNF-01 con bocetos y fotos de lotes reales, RNF-05 y RNF-06.
+Las pruebas de extremo a extremo (Playwright) se corren a mano en cada
+corte: ver el [registro de corridas](reportes/extremo-a-extremo.md).
+
+Pendientes: las mediciones de RNF-01 con bocetos y fotos de lotes reales, RNF-05 y RNF-06.
 
 ## Ejecución
 
@@ -87,4 +90,7 @@ pytest
 
 cd 02_codigo_fuente/frontend
 npm test
+
+# Extremo a extremo, con el sistema levantado (ver frontend/e2e/README.md)
+E2E_EMAIL=... E2E_PASSWORD=... npm run e2e
 ```

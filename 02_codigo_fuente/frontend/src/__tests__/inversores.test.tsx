@@ -120,7 +120,7 @@ describe("Paso 2: varios inversores", () => {
 
     // 316 kWp ÷ 550 Wp = 575 paneles (316,25 kWp) para 160 kW: relación 1,98; se necesitan 2
     const caja = screen.getByLabelText("Resumen de inversores");
-    expect(caja.textContent).toContain("Faltan inversores: se necesitan 2 de 160 kW");
+    expect(caja.textContent).toContain("Hacen falta 2 inversores de 160 kW.");
     expect(caja.textContent).toContain("Paneles: 316,3 kWp · Inversores: 1 × 160 kW = 160 kW");
     expect(caja.textContent).toContain("Relación paneles / inversores (DC/AC): 316,3 ÷ 160 = 1,98. Lo normal es entre 1 y 1,3.");
     // Solo lo esencial (revisión del 6 de diciembre): sin el motivo, el porqué ni la nota de referencia
@@ -136,7 +136,8 @@ describe("Paso 2: varios inversores", () => {
     expect(screen.queryByText("Usar 2 inversores")).toBeNull();
     // 316,3 kWp para 320 kW: los inversores sobran un poco
     const ahora = screen.getByLabelText("Resumen de inversores");
-    expect(ahora.textContent).toContain("Los inversores alcanzan");
+    // 316,3 ÷ 320 = 0,99: cubren, con capacidad de sobra
+    expect(ahora.textContent).toContain("Los 2 inversores cubren la potencia, pero les sobra capacidad.");
     expect(ahora.textContent).not.toMatch(/Está dentro de lo normal|más capacidad de la necesaria|Es una referencia/);
     // Mitad de los paneles para cada uno
     expect(within(tarjeta(1)).getByText("~288 paneles")).toBeTruthy();
@@ -144,8 +145,8 @@ describe("Paso 2: varios inversores", () => {
 
   it.each([
     // 575 paneles de 2,58 m² ocupan 1.485 m²
-    [2000, "Los 575 paneles entran en el terreno: ocupan 1.485 m² de los 2.000 m² útiles."],
-    [1700, "Los 575 paneles entran en el terreno: ocupan 1.485 m² de los 1.700 m² útiles."],
+    [2000, "Hay espacio suficiente. Los 575 paneles ocupan 1.485 m² y el terreno tiene 2.000 m² útiles."],
+    [1700, "Hay espacio suficiente. Los 575 paneles ocupan 1.485 m² y el terreno tiene 1.700 m² útiles."],
   ])("con %d m² útiles, «Espacio en el terreno» lo dice sin fórmulas ni porcentaje", async (area, texto) => {
     vi.mocked(terreno.obtenerTerreno).mockResolvedValueOnce({
       ...TERRENO(rect(100, 100)),
@@ -170,7 +171,7 @@ describe("Paso 2: varios inversores", () => {
     llenarPanel("330");
     const alerta = within(screen.getByLabelText("Paneles en el terreno")).getByRole("alert");
     expect(alerta.textContent).toBe(
-      "Los 600 paneles no entran en el terreno: necesitan 1.550 m² y solo hay 1.000 m² útiles. Como máximo entran 387 paneles.",
+      "No hay espacio suficiente. Los 600 paneles necesitan 1.550 m² y el terreno tiene 1.000 m² útiles.",
     );
   });
 
@@ -181,9 +182,9 @@ describe("Paso 2: varios inversores", () => {
     llenarPanel("20000");
     llenarInversor(1);
     const caja = screen.getByLabelText("Resumen de inversores");
-    expect(caja.textContent).toContain("Faltan inversores: se necesitan 97 de 160 kW");
+    expect(caja.textContent).toContain("Hacen falta 97 inversores de 160 kW.");
     expect(screen.queryByText(/^Usar \d+ inversores$/)).toBeNull();
-    expect(within(caja).getByText("Son más de 50 inversores, el máximo: usa un modelo de más potencia.")).toBeTruthy();
+    expect(within(caja).getByText("Harían falta más de 50 inversores, que es el máximo. Elige un modelo de más potencia.")).toBeTruthy();
   });
 
   it("el aviso para quitar un inversor se cierra con Escape sin quitarlo", async () => {
@@ -222,7 +223,7 @@ describe("Paso 2: varios inversores", () => {
     expect(vi.mocked(equipo.guardarEquipo).mock.calls[0][1].angulo_montaje).toBe(10);
   });
 
-  it("con los datos eléctricos, dice de dónde salen los paneles por cadena y cuenta las conexiones", async () => {
+  it("con los datos eléctricos, dice de dónde salen los paneles por string y cuenta las conexiones", async () => {
     vi.mocked(equipo.obtenerEquipo).mockResolvedValueOnce({
       ...CONFIG(1),
       inversores: [{ ...INVERSOR, vmax_v: 1100, vmin_v: 200, mppts: 6, strings_por_mppt: 2 }],
@@ -234,13 +235,29 @@ describe("Paso 2: varios inversores", () => {
     // 200 V ÷ 43 V = 4,65 (hacia arriba, 5) y 1.100 V ÷ 52 V = 21,15 (hacia abajo, 21)
     expect(
       await screen.findByText(
-        "Cada cadena lleva de 5 a 21 paneles. Mínimo: 200 V ÷ 43 V = 4,65, hacia arriba. Máximo: 1.100 V ÷ 52 V = 21,15, hacia abajo.",
+        "Cada string lleva de 5 a 21 paneles. Mínimo: 200 V ÷ 43 V = 4,65, hacia arriba. Máximo: 1.100 V ÷ 52 V = 21,15, hacia abajo.",
       ),
     ).toBeTruthy();
     // 316 kWp ÷ 580 Wp = 545 paneles. Por potencia harían falta 2; por conexiones,
     // cada inversor recibe 6 × 2 × 21 = 252 y 545 ÷ 252 = 2,2 → 3: el título dice 3
     const caja = screen.getByLabelText("Resumen de inversores");
-    expect(caja.textContent).toContain("Faltan inversores: se necesitan 3 de 160 kW");
+    expect(caja.textContent).toContain("Hacen falta 3 inversores de 160 kW.");
+  });
+
+  it("un inversor que no sirve para el panel lo dice con el motivo del backend", async () => {
+    vi.mocked(equipo.obtenerEquipo).mockResolvedValueOnce({
+      ...CONFIG(1),
+      calculos: { ...CONFIG(1).calculos, strings: [{ compatible: false, paneles_min: null, paneles_max: null, motivo: "Se necesitan al menos 3 paneles." }] },
+    } as never);
+    paso2();
+    expect(await screen.findByText("No sirve para este panel. Se necesitan al menos 3 paneles.")).toBeTruthy();
+  });
+
+  it("sin inversores con potencia no hay texto de ayuda, y antes de guardar se invita a guardar para ver los strings", async () => {
+    paso2();
+    await screen.findByText("Panel solar");
+    expect(screen.queryByText(/se revisa si los inversores alcanzan/)).toBeNull();
+    expect(screen.getByText("Guarda los datos para ver cuántos paneles se conectan en cada string del inversor.")).toBeTruthy();
   });
 
   it("los datos eléctricos van sin título ni ayuda: salen de la ficha del inversor", async () => {
@@ -361,7 +378,7 @@ describe("Paso 2: varios inversores", () => {
     escribir(camposDe(1)[2], "400");
     expect(relacion().getAttribute("data-fuera-de-rango")).toBe("true");
     expect(relacion().className).toContain("text-red-700");
-    expect(screen.getByLabelText("Resumen de inversores").textContent).toContain("Los inversores alcanzan");
+    expect(screen.getByLabelText("Resumen de inversores").textContent).toContain("El inversor cubre la potencia, pero le sobra capacidad.");
   });
 
   it("la sugerencia sale con el primer inversor que tiene potencia, aunque otro esté en blanco", async () => {
@@ -505,7 +522,7 @@ describe("Paso 3: inversores simples (revisión del 2 de diciembre)", () => {
   it("el plano pinta cada bloque con el color de su inversor y la leyenda dice cuántos bloques y paneles van a cada uno", async () => {
     await abrirPaso3();
     // El proyecto de prueba no tiene ubicación: abre en el Plano
-    const plano = screen.getByRole("img", { name: "Plano del layout solar" }).parentElement as HTMLElement;
+    const plano = screen.getByRole("img", { name: "Plano del layout solar" }).parentElement?.parentElement as HTMLElement;
     expect(within(plano).getByText("Inversor 1 · 2 bloques · 136 paneles")).toBeTruthy();
     expect(within(plano).getByText("Inversor 2 · 1 bloque · 96 paneles")).toBeTruthy();
     // El segundo bloque va al Inversor 2: color del Inversor 2, como en el Paso 2
