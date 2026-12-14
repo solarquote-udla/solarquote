@@ -117,7 +117,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
-from app.services.calculo_equipo import limites_string
+from app.services.calculo_equipo import RELACION_DC_AC_MAXIMA, limites_string, numero_es
 
 # Bloque compacto (antisísmico): A = 3 · L, en paneles.
 RELACION_OBJETIVO = 3.0
@@ -810,6 +810,90 @@ def asignar_inversores(
         asignacion[i] = bisect_left(cortes, acumulado + paneles / 2)
         acumulado += paneles
     return asignacion
+
+
+# Reparto parejo entre inversores
+
+
+def _lista_es(numeros: list[int]) -> str:
+    """[1] → "1", [1, 3] → "1 y 3", [1, 2, 4] → "1, 2 y 4"."""
+    textos = [str(n) for n in numeros]
+    return textos[0] if len(textos) == 1 else f"{', '.join(textos[:-1])} y {textos[-1]}"
+
+
+def ancho_que_reparte_parejo(
+    total_paneles: int, inversores: int, paneles_largo: int, ancho_ideal: int
+) -> int | None:
+    """
+    El A con el que cada inversor recibe la misma cantidad de bloques
+    enteros, el más cercano al A ideal. None si no existe: los paneles no
+    se dividen exacto entre los inversores o entre L.
+    """
+    if inversores < 2 or paneles_largo <= 0 or total_paneles % inversores:
+        return None
+    por_inversor = total_paneles // inversores
+    if por_inversor % paneles_largo:
+        return None
+    columnas = por_inversor // paneles_largo
+    anchos = [columnas // k for k in range(1, columnas + 1) if columnas % k == 0]
+    return min(anchos, key=lambda a: (abs(a - ancho_ideal), -a))
+
+
+def aviso_reparto(
+    paneles_por_inversor: Sequence[int],
+    potencias_kw: Sequence[float],
+    potencia_panel_wp: float,
+    paneles_largo: int,
+    ancho_ideal: int,
+    relacion_maxima: float = RELACION_DC_AC_MAXIMA,
+) -> str | None:
+    """
+    Avisa cuando la planta completa tiene una relación DC/AC normal pero
+    algún inversor queda fuera de 1 a `relacion_maxima` por cómo cayeron
+    los bloques. Si la planta entera está fuera, ya lo avisa el análisis
+    de inversores y aquí no se repite.
+
+    Con inversores iguales sugiere el A que da los mismos bloques a cada
+    uno. Caso Envasur: 1680 paneles, 4 inversores de 300 kW y L = 10 dan
+    420 por inversor; con A = 21 quedan 2 bloques de 210 en cada uno.
+    """
+    if len(potencias_kw) < 2 or not all(p > 0 for p in potencias_kw):
+        return None
+    kwp = [p * potencia_panel_wp / 1000 for p in paneles_por_inversor]
+    planta = round(sum(kwp) / sum(potencias_kw), 2)
+    if not 1 <= planta <= relacion_maxima:
+        return None
+
+    fuera: dict[float, list[int]] = {}
+    for i, (k, p) in enumerate(zip(kwp, potencias_kw)):
+        relacion = round(k / p, 2)
+        if not 1 <= relacion <= relacion_maxima:
+            fuera.setdefault(relacion, []).append(i + 1)
+    if not fuera:
+        return None
+
+    partes = []
+    for relacion, numeros in sorted(fuera.items(), reverse=True):
+        if len(numeros) == 1:
+            partes.append(f"el inversor {numeros[0]} queda en {numero_es(relacion, 2)}")
+        else:
+            partes.append(f"los inversores {_lista_es(numeros)} quedan en {numero_es(relacion, 2)}")
+    texto = (
+        f"Los bloques no se reparten parejo: {' y '.join(partes)} de relación DC/AC "
+        f"(lo normal es de 1 a {numero_es(relacion_maxima, 1)})."
+    )
+
+    total = sum(paneles_por_inversor)
+    ancho = None
+    if len(set(potencias_kw)) == 1:
+        ancho = ancho_que_reparte_parejo(total, len(potencias_kw), paneles_largo, ancho_ideal)
+    if ancho is None:
+        return f"{texto} Pasa un bloque de un inversor a otro o cambia el ancho del bloque."
+    bloques = total // (paneles_largo * ancho)
+    return (
+        f"{texto} Prueba con bloques de {paneles_largo} × {ancho}: son {bloques} bloques de "
+        f"{paneles_largo * ancho} paneles, {bloques // len(potencias_kw)} por inversor."
+    )
 
 
 # Agrupación por tipo

@@ -489,6 +489,19 @@ describe("Paso 3: inversores simples (revisión del 2 de diciembre)", () => {
     expect(screen.queryByText(/^advertencias?$/)).toBeNull();
   });
 
+  it("si los bloques dejan a un inversor fuera de 1 a 1,3, la tarjeta de inversores lo dice en rojo", async () => {
+    const aviso =
+      "Los bloques no se reparten parejo: el inversor 1 queda en 1,34 y el inversor 2 queda en 0,67 de relación DC/AC (lo normal es de 1 a 1,3).";
+    vi.mocked(layout.obtenerLayout).mockResolvedValue({ ...LAYOUT(2), aviso_reparto: aviso } as never);
+    paso3();
+    expect((await screen.findByText(aviso)).getAttribute("role")).toBe("alert");
+  });
+
+  it("con el reparto parejo no aparece el aviso", async () => {
+    await abrirPaso3();
+    expect(screen.queryByText(/no se reparten parejo/)).toBeNull();
+  });
+
   it("el plano pinta cada bloque con el color de su inversor y la leyenda dice cuántos bloques y paneles van a cada uno", async () => {
     await abrirPaso3();
     // El proyecto de prueba no tiene ubicación: abre en el Plano

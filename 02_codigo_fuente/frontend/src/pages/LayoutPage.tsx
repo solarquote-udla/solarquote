@@ -166,7 +166,9 @@ function Entrada({ etiqueta, ayuda, children }: { etiqueta: string; ayuda?: stri
 /**
  * Inversores del Paso 2 frente a los paneles que entraron en el layout:
  * cuántos son, la relación DC/AC con su cuenta y qué significa. Sin
- * strings ni reparto por bloque (revisión del 2 de diciembre).
+ * strings ni reparto por bloque (revisión del 2 de diciembre). Si los
+ * bloques dejan a un inversor fuera de 1 a 1,3, va en rojo (revisión
+ * del 13 de diciembre).
  */
 function TarjetaInversores({ layout }: { layout: Layout }) {
   // Inversores iguales en una sola línea: "2 × Huawei SUN2000 de 160 kW"
@@ -186,6 +188,11 @@ function TarjetaInversores({ layout }: { layout: Layout }) {
           </li>
         ))}
       </ul>
+      {layout.aviso_reparto && (
+        <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          {layout.aviso_reparto}
+        </p>
+      )}
     </Tarjeta>
   );
 }

@@ -32,6 +32,7 @@ from app.services.calculo_layout import (
     ParametrosLayout,
     agrupar_por_tipo,
     asignar_inversores,
+    aviso_reparto,
     construir_bloque,
     cumple_proporcion,
     electrica_inversor,
@@ -578,6 +579,18 @@ def a_respuesta(layout: Layout, huella: str, equipo: ConfiguracionEquipo | None)
     resumen = layout.resumen
     # Relación DC/AC y sugerencia con los paneles que de verdad entraron
     analisis = analisis_inversores(equipo, layout.total_paneles) if equipo else None
+    inversores = _inversores_del_layout(layout, equipo)
+    reparto = (
+        aviso_reparto(
+            [i.paneles for i in inversores],
+            [i.potencia_kw for i in inversores],
+            equipo.panel_potencia_wp,
+            layout.paneles_largo,
+            resumen["paneles_ancho_ideal"],
+        )
+        if equipo and inversores
+        else None
+    )
 
     return LayoutLeer(
         proyecto_id=layout.proyecto_id,
@@ -628,7 +641,8 @@ def a_respuesta(layout: Layout, huella: str, equipo: ConfiguracionEquipo | None)
         area_util_m2=resumen["area_util_m2"],
         area_ocupada_m2=resumen["area_ocupada_m2"],
         capacidad=CapacidadLeer(**resumen["capacidad"]) if resumen["capacidad"] else None,
-        inversores=_inversores_del_layout(layout, equipo),
+        inversores=inversores,
+        aviso_reparto=reparto,
         inversores_sugeridos=analisis.sugeridos if analisis else 0,
         analisis_inversores=analisis,
         advertencias=resumen["advertencias"],
