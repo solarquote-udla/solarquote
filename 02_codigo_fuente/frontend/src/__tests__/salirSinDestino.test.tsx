@@ -1,53 +1,78 @@
 /**
  * Corrida 3 de la E2E: el Gerente salía desde una cotización y el Personal
  * de Producción, al entrar después en el mismo navegador, caía en esa
- * cotización y veía "No tienes permisos". Salir pasa por el inicio, que
- * todos pueden ver, y desde ahí al login.
+ * cotización y veía "No tienes permisos". Con "Salir" el login ya no
+ * recuerda la pantalla; si la sesión se pierde por otra causa, sí.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AppLayout } from "@/components/AppLayout";
-import { TemaProvider } from "@/context/TemaProvider";
+import { RutaProtegida } from "@/components/RutaProtegida";
+import { AuthProvider } from "@/context/AuthProvider";
+import { useAuth } from "@/hooks/useAuth";
 
-const cerrarSesion = vi.fn();
-
-vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({
-    usuario: { nombre: "Gerente", perfil: { nombre: "Gerente General" } },
-    cerrarSesion,
-    tienePermiso: () => true,
+vi.mock("@/services/auth", () => ({
+  iniciarSesion: vi.fn().mockResolvedValue({
+    access_token: "token",
+    usuario: { id: 1, nombre: "Gerente", email: "g@ejemplo.com", permisos: ["historial"], debe_cambiar_password: false },
   }),
+  obtenerUsuarioActual: vi.fn(),
+  cambiarPassword: vi.fn(),
 }));
+
+let auth: ReturnType<typeof useAuth>;
+
+function Sonda() {
+  auth = useAuth();
+  return <Outlet />;
+}
+
+function Login() {
+  const estado = useLocation().state as { destino?: string } | null;
+  return <p>LOGIN {estado?.destino ?? "sin destino"}</p>;
+}
+
+async function montarEnCotizacion() {
+  const router = createMemoryRouter(
+    [
+      {
+        element: <Sonda />,
+        children: [
+          { path: "/login", element: <Login /> },
+          { element: <RutaProtegida />, children: [{ path: "/cotizaciones/:id", element: <p>COTIZACION</p> }] },
+        ],
+      },
+    ],
+    { initialEntries: ["/login"] },
+  );
+  render(
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>,
+  );
+  await act(() => auth.iniciarSesion("g@ejemplo.com", "clave"));
+  await act(() => router.navigate("/cotizaciones/7"));
+  expect(screen.getByText("COTIZACION")).toBeTruthy();
+}
 
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
+  localStorage.clear();
 });
 
 describe("Salir", () => {
-  it("pasa por el inicio antes de cerrar la sesión, para que el login no recuerde la cotización", async () => {
-    const router = createMemoryRouter(
-      [
-        { path: "/login", element: <p>LOGIN</p> },
-        {
-          element: <AppLayout />,
-          children: [
-            { path: "/", element: <p>INICIO</p> },
-            { path: "/cotizaciones/:id", element: <p>COTIZACION</p> },
-          ],
-        },
-      ],
-      { initialEntries: ["/cotizaciones/7"] },
-    );
-    render(
-      <TemaProvider>
-        <RouterProvider router={router} />
-      </TemaProvider>,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Salir" }));
-    await waitFor(() => expect(cerrarSesion).toHaveBeenCalledOnce());
-    expect(router.state.location.pathname).toBe("/");
+  it("con el botón, el login no recuerda la cotización", async () => {
+    await montarEnCotizacion();
+    act(() => auth.cerrarSesion());
+    expect(await screen.findByText("LOGIN sin destino")).toBeTruthy();
+  });
+
+  it("al volver a entrar, se recuerda otra vez a dónde iba", async () => {
+    await montarEnCotizacion();
+    act(() => auth.cerrarSesion());
+    await screen.findByText("LOGIN sin destino");
+    await act(() => auth.iniciarSesion("g@ejemplo.com", "clave"));
+    expect(auth.salioConBoton).toBe(false);
   });
 });

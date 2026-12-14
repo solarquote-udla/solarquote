@@ -20,7 +20,7 @@ interface Props {
 }
 
 export function RutaProtegida({ permisos }: Props) {
-  const { usuario, cargando, tienePermiso } = useAuth();
+  const { usuario, cargando, tienePermiso, salioConBoton } = useAuth();
   const ubicacion = useLocation();
 
   if (cargando) {
@@ -35,7 +35,9 @@ export function RutaProtegida({ permisos }: Props) {
   }
 
   if (usuario === null) {
-    // `state` recuerda a dónde iba, para volver ahí tras iniciar sesión
+    // `state` recuerda a dónde iba, para volver ahí tras iniciar sesión. Si
+    // salió con el botón no: quien entre después no debe caer en esa pantalla.
+    if (salioConBoton) return <Navigate to="/login" replace />;
     return <Navigate to="/login" state={{ destino: ubicacion.pathname }} replace />;
   }
 
