@@ -1,8 +1,8 @@
-# 02 — Código fuente
+# 02. Código fuente
 
-Código de los cuatro contenedores de la arquitectura desacoplada.
+Código de los cuatro servicios de la arquitectura desacoplada.
 
-## Contenedores
+## Servicios
 
 | Carpeta | Tecnología | Responsabilidad | Despliegue |
 |---|---|---|---|
@@ -26,22 +26,20 @@ backend/
 └── tests/           Pruebas automatizadas
 ```
 
-La separación entre `routers` y `services` es deliberada: los routers solo
-traducen entre HTTP y la lógica de negocio, que vive en los servicios y
-puede probarse sin levantar el servidor.
+Los routers solo pasan de HTTP a la lógica de negocio. Esa lógica está en
+`services/`, así se puede probar sin levantar el servidor.
 
 ## Por qué las pruebas están aquí y no en `03_pruebas/`
 
-pytest descubre las pruebas por convención de ubicación, y la canalización
-de integración continua las ejecuta desde la raíz de cada servicio. Moverlas
-fuera rompería ambas cosas.
+pytest busca las pruebas dentro de cada servicio y la CI las corre desde la
+raíz de cada uno. Si se mueven, ninguna de las dos las encuentra.
 
-`03_pruebas/` contiene la **documentación y evidencia** de las pruebas:
-estrategia, matriz de trazabilidad y reportes de ejecución por sprint.
+En `03_pruebas/` va la documentación de las pruebas: estrategia, matriz de
+trazabilidad y reportes por sprint.
 
 ## Puesta en marcha
 
 Ver `01_documentacion/manuales/SETUP-LOCAL.md`.
 
-> Ningún archivo `.env` está versionado. Cada servicio incluye su
-> `.env.example` con las variables requeridas.
+Los archivos `.env` no se suben al repositorio. Cada servicio tiene su
+`.env.example` con las variables que necesita.
