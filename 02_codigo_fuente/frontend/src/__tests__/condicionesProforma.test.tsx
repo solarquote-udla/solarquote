@@ -277,6 +277,6 @@ describe("Condiciones en el detalle de la cotización", () => {
         cotizacion={{ ...COTIZACION, plazo_dias: null, validez_dias: null, garantia_anios: null, precio_wp: null, pagos: [] }}
       />,
     );
-    expect(screen.getByText(/Emitida antes de que las condiciones/)).toBeTruthy();
+    expect(screen.getByText(/se emitió antes de que el sistema guardara las condiciones/)).toBeTruthy();
   });
 });
