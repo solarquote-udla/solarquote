@@ -4,8 +4,8 @@ Qué lector usa cada formato de boceto (RF-04).
 - DXF: geometría (dxf.py), sin IA.
 - DWG: se convierte a DXF con LibreDWG (dwg.py) y se lee como un DXF.
 - PDF: primero la geometría (pdf_vectorial.py), exacta cuando el PDF viene de
-  CAD; si no trae paneles como vectores (escaneo, plano girado), la IA con el
-  PDF convertido en imágenes (ia.py + mosaico.py).
+  CAD, esté derecho o girado; si no trae paneles como vectores (escaneo), la
+  IA con el PDF convertido en imágenes (ia.py + mosaico.py).
 - PNG y JPG: la IA.
 
 Lo usan el endpoint y el evaluador (scripts/evaluar_ia.py), para que midan
