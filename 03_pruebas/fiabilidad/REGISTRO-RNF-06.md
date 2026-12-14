@@ -29,7 +29,7 @@ horas. La medición válida empieza en la fecha de la tabla de arriba.
 
 | Fecha | Uptime del período — `/health` | Uptime del período — `/health/db` | Uptime del período — `/health/servicios` | Boceto real cargado (dependiente de Anthropic) | Observaciones |
 |---|---|---|---|---|---|
-| | | | | | |
+| 13/12/2026 | 100 % (10/11 al 13/12) | 100 % (últimos 30 días) | 100 % (últimos 30 días) | No anotado | Primer corte. Solo está la captura de `/health`; faltan las otras dos. `/health/db` dice "Up 13 days": falta confirmar si fue caída o reinicio del monitor. Informe: [disponibilidad-rnf-06.md](../reportes/disponibilidad-rnf-06.md) |
 
 ## Incidentes (si hubo caídas)
 
@@ -44,4 +44,5 @@ correo y en el dashboard de cada monitor.
 
 | Período | Horas de horario laboral | Minutos de caída | Disponibilidad | ¿≥ 99 %? |
 |---|---|---|---|---|
-| | | | | |
+| 10/11 al 13/12/2026, `/health` | No hace falta: 0 minutos de caída en las 24 horas | 0 | 100 % | Sí |
+| 10/11 al 13/12/2026, `/health/db` y `/health/servicios` | | 0 (según Joseph) | 100 % en los últimos 30 días | Pendiente de captura |

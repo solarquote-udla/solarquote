@@ -31,6 +31,7 @@ encontrados por severidad y correcciones aplicadas.
 - [Reporte del Sprint 3](reportes/sprint-03.md)
 - [Reporte del Sprint 4](reportes/sprint-04.md)
 - [Pruebas de extremo a extremo](reportes/extremo-a-extremo.md)
+- [Informe de disponibilidad (RNF-06)](reportes/disponibilidad-rnf-06.md)
 
 ### `aceptacion/`
 
