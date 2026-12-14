@@ -182,7 +182,6 @@ def _calculos(configuracion: ConfiguracionEquipo, area_terreno_m2: float | None)
                 paneles,
                 configuracion.panel_largo_mm,
                 configuracion.panel_ancho_mm,
-                configuracion.panel_potencia_wp,
                 area_terreno_m2,
             )
             if resultado:
