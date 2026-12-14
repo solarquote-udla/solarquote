@@ -58,7 +58,12 @@ def crear_pdf(*paginas: str) -> bytes:
 
 
 def pagina_girada(
-    bloques: list[tuple[float, float, int, int, float]], como: str = "polilinea", paso: float | None = None, veces: int = 1
+    bloques: list[tuple[float, float, int, int, float]],
+    como: str = "polilinea",
+    paso: float | None = None,
+    veces: int = 1,
+    largo: float = LARGO,
+    corto: float = CORTO,
 ) -> str:
     """
     Como `pagina`, pero cada bloque (x0, y0, L, A, grados) girado alrededor de
@@ -79,8 +84,8 @@ def pagina_girada(
 
         for i in range(L):
             for j in range(A):
-                u, v = i * (LARGO + HUECO), j * (CORTO + HUECO)
-                esquinas = [punto(u, v), punto(u + LARGO, v), punto(u + LARGO, v + CORTO), punto(u, v + CORTO)]
+                u, v = i * (largo + HUECO), j * (corto + HUECO)
+                esquinas = [punto(u, v), punto(u + largo, v), punto(u + largo, v + corto), punto(u, v + corto)]
                 if como == "lineas":
                     lados = zip(esquinas, esquinas[1:] + esquinas[:1])
                     trazos += [f"{a} m {b} l S\n" for a, b in lados]

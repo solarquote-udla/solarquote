@@ -109,6 +109,20 @@ def test_bloques_con_giros_un_poco_distintos():
     assert _tipos(r) == [(4, 28, 2, "horizontal"), (6, 28, 4, "horizontal")]
 
 
+@pytest.mark.parametrize("como", ["polilinea", "lineas"])
+@pytest.mark.parametrize("grados", [12.34, 37.27, 63.84])
+def test_paneles_grandes_con_giro_que_no_cae_en_una_decima(grados, como):
+    """
+    Caso de Joseph en la revisión del #156: con paneles de 20 puntos, un giro
+    redondeado a 0,1° corre el extremo del lado largo más que DESVIO_EJE y no
+    salía ningún panel. Se endereza con el promedio de los giros reales.
+    """
+    bloques = [(250 + c * 300, 150 + f * 300, 4, 6, grados) for c in range(2) for f in range(2)]
+    r = interpretar_pdf_vectorial(crear_pdf(pagina_girada(bloques, como, largo=21.2, corto=10.0)))
+    assert r is not None
+    assert [(b.paneles_largo, b.paneles_ancho, b.repeticiones) for b in r.bloques] == [(4, 6, 4)]
+
+
 def test_plano_girado_con_vertices_redondeados_como_envasur():
     """
     El PDF real de Envasur (girado 53°) redondea cada vértice a 0,12 puntos

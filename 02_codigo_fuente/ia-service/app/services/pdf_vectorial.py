@@ -93,19 +93,39 @@ def _giros_del_dibujo(tramos) -> list[float]:
     Giros del dibujo en [0, 90), del más repetido al menos repetido. Los
     cuatro lados de un panel tienen el mismo giro módulo 90°, así que en un
     plano girado los paneles se notan como un giro con muchos tramos.
+
+    Los tramos se juntan por décima de grado, pero se devuelve el promedio
+    de sus giros reales: con paneles grandes, enderezar con el giro
+    redondeado (63,8° en vez de 63,84°) corre el extremo del lado largo más
+    que DESVIO_EJE y no sale ningún panel (revisión de Joseph del #156).
     """
+    reales: list[float] = []
     conteo: Counter = Counter()
     for (x0, y0), (x1, y1) in tramos:
         if math.hypot(x1 - x0, y1 - y0) > TRAMO_MINIMO:
-            conteo[round(math.degrees(math.atan2(y1 - y0, x1 - x0)) % 90, 1) % 90] += 1
-    giros: list[float] = []
+            giro = math.degrees(math.atan2(y1 - y0, x1 - x0)) % 90
+            reales.append(giro)
+            conteo[round(giro, 1) % 90] += 1
+    elegidos: list[float] = []
     for giro, cantidad in conteo.most_common():
-        if cantidad < TRAMOS_MINIMOS_POR_GIRO or len(giros) == GIROS_MAXIMOS:
+        if cantidad < TRAMOS_MINIMOS_POR_GIRO or len(elegidos) == GIROS_MAXIMOS:
             break
         # Un mismo giro redondeado a dos décimas vecinas se revisa una sola vez
-        if all(min(abs(giro - g), 90 - abs(giro - g)) > GIRO_YA_REVISADO for g in giros):
-            giros.append(giro)
-    return giros
+        if all(_diferencia_de_giro(giro, g) > GIRO_YA_REVISADO for g in elegidos):
+            elegidos.append(giro)
+    return [_giro_promedio(giro, reales) for giro in elegidos]
+
+
+def _diferencia_de_giro(a: float, b: float) -> float:
+    d = abs(a - b) % 90
+    return min(d, 90 - d)
+
+
+def _giro_promedio(giro: float, reales: list[float]) -> float:
+    """Promedio de los giros reales a menos de 0,1° de `giro`, con cuidado en el paso de 90° a 0°."""
+    desvios = [(g - giro + 45) % 90 - 45 for g in reales]
+    cercanos = [d for d in desvios if abs(d) < 0.1]
+    return (giro + sum(cercanos) / len(cercanos)) % 90 if cercanos else giro
 
 
 def _girar(x: float, y: float, grados: float) -> tuple[float, float]:
