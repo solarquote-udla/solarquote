@@ -30,6 +30,7 @@ encontrados por severidad y correcciones aplicadas.
 - [Reporte del Sprint 2](reportes/sprint-02.md)
 - [Reporte del Sprint 3](reportes/sprint-03.md)
 - [Reporte del Sprint 4](reportes/sprint-04.md)
+- [Reporte del corte del 14 de diciembre](reportes/corte-14-diciembre.md)
 - [Pruebas de extremo a extremo](reportes/extremo-a-extremo.md)
 
 ### `aceptacion/`
@@ -60,21 +61,22 @@ código por servicio y los huecos pendientes.
 
 ## Cobertura actual
 
-Corte del 17 de noviembre de 2026: **958 pruebas automatizadas**, todas
-aprobadas. Detalle por requisito en la
-[matriz de trazabilidad](trazabilidad/MATRIZ-TRAZABILIDAD.md).
+Corte del 14 de diciembre de 2026: **1.383 pruebas automatizadas**, todas
+aprobadas. Detalle en el
+[reporte del corte](reportes/corte-14-diciembre.md) y, por requisito, en
+la [matriz de trazabilidad](trazabilidad/MATRIZ-TRAZABILIDAD.md).
 
 | Componente | Pruebas | Cobertura de líneas |
 |---|---|---|
-| Backend (API principal) | 593 | 96 % |
-| calc-service | 32 | 100 % |
-| ia-service | 96 | 94 % |
-| Frontend (interfaz) | 237 | — |
+| Backend (API principal) | 782 | 96 % |
+| calc-service | 33 | 98 % |
+| ia-service | 132 | 96 % |
+| Frontend (interfaz) | 436 | — |
 
 Las pruebas de extremo a extremo (Playwright) se corren a mano en cada
 corte: ver el [registro de corridas](reportes/extremo-a-extremo.md).
 
-Pendientes: las mediciones de RNF-01 con bocetos y fotos de lotes reales, RNF-05 y RNF-06.
+Pendientes: las mediciones de RNF-01 y RNF-03 con bocetos reales y el conteo de varillas con fotos de lotes reales.
 
 ## Ejecución
 
