@@ -1,4 +1,4 @@
-"""Schemas de Material y su historial de precios — RF-09."""
+"""Schemas de Material y su historial de precios (RF-09)."""
 
 import re
 from datetime import datetime

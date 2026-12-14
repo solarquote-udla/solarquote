@@ -1,5 +1,5 @@
 /**
- * Confirmación del boceto — RF-05 para los diseños que trae el cliente.
+ * Confirmación del boceto (RF-05) para los diseños que trae el cliente.
  *
  * La lectura del boceto (con IA o del DXF) puede equivocarse, así que el
  * Gerente la revisa al lado del archivo original: a la izquierda el
@@ -449,7 +449,7 @@ export function ConfirmacionBocetoPage() {
         </div>
 
         <aside className="space-y-5 lg:col-span-2">
-          {/* ─── Resumen ─────────────────────────────── */}
+          {/* Resumen */}
           <div>
             <h2 className="text-xs font-semibold tracking-wider text-acero-400">RESUMEN</h2>
             <div className="mt-2 grid grid-cols-2 gap-3">
@@ -495,7 +495,7 @@ export function ConfirmacionBocetoPage() {
             )}
           </div>
 
-          {/* ─── Tabla editable L, A, B ──────────────── */}
+          {/* Tabla editable L, A, B */}
           <div className="rounded-xl border border-acero-200 bg-superficie p-5">
             <h2 className="text-xs font-semibold tracking-wider text-acero-400">DETALLE DE BLOQUES</h2>
             <table className="mt-3 w-full text-sm">
@@ -601,7 +601,7 @@ export function ConfirmacionBocetoPage() {
             )}
           </div>
 
-          {/* ─── Avisos de la lectura ────────────────── */}
+          {/* Avisos de la lectura */}
           {boceto.advertencias.length > 0 && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
               <p className="font-semibold">Avisos de la lectura</p>
@@ -613,7 +613,7 @@ export function ConfirmacionBocetoPage() {
             </div>
           )}
 
-          {/* ─── Proporción antisísmica ──────────────── */}
+          {/* Proporción antisísmica */}
           {fuera.map((e) => (
             <AvisoNoCompacto
               key={e.fila.clave}
@@ -624,10 +624,10 @@ export function ConfirmacionBocetoPage() {
             />
           ))}
 
-          {/* ─── Condiciones de la proforma ──────────── */}
+          {/* Condiciones de la proforma */}
           {!cotizado && <FormularioCondiciones estado={condiciones} deshabilitado={confirmando} />}
 
-          {/* ─── Confirmación ────────────────────────── */}
+          {/* Confirmación */}
           {!cotizado && (
             <div className="space-y-3">
               {bloquesFuera > 0 && !hayCambios && (

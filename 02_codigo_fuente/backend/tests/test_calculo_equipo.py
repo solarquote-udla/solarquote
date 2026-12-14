@@ -148,8 +148,8 @@ class TestOcupacionTerreno:
         # 3.536 ÷ 3,1064 = 1.138,3 → 1.138 paneles pegados, 819,4 kWp
         assert o.maximo_paneles == 1138
         assert o.mensaje == (
-            "No caben: 2.084 paneles ocupan 6.474 m² y el terreno útil tiene 3.536 m². "
-            "Aun sin pasillos, entran como máximo 1.138 paneles (819,4 kWp)."
+            "Los 2.084 paneles no entran en el terreno: necesitan 6.474 m² y solo hay 3.536 m² útiles. "
+            "Aunque no hubiera pasillos, entrarían como máximo 1.138 paneles (819,4 kWp)."
         )
 
     def test_envasur_cabe_y_ocupa_el_89_por_ciento(self):

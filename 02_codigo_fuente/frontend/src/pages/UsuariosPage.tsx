@@ -235,7 +235,7 @@ export function UsuariosPage() {
         </Link>
       </div>
 
-      {/* ─── Indicadores ──────────────────────────────── */}
+      {/* Indicadores */}
       <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {tarjetas.map((t) => (
           <button
@@ -295,7 +295,7 @@ export function UsuariosPage() {
         </div>
       )}
 
-      {/* ─── Filtros ──────────────────────────────────── */}
+      {/* Filtros */}
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <input
           type="search"
@@ -331,7 +331,7 @@ export function UsuariosPage() {
         </select>
       </div>
 
-      {/* ─── Listado ──────────────────────────────────── */}
+      {/* Listado */}
       <div className="mt-4 overflow-x-auto rounded-xl border border-acero-200 bg-superficie">
         {cargando ? (
           <p className="p-6 text-sm text-acero-500">Cargando usuarios…</p>

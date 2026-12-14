@@ -1,5 +1,5 @@
 """
-Perfiles y catálogo de permisos (RF-11 — Seguridad).
+Perfiles y catálogo de permisos (RF-11, Seguridad).
 
   GET    /api/permisos          → catálogo de opciones asignables
   GET    /api/perfiles          → perfiles con su cantidad de usuarios

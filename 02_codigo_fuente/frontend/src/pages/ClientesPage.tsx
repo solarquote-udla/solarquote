@@ -1,5 +1,5 @@
 /**
- * Administración de clientes instaladores — RF-12.
+ * Administración de clientes instaladores (RF-12).
  *
  * Listado con búsqueda, alta, edición, baja lógica y reactivación. La
  * búsqueda la resuelve el backend (`?buscar=`), para que coincida con lo
@@ -163,7 +163,7 @@ export function ClientesPage() {
         </div>
       )}
 
-      {/* ─── Filtros ──────────────────────────────────── */}
+      {/* Filtros */}
       <div className="mt-6 flex flex-wrap items-center gap-4">
         <input
           type="search"
@@ -184,7 +184,7 @@ export function ClientesPage() {
         </label>
       </div>
 
-      {/* ─── Listado ──────────────────────────────────── */}
+      {/* Listado */}
       <div className="mt-4 overflow-hidden rounded-xl border border-acero-200 bg-superficie">
         {cargando && clientes.length === 0 ? (
           <p className="p-6 text-sm text-acero-500">Cargando clientes…</p>

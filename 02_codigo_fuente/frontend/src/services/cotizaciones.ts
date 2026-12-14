@@ -33,19 +33,19 @@ export async function obtenerCotizacion(cotizacionId: number): Promise<Cotizacio
   return data;
 }
 
-/** Proforma en Word, con el detalle de materiales — RF-07. */
+/** Proforma en Word, con el detalle de materiales (RF-07). */
 export async function obtenerProformaWord(cotizacionId: number): Promise<Blob> {
   const { data } = await api.get<Blob>(`/api/cotizaciones/${cotizacionId}/proforma.docx`, { responseType: "blob" });
   return data;
 }
 
-/** Proforma en Excel, con las mismas cantidades que el Word — RF-07. */
+/** Proforma en Excel, con las mismas cantidades que el Word (RF-07). */
 export async function obtenerProformaExcel(cotizacionId: number): Promise<Blob> {
   const { data } = await api.get<Blob>(`/api/cotizaciones/${cotizacionId}/proforma.xlsx`, { responseType: "blob" });
   return data;
 }
 
-// ─── Corregir una cotización emitida, mientras no se haya enviado ───
+// Corregir una cotización emitida, mientras no se haya enviado
 // Cada llamada devuelve el detalle ya recalculado. 409 si ya se envió o se despachó.
 
 /** Edición parcial: lo que no se manda queda como estaba. */

@@ -31,7 +31,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import Session
 
-import app.models  # noqa: F401 — registra las tablas en Base.metadata
+import app.models  # noqa: F401 (registra las tablas en Base.metadata)
 from app.core.config import settings
 from app.core.database import Base
 

@@ -1,5 +1,5 @@
 """
-Endpoints de materiales y precios — RF-06 y RF-09.
+Endpoints de materiales y precios (RF-06 y RF-09).
 
   GET   /api/materiales               → listado (?incluir_inactivos=)
   GET   /api/materiales/{id}          → detalle

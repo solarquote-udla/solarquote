@@ -1,5 +1,5 @@
 """
-Endpoint de conteo de varillas — RF-14.
+Endpoint de conteo de varillas (RF-14).
 
   POST /api/varillas/contar   (multipart, campo "archivo")
 

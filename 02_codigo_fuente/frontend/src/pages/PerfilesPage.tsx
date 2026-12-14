@@ -261,7 +261,7 @@ export function PerfilesPage() {
         <p className="mt-6 text-sm text-acero-500">Cargando perfiles…</p>
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-[300px_1fr]">
-          {/* ─── Lista de perfiles ───────────────────────── */}
+          {/* Lista de perfiles */}
           <ul className="space-y-2">
             {perfiles.map((p) => (
               <li key={p.id}>
@@ -300,7 +300,7 @@ export function PerfilesPage() {
             )}
           </ul>
 
-          {/* ─── Detalle ─────────────────────────────────── */}
+          {/* Detalle */}
           {seleccion === null ? (
             <p className="text-sm text-acero-500">Elige un perfil para ver sus permisos.</p>
           ) : (

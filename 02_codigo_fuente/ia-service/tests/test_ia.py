@@ -163,7 +163,7 @@ def test_la_herramienta_pide_etiquetas_cortas(llamadas):
     assert esquema["properties"]["bloques"]["items"]["properties"]["etiqueta"]["maxLength"] == 20
 
 
-# ─── Herramienta en modo auto (los modelos actuales no admiten forzarla) ─
+# Herramienta en modo auto (los modelos actuales no admiten forzarla)
 
 
 SIN_HERRAMIENTA = {"content": [{"type": "text", "text": "Veo varios bloques de paneles."}]}

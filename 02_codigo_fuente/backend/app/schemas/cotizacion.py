@@ -1,5 +1,5 @@
 """
-Schemas de cálculo de cotización — RF-06.
+Schemas de cálculo de cotización (RF-06).
 
 `ItemCalculoEntrada` y `ResultadoCalculoCotizacion` reflejan el contrato
 de `POST /api/cotizacion/calcular` en calc-service: este servicio es
@@ -26,7 +26,7 @@ from app.models.cotizacion import EstadoCotizacion
 
 # Mismo límite que MAXIMO_CANTIDAD en schemas/validacion.py: sin tope, un
 # número fuera de rango de `Integer` (ej. escrito a mano por error) revienta
-# el UPDATE/INSERT con un 500 en vez de un 422 — ver NumericValueOutOfRange.
+# el UPDATE/INSERT con un 500 en vez de un 422 (ver NumericValueOutOfRange).
 MAXIMO_CANTIDAD_MATERIAL = 1_000_000
 
 
@@ -94,10 +94,10 @@ class CondicionesProforma(BaseModel):
     Condiciones comerciales de la proforma, editables por cotización
     (antes fijas en `settings` para todas: acuerdo de la reunión con
     Santi, SQ-213). Lo que no se manda usa el valor de `settings` como
-    antes — ver `services/cotizacion.py`.
+    antes (ver `services/cotizacion.py`).
 
     El precio por Wp no está acá: se calcula solo (subtotal ÷ potencia
-    en Wp), no se edita — es el número que el cliente compara contra el
+    en Wp), no se edita: es el número que el cliente compara contra el
     precio de referencia del mercado.
     """
 
@@ -164,7 +164,7 @@ class MaterialCotizadoAgregar(BaseModel):
     Agrega un material que calc-service no produjo (ej. un repuesto o un
     cargo puntual) a una cotización ya emitida, mientras no se haya
     enviado. Se cotiza a su precio vigente; 404 si el material no existe
-    o no tiene precio vigente, 409 si ya está en la cotización — para
+    o no tiene precio vigente, 409 si ya está en la cotización. Para
     cambiar una cantidad ya puesta no es este endpoint.
     """
 
@@ -175,7 +175,7 @@ class MaterialCotizadoAgregar(BaseModel):
 class MaterialCotizadoCantidadEditar(BaseModel):
     """
     Corrige la cantidad de un material que ya está en la cotización (de la
-    fórmula o agregado a mano) — ej. SOP_V_E en 349 en vez de los 348 que
+    fórmula o agregado a mano), por ejemplo SOP_V_E en 349 en vez de los 348 que
     dio la fórmula, por el redondeo real del empaque (caso Envasur). No
     cambia `cantidad_calculada`: esa sigue siendo la de la fórmula, para
     poder mostrar "349 (fórmula: 348)".
@@ -188,7 +188,7 @@ class CotizacionCrear(BaseModel):
     # Nullable a propósito, igual que en el modelo: permite cotizar a un
     # cliente que todavía no está en el catálogo (RF-12). Si se manda
     # cliente_id, el snapshot (nombre, email, teléfono) se toma del
-    # registro de Cliente y estos campos se ignoran — no tendría sentido
+    # registro de Cliente y estos campos se ignoran: no tendría sentido
     # que el cliente #7 quede guardado con el nombre que alguien tipeó
     # en el formulario. Solo se usan cuando NO hay cliente_id.
     cliente_id: int | None = Field(default=None, gt=0)
@@ -240,7 +240,7 @@ class CotizacionLeer(BaseModel):
     calculo: ResultadoCalculoCotizacion
 
 
-# ─── Historial (RF-10) ───────────────────────────────────────────────
+# Historial (RF-10)
 
 
 class CotizacionResumenLeer(BaseModel):
@@ -275,7 +275,7 @@ class MaterialCotizadoLeer(BaseModel):
     unidad: str
     cantidad: int
     # La cantidad que dio la fórmula (o el cargo fijo, como LOG), si `cantidad`
-    # se corrigió después — nula si la línea se agregó a mano, no hay con
+    # se corrigió después. Es nula si la línea se agregó a mano, no hay con
     # qué compararla. Ver MaterialCotizado en models/cotizacion.py.
     cantidad_calculada: int | None
     precio_unitario: Decimal

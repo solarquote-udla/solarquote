@@ -182,7 +182,7 @@ afterEach(() => {
   permisos.lista = ["despacho", "recepcion", "historial"];
 });
 
-// ─── Despacho (RF-14) ───────────────────────────────────────────────
+// Despacho (RF-14)
 
 async function abrirDespacho(v = VALIDACION()) {
   vi.mocked(servicio.obtenerValidacion).mockResolvedValue(v);
@@ -331,7 +331,7 @@ describe("Despacho en planta", () => {
   });
 });
 
-// ─── Recepción (RF-15) ──────────────────────────────────────────────
+// Recepción (RF-15)
 
 async function abrirRecepcion() {
   vi.mocked(servicio.obtenerValidacion).mockResolvedValue(
@@ -414,7 +414,7 @@ describe("Recepción en terreno", () => {
   });
 });
 
-// ─── Seguimiento (RF-16) ────────────────────────────────────────────
+// Seguimiento (RF-16)
 
 async function abrirSeguimiento(v: Validacion) {
   vi.mocked(servicio.obtenerValidacion).mockResolvedValue(v);

@@ -75,7 +75,7 @@ def test_terreno_errores_traducidos(api, h, proyecto):
     assert api.post(ruta(proyecto), headers=h, json=gigante).status_code == 422
 
     # Un cuadrado de 40 × 40 km centrado en el origen: cada coordenada por
-    # separado sigue dentro de un rango razonable, pero son 1.600 km² —
+    # separado sigue dentro de un rango razonable, pero son 1.600 km²:
     # el mismo problema de memoria que el caso anterior, solo que repartido
     # entre los cuatro vértices en vez de concentrado en uno solo.
     centrado_40km = {

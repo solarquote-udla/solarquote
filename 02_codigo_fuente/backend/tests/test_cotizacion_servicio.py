@@ -25,7 +25,7 @@ AYER = datetime.now(timezone.utc) - timedelta(days=1)
 def _respuesta_calc_service(cargos_fijos: dict[str, int]) -> dict:
     """
     Cantidades_totales = VAR1650 (siempre, de los ítems) + lo que venga
-    en cargos_fijos — igual que haría calc-service de verdad. Si el
+    en cargos_fijos, igual que haría calc-service de verdad. Si el
     mock ignorara `cargos_fijos` y devolviera LOG fijo, un test que no
     creó el material LOG reventaría al armar MaterialCotizado.
     """

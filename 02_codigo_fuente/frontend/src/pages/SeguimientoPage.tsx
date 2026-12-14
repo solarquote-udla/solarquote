@@ -1,5 +1,5 @@
 /**
- * Seguimiento de la propuesta — RF-16, con los reportes de despacho
+ * Seguimiento de la propuesta (RF-16), con los reportes de despacho
  * (RF-14) y de recepción (RF-15).
  *
  * Como en el prototipo (Pantalla 9): la línea de tiempo cotizada →

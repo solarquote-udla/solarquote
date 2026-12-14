@@ -1,9 +1,9 @@
 """
-Schemas de Inversor — RF-08.
+Schemas de Inversor (RF-08).
 
 Mismas reglas de voltaje que `ConfiguracionEquipoGuardar.Inversor`
 (app/schemas/equipo.py): si se registran Vmax y Vmin, van los dos juntos
-y Vmax debe ser mayor que Vmin — con uno solo no se pueden calcular los
+y Vmax debe ser mayor que Vmin: con uno solo no se pueden calcular los
 límites de string.
 """
 
@@ -89,7 +89,7 @@ class InversorActualizar(BaseModel):
 
     # Un field_validator no corre si el campo se omite (toma su default
     # sin pasar por acá) y sí corre si se manda explícito, aunque sea en
-    # null — así se distingue "no lo mandaron" de "lo mandaron en null"
+    # null: así se distingue "no lo mandaron" de "lo mandaron en null"
     # sin necesitar `model_fields_set`, y cada campo obligatorio que
     # llegue en null cae con su propio loc, no uno combinado.
     @field_validator(*_CAMPOS_OBLIGATORIOS, mode="after")
@@ -103,7 +103,7 @@ class InversorActualizar(BaseModel):
     def validar_voltajes_si_se_envian_los_dos(self) -> "InversorActualizar":
         """
         Solo valida el orden si esta petición trae los dos voltajes: es una
-        actualización parcial, así que "falta uno" no se puede juzgar acá —
+        actualización parcial, así que "falta uno" no se puede juzgar acá:
         el otro puede ya existir en la base. Esa consistencia completa la
         revisa el servicio, con el registro ya fusionado.
 

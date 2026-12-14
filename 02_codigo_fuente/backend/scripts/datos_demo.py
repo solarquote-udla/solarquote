@@ -2,13 +2,13 @@
 Siembra datos de demostración en la base de desarrollo: el cliente
 SolarAndes, el inversor Genérico INV-200K en el catálogo (RF-08), y un
 proyecto con terreno y equipo configurado (el panel de referencia y 5
-unidades de ese inversor) — listo para generar el layout (RF-03) sin
+unidades de ese inversor), listo para generar el layout (RF-03) sin
 configurar nada más. Se usa en la revisión de la semana 8.
 
 Los materiales de las fórmulas f(L,A,B) con su precio vigente (RF-09)
 no los siembra este script: ya los crea la migración
 f08f77f098c9_crear_tablas_materiales_y_precios. Este script solo
-verifica que estén — si falta alguno, es que no se corrieron las
+verifica que estén: si falta alguno, es que no se corrieron las
 migraciones, y pide correrlas en vez de crear un material con otro
 nombre (habría dos catálogos distintos para el mismo código).
 
@@ -141,7 +141,7 @@ def _inversor_catalogo_demo(db: Session) -> None:
 def _materiales_demo(db: Session) -> bool:
     """
     Verifica que los materiales de las fórmulas f(L,A,B) ya tengan precio
-    vigente — los crea la migración de materiales, no este script, para
+    vigente: los crea la migración de materiales, no este script, para
     que haya un solo catálogo (ver el docstring del módulo). Si falta
     alguno devuelve False en vez de crearlo con otro nombre.
     """

@@ -1,5 +1,5 @@
 """
-Boceto del cliente — Módulo 2 (RF-04 y RF-05).
+Boceto del cliente, Módulo 2 (RF-04 y RF-05).
 
 Dos tablas:
 
@@ -47,14 +47,14 @@ class Boceto(Base):
     # y `panel_de` cae al del equipo o al de referencia, como antes.
     panel_id: Mapped[int | None] = mapped_column(ForeignKey("paneles.id"), nullable=True)
 
-    # ─── Archivo original ───────────────────────────────────────
+    # Archivo original
     nombre_archivo: Mapped[str] = mapped_column(String(255), nullable=False)
     # pdf, png, jpg o dxf: lo detecta ia-service por el contenido, no por la extensión
     formato: Mapped[str] = mapped_column(String(4), nullable=False)
     tamano_bytes: Mapped[int] = mapped_column(nullable=False)
     contenido: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
 
-    # ─── Interpretación ─────────────────────────────────────────
+    # Interpretación
     # "dxf" (lectura directa de la geometría) o "ia" (Claude)
     metodo: Mapped[str] = mapped_column(String(3), nullable=False)
     advertencias: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)

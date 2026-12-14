@@ -1,5 +1,5 @@
 """
-Lógica de negocio del terreno — RF-01.
+Lógica de negocio del terreno (RF-01).
 
 El router se limita a traducir HTTP; las reglas viven aquí.
 """
@@ -11,7 +11,7 @@ from app.models.terreno import Camino, Terreno
 from app.schemas.terreno import CaminoCrear, CaminoLeer, TerrenoActualizar, TerrenoCrear, TerrenoLeer
 from app.services.geometria import calcular_areas
 from app.services.proyecto import avanzar_a_en_diseno
-from app.services.proyecto import obtener_proyecto  # noqa: F401 — lo usa el router
+from app.services.proyecto import obtener_proyecto  # noqa: F401 (lo usa el router)
 
 
 def obtener_terreno(db: Session, proyecto_id: int) -> Terreno | None:

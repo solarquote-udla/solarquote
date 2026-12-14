@@ -1,10 +1,10 @@
 /**
- * Barras (verticales u horizontales) sin librería externa — RF-13.
+ * Barras (verticales u horizontales) sin librería externa (RF-13).
  *
  * Decisión con Joseph: a mano con SVG en vez de una librería de charts.
  * Menos peso en el bundle, los colores salen de las clases de Tailwind
  * (fill-solar-500, etc.) así que no hay que pelear con el tema oscuro,
- * y el ancho es 100% por CSS sobre un viewBox fijo — no hace falta
+ * y el ancho es 100% por CSS sobre un viewBox fijo: no hace falta
  * medir el contenedor con ResizeObserver, ni simularlo en las pruebas.
  *
  * Accesible: el <svg> lleva role="img" y aria-label con la descripción

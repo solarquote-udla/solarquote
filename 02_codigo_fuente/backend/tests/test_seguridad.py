@@ -54,7 +54,7 @@ def login(api: TestClient, email: str, password: str = PASSWORD):
     return api.post("/api/auth/login", json={"email": email, "password": password})
 
 
-# ─── Login ──────────────────────────────────────────────
+# Login
 
 
 def test_login_correcto_entrega_token_permisos_y_registra_acceso(api, db):
@@ -115,7 +115,7 @@ def test_cuenta_desactivada_solo_se_informa_con_la_contraseña_correcta(api, db)
     assert "desactivada" in r.json()["detail"]
 
 
-# ─── Contraseña temporal y cambio de contraseña ─────────
+# Contraseña temporal y cambio de contraseña
 
 
 def test_contraseña_temporal_obliga_a_cambiarla(api, db):
@@ -169,7 +169,7 @@ def test_cambio_de_contraseña_rechazado(api, db, actual, nueva, esperado):
         assert esperado in r.json()["detail"]
 
 
-# ─── Tokens ─────────────────────────────────────────────
+# Tokens
 
 
 def test_token_invalido_o_alterado(api, db):
@@ -194,7 +194,7 @@ def test_desactivar_cierra_las_sesiones_abiertas(api, db):
     assert api.get("/api/auth/yo", headers=sesion).status_code in (401, 403)
 
 
-# ─── Permisos por opción de menú ────────────────────────
+# Permisos por opción de menú
 
 
 def _rutas_protegidas():
@@ -343,7 +343,7 @@ def test_tablero_no_lo_lee_cualquier_otro_permiso(api, db):
     assert api.get("/api/tablero", headers=sesion).status_code == 403
 
 
-# ─── Perfiles ───────────────────────────────────────────
+# Perfiles
 
 
 def test_catalogo_y_listado_de_perfiles(api, db):
@@ -412,7 +412,7 @@ def test_quien_administra_usuarios_lee_perfiles_pero_no_los_edita(api, db):
     assert api.post("/api/perfiles", headers=sesion, json={"nombre": "Nuevo"}).status_code == 403
 
 
-# ─── Usuarios ───────────────────────────────────────────
+# Usuarios
 
 
 def test_crear_usuario_con_contraseña_temporal(api, db):
@@ -557,7 +557,7 @@ def test_cambiar_correo_respeta_unicidad(api, db):
     assert r.json()["email"] == "nuevo@example.com"
 
 
-# ─── No escalar privilegios (revisión de Esteban, PR #31) ──
+# No escalar privilegios (revisión de Esteban, PR #31)
 
 
 def test_nadie_modifica_su_propio_perfil(api, db):
@@ -604,7 +604,7 @@ def test_no_se_asigna_ni_administra_un_perfil_con_mas_permisos(api, db):
     assert r.status_code == 403
 
 
-# ─── Tiempo de respuesta del login (revisión de Esteban, PR #31) ──
+# Tiempo de respuesta del login (revisión de Esteban, PR #31)
 
 
 def test_login_hace_el_mismo_trabajo_exista_o_no_el_correo(db):
@@ -635,7 +635,7 @@ def test_login_hace_el_mismo_trabajo_exista_o_no_el_correo(db):
     assert any(s.lstrip().upper().startswith("UPDATE") for s in existe)
 
 
-# ─── Carrera al desactivar gerentes (revisión de Esteban, PR #31) ──
+# Carrera al desactivar gerentes (revisión de Esteban, PR #31)
 
 
 def test_dos_desactivaciones_simultaneas_no_dejan_sin_gerente(_engine):
@@ -714,7 +714,7 @@ def test_dos_desactivaciones_simultaneas_no_dejan_sin_gerente(_engine):
             limpiar.commit()
 
 
-# ─── Detalles de la segunda revisión (Esteban, PR #31) ──
+# Detalles de la segunda revisión (Esteban, PR #31)
 
 
 def test_cambiar_la_propia_contraseña_levanta_el_bloqueo(api, db):

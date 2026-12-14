@@ -1,7 +1,7 @@
 """
 Generador del diagrama ER (01_documentacion/arquitectura/DIAGRAMA-ER.md).
 
-No prueba el diagrama en sí — ese es el punto: nunca se escribe a mano.
+No prueba el diagrama en sí, y es a propósito: nunca se escribe a mano.
 Prueba que el generador lee el esquema real y no se equivoca en lo que
 sí se puede verificar mecánicamente: cuántas tablas hay, que cada
 columna PK/FK/UK se marca sin comillas (si Mermaid las recibe con
@@ -19,7 +19,7 @@ CANTIDAD_DE_TABLAS = 26
 def test_el_esquema_tiene_las_25_tablas_conocidas() -> None:
     """
     Si este número cambia por un modelo nuevo, hay que regenerar el
-    diagrama (y actualizar este número) — no dejarlo desactualizado
+    diagrama (y actualizar este número), no dejarlo desactualizado
     como pasó con el que estaba escrito a mano.
     """
     assert len(Base.metadata.tables) == CANTIDAD_DE_TABLAS

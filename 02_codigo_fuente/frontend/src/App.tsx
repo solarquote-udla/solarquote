@@ -84,19 +84,19 @@ function Raiz() {
 const router = createBrowserRouter(
   createRoutesFromElements(
     <Route element={<Raiz />}>
-          {/* ─── Públicas ───────────────────────────── */}
+          {/* Públicas */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/sin-permisos" element={<SinPermisosPage />} />
           <Route path="/cambiar-password" element={<CambiarPasswordPage />} />
 
-          {/* ─── Dashboard: todo usuario con sesión ─── */}
+          {/* Dashboard: todo usuario con sesión */}
           <Route element={<RutaProtegida />}>
             <Route element={<AppLayout />}>
               <Route index element={<InicioPage />} />
             </Route>
           </Route>
 
-          {/* ─── CÁLCULO ────────────────────────────── */}
+          {/* CÁLCULO */}
           {conPermiso(
             Permiso.GENERAR_LAYOUT,
             <>
@@ -129,7 +129,7 @@ const router = createBrowserRouter(
             </>,
           )}
 
-          {/* ─── OPERACIONES ────────────────────────── */}
+          {/* OPERACIONES */}
           {conPermiso(
             Permiso.DESPACHO,
             <>
@@ -151,7 +151,7 @@ const router = createBrowserRouter(
           )}
           {conPermiso(Permiso.CLIENTES, <Route path="clientes" element={<ClientesPage />} />)}
 
-          {/* ─── CONFIGURACIÓN ──────────────────────── */}
+          {/* CONFIGURACIÓN */}
           {conPermiso(Permiso.PANELES, <Route path="configuracion/paneles" element={<PanelesPage />} />)}
           {conPermiso(Permiso.INVERSORES, <Route path="configuracion/inversores" element={<InversoresPage />} />)}
           {conPermiso(Permiso.MATERIALES, <Route path="configuracion/materiales" element={<MaterialesPage />} />)}

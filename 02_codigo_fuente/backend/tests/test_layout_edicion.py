@@ -1,5 +1,5 @@
 """
-Pruebas de la edición manual de bloques — SQ-64.
+Pruebas de la edición manual de bloques (SQ-64).
 
 Dos niveles:
   - Geometría pura (`construir_bloque`, `validar_bloques`), sin base.
@@ -43,7 +43,7 @@ LADO_MENOR = 1.134
 TERRENO = [[0, 0], [100, 0], [100, 60], [0, 60]]
 
 
-# ─── Geometría pura ─────────────────────────────────────────────────
+# Geometría pura
 
 
 @pytest.mark.parametrize("angulo", [0, 15, 90, 237.5])
@@ -141,7 +141,7 @@ def test_pasillo_angosto_solo_advierte():
     ]
 
 
-# ─── Servicio contra la base ────────────────────────────────────────
+# Servicio contra la base
 
 
 @pytest.fixture

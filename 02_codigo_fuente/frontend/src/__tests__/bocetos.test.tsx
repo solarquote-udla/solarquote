@@ -77,7 +77,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// ─── Cargar boceto ──────────────────────────────────────────────────
+// Cargar boceto
 
 async function abrirCarga() {
   montar(<CargarBocetoPage />, "/bocetos", ["/bocetos"]);
@@ -193,7 +193,7 @@ describe("Cargar boceto", () => {
   });
 });
 
-// ─── Confirmación del boceto ────────────────────────────────────────
+// Confirmación del boceto
 
 async function abrirConfirmacion(cambios: Record<string, unknown> = {}) {
   vi.mocked(bocetos.obtenerBoceto).mockResolvedValue(BOCETO(cambios) as never);

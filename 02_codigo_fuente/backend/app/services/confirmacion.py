@@ -1,5 +1,5 @@
 """
-Confirmación del diseño y paso a la cotización — RF-05.
+Confirmación del diseño y paso a la cotización (RF-05).
 
 El Gerente revisa el diagrama del layout (bloques, proporción, equipo) y
 lo confirma explícitamente; recién entonces se calculan los materiales
