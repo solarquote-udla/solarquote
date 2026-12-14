@@ -1,4 +1,4 @@
-"""Contrato del conteo de varillas — RF-14."""
+"""Contrato del conteo de varillas (RF-14)."""
 
 from pydantic import BaseModel, Field
 

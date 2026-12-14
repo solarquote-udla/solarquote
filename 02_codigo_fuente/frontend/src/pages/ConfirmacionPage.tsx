@@ -1,5 +1,5 @@
 /**
- * Diagrama de confirmación — RF-05.
+ * Diagrama de confirmación (RF-05).
  *
  * Como en el prototipo: el plano con los bloques coloreados por inversor a
  * la izquierda y, a la derecha, el resumen, el detalle de bloques (L, A,
@@ -221,7 +221,7 @@ export function ConfirmacionPage() {
         </div>
 
         <aside className="space-y-5">
-          {/* ─── Resumen ─────────────────────────────── */}
+          {/* Resumen */}
           <div>
             <h2 className="text-xs font-semibold tracking-wider text-acero-400">RESUMEN</h2>
             <div className="mt-2 grid grid-cols-2 gap-3">
@@ -243,7 +243,7 @@ export function ConfirmacionPage() {
             </div>
           </div>
 
-          {/* ─── Detalle de bloques: L, A, B ─────────── */}
+          {/* Detalle de bloques: L, A, B */}
           {layout && (
             <div className="rounded-xl border border-acero-200 bg-superficie p-5">
               <h2 className="text-xs font-semibold tracking-wider text-acero-400">DETALLE DE BLOQUES</h2>
@@ -281,7 +281,7 @@ export function ConfirmacionPage() {
             </div>
           )}
 
-          {/* ─── Proporción antisísmica ──────────────── */}
+          {/* Proporción antisísmica */}
           {layout &&
             fuera.map((t) => (
               <AvisoNoCompacto
@@ -293,7 +293,7 @@ export function ConfirmacionPage() {
               />
             ))}
 
-          {/* ─── Equipo ──────────────────────────────── */}
+          {/* Equipo */}
           {equipo && (
             <div className="rounded-xl border border-acero-200 bg-superficie p-5">
               <h2 className="text-xs font-semibold tracking-wider text-acero-400">EQUIPO</h2>
@@ -316,10 +316,10 @@ export function ConfirmacionPage() {
             </div>
           )}
 
-          {/* ─── Condiciones de la proforma ──────────── */}
+          {/* Condiciones de la proforma */}
           {!cotizado && <FormularioCondiciones estado={condiciones} deshabilitado={confirmando} />}
 
-          {/* ─── Confirmación ────────────────────────── */}
+          {/* Confirmación */}
           {!cotizado && (
             <div className="space-y-3">
               {layout && !layout.desactualizado && bloquesFuera > 0 && (

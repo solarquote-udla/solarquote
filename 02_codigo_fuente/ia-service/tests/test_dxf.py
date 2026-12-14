@@ -83,7 +83,7 @@ def test_planta_grande_en_tiempo_razonable():
     assert [(b.paneles_largo, b.paneles_ancho, b.repeticiones) for b in r.bloques] == [(4, 24, 30)]
 
 
-# ─── Planos reales de HEXtructure (revisión del 25 de noviembre) ────────
+# Planos reales de HEXtructure (revisión del 25 de noviembre)
 
 LARGO_REAL, CORTO_REAL = 2.348, 1.303
 

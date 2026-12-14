@@ -1,5 +1,5 @@
 /**
- * Catálogo de inversores de referencia — RF-08.
+ * Catálogo de inversores de referencia (RF-08).
  *
  * Igual que los paneles: estos datos solo agilizan la captura en RF-02,
  * el formulario de equipo guarda su propia copia (snapshot), no una

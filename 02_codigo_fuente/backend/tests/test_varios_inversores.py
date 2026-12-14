@@ -109,7 +109,7 @@ def como_edicion(layout: dict, inversores: dict[int, int | None] | None = None) 
     }
 
 
-# ─── Equipo (RF-02) ─────────────────────────────────────────────────
+# Equipo (RF-02)
 
 
 def test_guardar_y_leer_varios_inversores(api, h, pid):
@@ -188,7 +188,7 @@ def test_equipo_sin_inversores_es_422(api, h, pid):
     assert r.status_code == 422
 
 
-# ─── Layout (RF-03) ─────────────────────────────────────────────────
+# Layout (RF-03)
 
 
 def test_generar_reparte_los_bloques_entre_los_inversores(api, h, pid):
@@ -255,7 +255,7 @@ def test_cambiar_el_panel_si_desactualiza(api, h, pid):
     assert leer(api, h, pid)["desactualizado"]
 
 
-# ─── Edición y reagrupar ────────────────────────────────────────────
+# Edición y reagrupar
 
 
 def test_pasar_un_bloque_a_otro_inversor(api, h, pid):

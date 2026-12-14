@@ -1,5 +1,5 @@
 """
-Endpoints del catálogo de inversores — RF-08.
+Endpoints del catálogo de inversores (RF-08).
 
   GET   /api/inversores          → listado (?incluir_inactivos=)
   GET   /api/inversores/{id}     → detalle

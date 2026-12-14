@@ -33,7 +33,7 @@ export function AppLayout() {
 
   return (
     <div className="flex h-screen bg-acero-50 print:block print:h-auto">
-      {/* ─── Barra lateral ─────────────────────────────── */}
+      {/* Barra lateral */}
       <aside className="flex w-64 shrink-0 flex-col border-r border-acero-200 bg-superficie print:hidden">
         <div className="flex h-16 shrink-0 items-center border-b border-acero-200 px-6">
           <span className="text-xl font-bold tracking-tight text-acero-900">
@@ -83,7 +83,7 @@ export function AppLayout() {
         </div>
       </aside>
 
-      {/* ─── Contenido ─────────────────────────────────── */}
+      {/* Contenido */}
       <div className="flex flex-1 flex-col overflow-hidden print:overflow-visible">
         <header className="flex h-16 shrink-0 items-center justify-end gap-4 border-b border-acero-200 bg-superficie px-6 print:hidden">
           <div className="text-right">

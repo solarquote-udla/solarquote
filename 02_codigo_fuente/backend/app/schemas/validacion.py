@@ -1,4 +1,4 @@
-"""Esquemas de la validación de materiales — RF-14, RF-15 y RF-16."""
+"""Esquemas de la validación de materiales (RF-14, RF-15 y RF-16)."""
 
 from datetime import datetime
 from typing import Literal
@@ -27,7 +27,7 @@ def _texto_opcional(valor: str | None) -> str | None:
     return valor.strip() or None
 
 
-# ─── Entrada ────────────────────────────────────────────────────────
+# Entrada
 
 
 class ItemDespachoEntrada(BaseModel):
@@ -89,7 +89,7 @@ class RecepcionCrear(BaseModel):
     _opcional = field_validator("observaciones")(_texto_opcional)
 
 
-# ─── Salida ─────────────────────────────────────────────────────────
+# Salida
 
 
 class MaterialAValidarLeer(BaseModel):

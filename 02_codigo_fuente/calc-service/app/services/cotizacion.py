@@ -13,7 +13,7 @@ los manda el backend, sin pasar por `calcular_materiales`: son cantidad
 fija por cotización, no función de L/A/B.
 
 `calcular_materiales` siempre calcula los 10 códigos de fórmula, sin
-saber cuáles siguen activos — eso lo filtra `entrada.precios`: el
+saber cuáles siguen activos. Eso lo filtra `entrada.precios`: el
 backend solo manda precio de los códigos activos (`crear_cotizacion`),
 así que un código sin precio aquí es uno desactivado, y se excluye del
 todo de la cotización, no es un error.

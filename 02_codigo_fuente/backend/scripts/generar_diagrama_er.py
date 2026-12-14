@@ -4,12 +4,12 @@ para pegarlo en 01_documentacion/arquitectura/DIAGRAMA-ER.md.
 
 El diagrama se escribía a mano y se desactualizaba cada vez que se
 agregaba una tabla (llegó a decir 17 cuando ya había 24). Esto lo
-resuelve de raíz: lee `Base.metadata` — lo mismo que usa Alembic para
-detectar cambios — así que nunca puede faltar ni sobrar una tabla.
+resuelve de raíz: lee `Base.metadata`, lo mismo que usa Alembic para
+detectar cambios, así que nunca puede faltar ni sobrar una tabla.
 
 Lo que se genera automáticamente: columnas, tipos, PK/FK/UK, si la
 columna acepta null, y las relaciones (incluida la cardinalidad: "||"
-exactamente una fila, "o|" cero o una, "o{" cero o muchas — deducida de
+exactamente una fila, "o|" cero o una, "o{" cero o muchas, deducida de
 si la columna FK es nullable y de si está en una restricción UNIQUE).
 Lo que NO se genera, porque no está en el esquema, y queda a mano en el
 resto de DIAGRAMA-ER.md: las notas de por qué una relación no es FK
@@ -27,7 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import app.models  # noqa: E402,F401 — registra las tablas en Base.metadata
+import app.models  # noqa: E402,F401 (registra las tablas en Base.metadata)
 from app.core.database import Base  # noqa: E402
 from sqlalchemy import Table, UniqueConstraint  # noqa: E402
 
@@ -77,7 +77,7 @@ def _entidad(tabla: Table) -> str:
     lineas = [f"    {tabla.name.upper()} {{"]
     for columna in tabla.columns:
         marcas = []
-        # Mermaid distingue las palabras clave (PK, FK, UK — sin comillas,
+        # Mermaid distingue las palabras clave (PK, FK, UK: sin comillas,
         # dibuja el ícono de llave) del comentario (con comillas, solo
         # texto). Si se meten las claves dentro de las comillas, Mermaid
         # las trata como comentario y no dibuja nada.

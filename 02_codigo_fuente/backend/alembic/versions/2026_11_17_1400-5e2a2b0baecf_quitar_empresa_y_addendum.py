@@ -2,7 +2,7 @@
 
 Pedido de Santi en la reunion del 17 de noviembre (ver acta/ERS de
 Joseph): el catalogo de clientes no necesita "Empresa", y la proforma de
-HEXtructure no tiene addendum (mermas de instalacion) — es subtotal, IVA
+HEXtructure no tiene addendum (mermas de instalacion): es subtotal, IVA
 y total.
 
 El downgrade restaura las columnas vacias/en 0: el dato de empresa y el

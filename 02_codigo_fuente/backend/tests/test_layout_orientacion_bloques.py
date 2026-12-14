@@ -1,5 +1,5 @@
 """
-Orientación de los bloques — RF-03.
+Orientación de los bloques (RF-03).
 
 Revisión del 25 de noviembre: en los planos reales de HEXtructure los
 bloques siguen el terreno (Envasur, Ecuahielos), no siempre el norte, y no
@@ -55,7 +55,7 @@ def _paralelo_o_perpendicular(a: float, b: float) -> bool:
     return min(diferencia, 90 - diferencia) < 0.01
 
 
-# ─── angulos_del_terreno ────────────────────────────────────────────
+# angulos_del_terreno
 
 
 def test_rectangulo_recto_propone_norte_y_su_giro_de_90():
@@ -75,7 +75,7 @@ def test_lado_muy_corto_no_propone_direccion():
     assert len(angulos_del_terreno(terreno)) == 2
 
 
-# ─── generar_layout ─────────────────────────────────────────────────
+# generar_layout
 
 
 def test_envasur_alineado_al_terreno_da_los_seis_bloques_de_la_ct203a():
@@ -170,7 +170,7 @@ def test_orientacion_desconocida_se_rechaza():
         generar_layout(rectangulo(100, 60), [], PANEL_PLANO, ParametrosLayout(), orientacion_norte=0, orientacion_bloques="este")
 
 
-# ─── API ────────────────────────────────────────────────────────────
+# API
 
 PARAMETROS = {
     "paneles_largo": 4,
@@ -270,7 +270,7 @@ def test_orientacion_invalida_responde_422(api, proyecto):
     assert r.status_code == 422
 
 
-# ─── Revisión de Esteban del #107 y del #109 ────────────────────────
+# Revisión de Esteban del #107 y del #109
 
 
 def test_si_alineado_no_entra_nada_se_usa_el_norte_y_se_avisa(monkeypatch):

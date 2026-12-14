@@ -1,6 +1,6 @@
 /**
  * services/api.ts: mensajeDeError y erroresDeCampo contra lo que entrega
- * el manejador global de 422 del backend (app/core/errores.py) — ya en
+ * el manejador global de 422 del backend (app/core/errores.py), ya en
  * español, con el `type` de cada error y sin el prefijo "Value error, "
  * de Pydantic.
  *

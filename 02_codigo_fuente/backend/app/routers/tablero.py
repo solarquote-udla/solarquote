@@ -1,5 +1,5 @@
 """
-Endpoint del tablero de indicadores — RF-13.
+Endpoint del tablero de indicadores (RF-13).
 
   GET /api/tablero   → los cuatro indicadores del backlog, en una sola
                         respuesta (ver `services/tablero.py`)

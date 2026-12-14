@@ -1,5 +1,5 @@
 """
-Schemas de la configuración de equipo — RF-02.
+Schemas de la configuración de equipo (RF-02).
 
 En la API, el panel va anidado para que el contrato se lea solo; en la
 tabla va plano porque es uno por proyecto. Los inversores son una lista:
@@ -69,7 +69,7 @@ class Inversor(BaseModel):
 
     # "Ambos o ninguno" necesita saber si cada voltaje vino realmente en
     # el request (no solo si terminó en None), y eso solo se sabe con el
-    # modelo ya armado — por eso sigue siendo un model_validator, con
+    # modelo ya armado. Por eso sigue siendo un model_validator, con
     # loc en el cuerpo entero. La comparación Vmax > Vmin, en cambio, solo
     # necesita los valores ya puestos: va en vmin_v, el campo declarado
     # después, para que el 422 diga junto a cuál va el error.
@@ -122,7 +122,7 @@ class ConfiguracionEquipoGuardar(BaseModel):
     )
 
 
-# ─── Resultados calculados ──────────────────────────────────────────
+# Resultados calculados
 
 
 class LimitesStringLeer(BaseModel):

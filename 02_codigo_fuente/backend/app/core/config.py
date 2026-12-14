@@ -23,13 +23,13 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # ─── Aplicación ─────────────────────────────────────
+    # Aplicación
     APP_NAME: str = "SolarQuote API"
     APP_VERSION: str = "0.1.0"
     ENVIRONMENT: Literal["development", "staging", "production"] = "development"
     DEBUG: bool = True
 
-    # ─── Base de datos ──────────────────────────────────
+    # Base de datos
     # Formato: postgresql://usuario:password@host/basededatos
     DATABASE_URL: str
 
@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     # pydantic-settings solo lee del .env los campos declarados.
     TEST_DATABASE_URL: str | None = None
 
-    # ─── Seguridad / JWT ────────────────────────────────
+    # Seguridad / JWT
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 8  # 8 horas
@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     MAX_INTENTOS_LOGIN: int = Field(default=5, ge=1)
     MINUTOS_BLOQUEO_LOGIN: int = Field(default=15, ge=1)
 
-    # ─── CORS ───────────────────────────────────────────
+    # CORS
     # Orígenes permitidos, separados por coma en el .env
     CORS_ORIGINS: str = "http://localhost:5173"
 
@@ -68,7 +68,7 @@ class Settings(BaseSettings):
             raise ValueError(f"CORS_ORIGIN_REGEX no es un patrón válido: {error}") from error
         return valor.strip()
 
-    # ─── Microservicios ─────────────────────────────────
+    # Microservicios
     IA_SERVICE_URL: str = "http://localhost:8001"
     CALC_SERVICE_URL: str = "http://localhost:8002"
 
@@ -81,7 +81,7 @@ class Settings(BaseSettings):
     # resto de la API funciona igual.
     IA_SERVICE_SECRET: str | None = None
 
-    # ─── Cotización (RF-06) ─────────────────────────────
+    # Cotización (RF-06)
     # calc-service no asume ninguna tasa: la resuelve este valor y se la
     # manda en cada request a /api/cotizacion/calcular.
     IVA_PORCENTAJE: Decimal = Field(default=Decimal("15"), ge=0, le=100)
@@ -93,7 +93,7 @@ class Settings(BaseSettings):
     PROFORMA_PREFIJO: str = Field(default="CT", min_length=1, max_length=6, pattern=r"^[A-Z]+$")
     PROFORMA_PRIMER_NUMERO: int = Field(default=1, ge=1)
 
-    # ─── Datos del oferente para el documento de la proforma (RF-07) ───
+    # Datos del oferente para el documento de la proforma (RF-07)
     # Se cargan del .env local o de las variables de Railway, nunca con
     # un valor por defecto en el código: el repositorio es público. Un
     # campo vacío simplemente no aparece en el documento (ver
@@ -111,7 +111,7 @@ class Settings(BaseSettings):
     HEXTRUCTURE_BANCO_NUMERO_CUENTA: str = ""
     HEXTRUCTURE_BANCO_TITULAR: str = ""
 
-    # ─── Condiciones comerciales de la proforma (RF-07) ─────────────────
+    # Condiciones comerciales de la proforma (RF-07)
     # A diferencia de los datos del oferente, esto no es sensible: son
     # las condiciones comerciales de HEXtructure, no datos de contacto o
     # de la cuenta bancaria. Van con un valor por defecto, configurable

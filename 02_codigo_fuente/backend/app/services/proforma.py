@@ -1,5 +1,5 @@
 """
-Numeración de las proformas — RF-07.
+Numeración de las proformas (RF-07).
 
 Formato PREFIJO-NNN-AAAA, como en el prototipo (CT-130-2026): correlativo
 por año, con el año de Ecuador. `PROFORMA_PRIMER_NUMERO` permite

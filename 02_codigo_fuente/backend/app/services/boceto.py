@@ -1,5 +1,5 @@
 """
-Boceto del cliente — RF-04 (carga y lectura) y RF-05 (confirmación).
+Boceto del cliente: RF-04 (carga y lectura) y RF-05 (confirmación).
 
 Flujo:
   1. El Gerente carga el archivo que envió el cliente (PDF, imagen, DXF o DWG).
@@ -15,7 +15,7 @@ La potencia (kWp) y el precio por Wp de la proforma necesitan un panel
 con Wp conocido. Ese panel sale, en orden: el propio del boceto
 (`panel_id`, elegido del catálogo sin depender del equipo del Paso 2,
 pedido de Joseph del 4 de diciembre), el del equipo si ya se configuró
-(RF-02), o si no el de referencia de 2278 × 1134 mm — este último sin Wp.
+(RF-02), o si no el de referencia de 2278 × 1134 mm, este último sin Wp.
 """
 
 from pydantic import BaseModel, Field, ValidationError, field_validator

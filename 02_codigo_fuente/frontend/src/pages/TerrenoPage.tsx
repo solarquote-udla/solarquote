@@ -1,5 +1,5 @@
 /**
- * Asistente, Paso 1 — Terreno (RF-01).
+ * Asistente, Paso 1: Terreno (RF-01).
  *
  * El mapa (o el plano) a la izquierda y, a la derecha, los datos del
  * proyecto y las medidas del terreno. Sin id en la ruta (/generar) es un
@@ -157,7 +157,7 @@ export function TerrenoPage() {
   const proyectoId = Number(parametro);
   const idValido = esNuevo || (Number.isInteger(proyectoId) && proyectoId > 0);
 
-  // ─── Estado del servidor ─────────────────────────────
+  // Estado del servidor
   const [proyecto, setProyecto] = useState<Proyecto | null>(null);
   const [guardado, setGuardado] = useState<Terreno | null>(null);
   const [clientes, setClientes] = useState<ClienteListado[]>([]);
@@ -167,7 +167,7 @@ export function TerrenoPage() {
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
-  // ─── Estado de edición ───────────────────────────────
+  // Estado de edición
   const [datos, setDatos] = useState<DatosProyecto>(DATOS_VACIOS);
   const [vertices, setVertices] = useState<Punto[]>([]);
   // El norte arranca arriba (0°): sin definir, el layout lo tomaba igual y
@@ -177,7 +177,7 @@ export function TerrenoPage() {
   const [dimensiones, setDimensiones] = useState({ ancho: "", largo: "" });
   const [verCoordenadas, setVerCoordenadas] = useState(false);
 
-  // ─── Dibujo ──────────────────────────────────────────
+  // Dibujo
   const [dibujando, setDibujando] = useState(false);
   const [borrador, setBorrador] = useState<Punto[]>([]);
   const [lienzo, setLienzo] = useState({ ancho: 100, alto: 60 });
@@ -187,7 +187,7 @@ export function TerrenoPage() {
   const [guardando, setGuardando] = useState(false);
   const setError = useAvisos().error;
 
-  // ─── Mapa (al estilo de Smart Design) ─────────────────
+  // Mapa (al estilo de Smart Design)
   const [vista, setVista] = useState<"mapa" | "plano">("mapa");
   const [enfoque, setEnfoque] = useState(0);
   const [buscando, setBuscando] = useState(false);
@@ -270,7 +270,7 @@ export function TerrenoPage() {
   const claseCampo = (campo: CampoPaso1) => `mt-1 ${CAMPO_BASE} ${bordeCampo(visible(campo))}`;
   const tocar = (campo: CampoPaso1) => () => setTocados((t) => ({ ...t, [campo]: true }));
 
-  // ─── Geometría ───────────────────────────────────────
+  // Geometría
 
   /** Única forma de cambiar el contorno. */
   function cambiarContorno(nuevos: Punto[]) {
@@ -353,7 +353,7 @@ export function TerrenoPage() {
     setDibujoEnMapa(false);
   }
 
-  // ─── Terreno sobre el mapa ───────────────────────────
+  // Terreno sobre el mapa
   // El contorno se mide en metros desde el punto de ubicación, con la
   // orientación del norte del terreno (0 si no está definida).
 
@@ -408,7 +408,7 @@ export function TerrenoPage() {
     cambiarContorno(vertices.map((p, i) => (i === indice ? (eje === 0 ? [valor, p[1]] : [p[0], valor]) : p)));
   }
 
-  // ─── Búsqueda de dirección ───────────────────────────
+  // Búsqueda de dirección
 
   async function buscar() {
     const texto = datos.ubicacion.trim();
@@ -450,7 +450,7 @@ export function TerrenoPage() {
     setEnfoque((n) => n + 1);
   }
 
-  // ─── Siguiente: guarda proyecto y terreno ────────────
+  // Siguiente: guarda proyecto y terreno
 
   function validar():
     | { proyecto: ProyectoActualizar & { cliente_id?: number }; vertices: Punto[] }
@@ -534,7 +534,7 @@ export function TerrenoPage() {
     }
   }
 
-  // ─── Render ──────────────────────────────────────────
+  // Render
 
   if (!idValido) {
     return <p className="text-sm text-red-600">El identificador del proyecto no es válido.</p>;
@@ -558,7 +558,7 @@ export function TerrenoPage() {
       <EncabezadoProyecto paso={1} proyecto={proyecto} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
-        {/* ─── Mapa y plano ─────────────────────────────── */}
+        {/* Mapa y plano */}
         <section>
           <div className="mb-3 inline-flex rounded-lg border border-acero-300 p-0.5" role="tablist" aria-label="Vista del terreno">
             {(["mapa", "plano"] as const).map((v) => (
@@ -636,7 +636,7 @@ export function TerrenoPage() {
           )}
         </section>
 
-        {/* ─── Panel derecho ────────────────────────────── */}
+        {/* Panel derecho */}
         <aside className="space-y-4 self-start lg:sticky lg:top-6 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
           <div className={TARJETA}>
             <h2 className={TITULO_TARJETA}>DATOS DEL PROYECTO</h2>

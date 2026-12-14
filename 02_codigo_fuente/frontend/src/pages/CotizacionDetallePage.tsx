@@ -1,9 +1,9 @@
 /**
- * Detalle de una cotización — RF-10.
+ * Detalle de una cotización (RF-10).
  *
  * Todo lo que quedó persistido al emitirla: snapshot del cliente,
  * ítems (L, A, B), desglose de materiales y totales. No se recalcula
- * contra el catálogo actual — ver CotizacionDetalleLeer en el backend.
+ * contra el catálogo actual (ver CotizacionDetalleLeer en el backend).
  *
  * Arriba, la línea de tiempo de la propuesta (RF-16) con el enlace a los
  * reportes de despacho y recepción. Después de los ítems, la planta del

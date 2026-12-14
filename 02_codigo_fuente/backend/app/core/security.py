@@ -23,7 +23,7 @@ LONGITUD_MAX_PASSWORD = 72
 _HASH_SEÑUELO = bcrypt.hashpw(b"solarquote-senuelo", bcrypt.gensalt()).decode("utf-8")
 
 
-# ─── Contraseñas ────────────────────────────────────────
+# Contraseñas
 
 def hash_password(password: str) -> str:
     """
@@ -57,7 +57,7 @@ def verificar_password_señuelo(password: str) -> None:
     verificar_password(password, _HASH_SEÑUELO)
 
 
-# ─── Tokens JWT ─────────────────────────────────────────
+# Tokens JWT
 
 def crear_access_token(*, usuario_id: int, version: int) -> str:
     """

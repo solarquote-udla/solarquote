@@ -1,5 +1,5 @@
 /**
- * Catálogo de materiales — RF-09.
+ * Catálogo de materiales (RF-09).
  *
  * Alta, edición (nombre/unidad) y baja lógica de los materiales. El código
  * es fijo una vez creado: lo usan las fórmulas f(L,A,B) del cálculo en

@@ -1,5 +1,5 @@
 """
-Documentos de la proforma en Word y Excel — RF-07.
+Documentos de la proforma en Word y Excel (RF-07).
 
 Formato de la proforma de HEXtructure (CT519 y CT521A): logo, recuadros
 del oferente y del cliente, franja con potencia, paneles, plazo y
@@ -63,7 +63,7 @@ CAMPOS_OFERENTE = [
 def datos_oferente(monkeypatch):
     """
     Datos de prueba, con la misma forma que los reales (ver `.env`, nunca
-    en el código: el repositorio es público) — alcanza para probar que
+    en el código: el repositorio es público). Alcanza para probar que
     cada campo aparece donde debe.
     """
     valores = {
@@ -107,7 +107,7 @@ def _cotizacion_con_materiales(db: Session, **campos) -> Cotizacion:
     """
     Dos materiales que SÍ están en el orden de la proforma real
     (VAR1650 antes que HEX_V18MM) para probar el orden sin depender de
-    sufijos únicos — por eso, a diferencia de otras fábricas de prueba,
+    sufijos únicos. Por eso, a diferencia de otras fábricas de prueba,
     usa los códigos reales tal cual. Una base de pruebas por test
     (transacción revertida) hace que no choquen entre sí.
     """
@@ -157,7 +157,7 @@ def _cotizacion_con_materiales(db: Session, **campos) -> Cotizacion:
     return cotizacion
 
 
-# ─── _moneda: formato de Ecuador ──────────────────────────────────────
+# _moneda: formato de Ecuador
 
 
 @pytest.mark.parametrize(
@@ -186,7 +186,7 @@ def test_numero_formato_ecuador_sin_signo_de_dolar(valor, esperado) -> None:
     "valor,esperado",
     [
         # Mismo formato para todos: ni el addendum/IVA en dos decimales fijos
-        # ("5.00%") ni los pagos sin ninguno ("30%") — antes convivían los dos.
+        # ("5.00%") ni los pagos sin ninguno ("30%"); antes convivían los dos.
         (Decimal("5.00"), "5%"),
         (Decimal("30"), "30%"),
         (Decimal("15.00"), "15%"),
@@ -204,7 +204,7 @@ def test_pluralizar_segun_la_cantidad(cantidad, esperado) -> None:
     assert _pluralizar(cantidad, "año", "años") == esperado
 
 
-# ─── Orden de materiales (no alfabético) ──────────────────────────────
+# Orden de materiales (no alfabético)
 
 
 def test_materiales_en_el_orden_de_la_proforma_real(db: Session) -> None:
@@ -241,7 +241,7 @@ def test_material_fuera_del_orden_conocido_cae_al_final(db: Session) -> None:
     assert [m.material.codigo for m in ordenados] == ["VAR1650", "ZZZ_NUEVO"]
 
 
-# ─── Formato de HEXtructure: códigos, descripciones y unidades ────────
+# Formato de HEXtructure: códigos, descripciones y unidades
 
 
 def test_codigos_y_descripciones_de_la_proforma_de_hextructure() -> None:
@@ -263,7 +263,7 @@ def test_la_unidad_sale_del_material(unidad, esperada) -> None:
     assert documentos._unidad(material) == esperada
 
 
-# ─── Servicio: generar_word ────────────────────────────────────────────
+# Servicio: generar_word
 
 
 def _texto_word(documento) -> str:
@@ -420,7 +420,7 @@ def test_word_sin_potencia_ni_paneles_deja_la_franja_con_guion(db: Session, sin_
     assert "PANEL:" not in _texto_word(documento)
 
 
-# ─── Servicio: generar_excel (editable, con fórmulas) ─────────────────
+# Servicio: generar_excel (editable, con fórmulas)
 
 
 def _fila_con_etiqueta(hoja, etiqueta: str, columna: str) -> int:
@@ -562,7 +562,7 @@ def test_excel_sin_datos_del_oferente_no_falla(db: Session, sin_datos_oferente) 
     assert "Banco" not in aplanado
 
 
-# ─── nombre_archivo ─────────────────────────────────────────────────────
+# nombre_archivo
 
 
 def test_nombre_archivo_usa_la_proforma_o_el_id_si_es_borrador(db: Session) -> None:
@@ -573,7 +573,7 @@ def test_nombre_archivo_usa_la_proforma_o_el_id_si_es_borrador(db: Session) -> N
     assert documentos.nombre_archivo(borrador, "xlsx") == f"Proforma cotizacion-{borrador.id}.xlsx"
 
 
-# ─── API: descarga ───────────────────────────────────────────────────
+# API: descarga
 
 TIPOS_MEDIO = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
