@@ -145,9 +145,8 @@ export function AppLayout() {
             onClick={() => {
               // Cerrar sesión desmonta la pantalla sin pasar por el router: se pregunta aquí
               if (hayCambiosPendientes() && !window.confirm("Hay cambios sin guardar. Si cierras sesión se pierden. ¿Salir de todas formas?")) return;
-              // Al login sin destino: quien entre después no cae en la última pantalla del anterior
-              cerrarSesion();
-              navegar("/login", { replace: true });
+              // Primero al inicio: así el login no recuerda la última pantalla y quien entre después no cae ahí
+              void Promise.resolve(navegar("/", { replace: true })).then(cerrarSesion);
             }}
             className="rounded-lg border border-acero-300 px-3 py-1.5 text-sm text-acero-600 transition hover:bg-acero-100"
           >
