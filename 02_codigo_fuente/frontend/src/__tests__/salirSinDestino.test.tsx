@@ -4,7 +4,7 @@
  * cotización y veía "No tienes permisos". Con "Salir" el login ya no
  * recuerda la pantalla; si la sesión se pierde por otra causa, sí.
  */
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -21,11 +21,20 @@ vi.mock("@/services/auth", () => ({
   cambiarPassword: vi.fn(),
 }));
 
-let auth: ReturnType<typeof useAuth>;
-
 function Sonda() {
-  auth = useAuth();
-  return <Outlet />;
+  const { iniciarSesion, cerrarSesion, salioConBoton } = useAuth();
+  return (
+    <>
+      <button type="button" onClick={() => void iniciarSesion("g@ejemplo.com", "clave")}>
+        entrar
+      </button>
+      <button type="button" onClick={cerrarSesion}>
+        salir
+      </button>
+      <p>salió con el botón: {String(salioConBoton)}</p>
+      <Outlet />
+    </>
+  );
 }
 
 function Login() {
@@ -51,7 +60,8 @@ async function montarEnCotizacion() {
       <RouterProvider router={router} />
     </AuthProvider>,
   );
-  await act(() => auth.iniciarSesion("g@ejemplo.com", "clave"));
+  fireEvent.click(screen.getByRole("button", { name: "entrar" }));
+  await screen.findByText("salió con el botón: false");
   await act(() => router.navigate("/cotizaciones/7"));
   expect(screen.getByText("COTIZACION")).toBeTruthy();
 }
@@ -64,15 +74,15 @@ afterEach(() => {
 describe("Salir", () => {
   it("con el botón, el login no recuerda la cotización", async () => {
     await montarEnCotizacion();
-    act(() => auth.cerrarSesion());
+    fireEvent.click(screen.getByRole("button", { name: "salir" }));
     expect(await screen.findByText("LOGIN sin destino")).toBeTruthy();
   });
 
   it("al volver a entrar, se recuerda otra vez a dónde iba", async () => {
     await montarEnCotizacion();
-    act(() => auth.cerrarSesion());
-    await screen.findByText("LOGIN sin destino");
-    await act(() => auth.iniciarSesion("g@ejemplo.com", "clave"));
-    expect(auth.salioConBoton).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "salir" }));
+    await screen.findByText("salió con el botón: true");
+    fireEvent.click(screen.getByRole("button", { name: "entrar" }));
+    expect(await screen.findByText("salió con el botón: false")).toBeTruthy();
   });
 });
