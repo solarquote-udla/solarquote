@@ -119,6 +119,11 @@ from shapely.ops import unary_union
 
 from app.services.calculo_equipo import RELACION_DC_AC_MAXIMA, limites_string, numero_es
 
+
+def _numero(valor: float) -> str:
+    """Con un decimal solo si hace falta, como en la pantalla: 316 y 1.209,6."""
+    return numero_es(valor, 0 if float(valor).is_integer() else 1)
+
 # Bloque compacto (antisísmico): A = 3 · L, en paneles.
 RELACION_OBJETIVO = 3.0
 
@@ -1209,8 +1214,8 @@ def generar_layout(
     if orientacion_bloques == "terreno" and terreno_elegido is None:
         # Revisión del #107: no cambiar en silencio lo que se pidió
         advertencias.append(
-            "Se pidió alinear los bloques con el terreno, pero así no entra ningún bloque: se usó "
-            "el norte. La orientación del layout queda como Norte."
+            "Se pidió alinear los bloques con el terreno, pero así no entra ningún bloque. "
+            "Se alinearon con el norte."
         )
     # La comparación entre orientaciones no va en los avisos (revisión del 1
     # de diciembre: repetía lo que dice la pantalla bajo el selector). Las
@@ -1227,9 +1232,9 @@ def generar_layout(
             else ""
         )
         raise LayoutImposible(
-            f"No entra ningún bloque de {L} paneles de largo ({largo_planta:.2f} m en "
-            f"planta) en el área útil. Prueba con un L menor, un pasillo más angosto "
-            f"o revisa que los caminos no cubran todo el terreno.{sugerencia}"
+            f"No entra ningún bloque de {L} paneles de largo en el área útil: visto desde arriba, "
+            f"cada bloque mide {numero_es(largo_planta, 2)} m. Prueba con un L menor o un pasillo "
+            f"más angosto.{sugerencia}"
         )
 
     # Capacidad deseada
@@ -1248,8 +1253,8 @@ def generar_layout(
             )
         else:
             advertencias.append(
-                f"La capacidad deseada ({parametros.capacidad_deseada_kwp:g} kWp) no cabe. "
-                f"La máxima alcanzable con esta configuración es {maxima_kwp:.1f} kWp."
+                f"Los {_numero(parametros.capacidad_deseada_kwp)} kWp pedidos no entran en el terreno. "
+                f"Con estos datos, lo máximo es {_numero(maxima_kwp)} kWp."
             )
         instalada = sum(L * b.paneles_ancho for b in mejor) * panel.potencia_wp / 1000
         capacidad = Capacidad(
@@ -1395,7 +1400,8 @@ def validar_bloques(
         pares = sum(1 for i, j in zip(*cercanos) if i < j)
         if pares:
             advertencias.append(
-                f"{pares} par(es) de bloques quedan a menos de {pasillo_m:g} m, el pasillo "
-                f"configurado. Se puede construir, pero dificulta el mantenimiento."
+                f"{'1 par de bloques queda' if pares == 1 else f'{pares} pares de bloques quedan'} "
+                f"a menos de {_numero(pasillo_m)} m, el pasillo configurado. Se puede construir, "
+                f"pero dificulta el mantenimiento."
             )
     return advertencias
