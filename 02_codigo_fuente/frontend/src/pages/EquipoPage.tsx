@@ -784,16 +784,16 @@ export function EquipoPage() {
           {/* Siempre que haya datos, y sin fórmulas (revisión del 5 de diciembre) */}
           {ocupacion && (
             <section className="rounded-xl border border-acero-200 bg-superficie p-5" aria-label="Paneles en el terreno">
-              <h2 className="text-sm font-semibold text-acero-700">¿Caben en el terreno?</h2>
+              <h2 className="text-sm font-semibold text-acero-700">Espacio en el terreno</h2>
               {ocupacion.cabe ? (
                 <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
-                  Sí, caben: {numero(ocupacion.paneles, 0)} paneles ocupan {numero(ocupacion.areaPanelesM2, 0)} m² de los{" "}
-                  {numero(ocupacion.areaTerrenoM2, 0)} m² útiles.
+                  Los {numero(ocupacion.paneles, 0)} paneles entran en el terreno: ocupan {numero(ocupacion.areaPanelesM2, 0)} m² de
+                  los {numero(ocupacion.areaTerrenoM2, 0)} m² útiles.
                 </p>
               ) : (
                 <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-                  No caben: {numero(ocupacion.paneles, 0)} paneles necesitan {numero(ocupacion.areaPanelesM2, 0)} m² y el terreno tiene{" "}
-                  {numero(ocupacion.areaTerrenoM2, 0)} m² útiles. Entran como máximo {numero(ocupacion.maximoPaneles, 0)} paneles.
+                  Los {numero(ocupacion.paneles, 0)} paneles no entran en el terreno: necesitan {numero(ocupacion.areaPanelesM2, 0)} m²
+                  y solo hay {numero(ocupacion.areaTerrenoM2, 0)} m² útiles. Como máximo entran {numero(ocupacion.maximoPaneles, 0)} paneles.
                 </p>
               )}
             </section>

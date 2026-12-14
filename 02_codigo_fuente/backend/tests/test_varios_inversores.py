@@ -160,7 +160,7 @@ def test_potencia_objetivo_que_no_cabe_en_el_terreno(api, h, pid):
     """El caso de Anita: mucha más potencia que terreno. 5.000 kWp son 8.621 paneles = 22.270 m² en 6.000 m²."""
     respuesta = guardar(api, h, pid, equipo(inversor(), objetivo=5000))
     assert respuesta["calculos"]["ocupacion"]["cabe"] is False
-    assert respuesta["calculos"]["advertencias"][0].startswith("No caben: 8.621 paneles ocupan 22.270 m²")
+    assert respuesta["calculos"]["advertencias"][0].startswith("Los 8.621 paneles no entran en el terreno: necesitan 22.270 m²")
 
 
 def test_mas_potencia_en_inversores_es_reserva(api, h, pid):
