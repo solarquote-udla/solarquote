@@ -676,7 +676,7 @@ export function EquipoPage() {
     panelesObjetivo && sumaPotencias ? Math.round((panelesObjetivo * (potencias[indice] ?? 0)) / sumaPotencias) : null;
   // Paneles en serie por string, con la cuenta: el voltaje del string debe quedar dentro del rango del inversor
   const textoString = (minimo: number, maximo: number, inv: FormInversor) => {
-    const base = `Cada cadena lleva de ${minimo} a ${maximo} paneles.`;
+    const base = `Cada string lleva de ${minimo} a ${maximo} paneles.`;
     const [vmax, vmin, voc, vmp] = [inv.vmax_v, inv.vmin_v, formulario.panel_voc_v, formulario.panel_vmp_v].map(aNumero);
     if (!vmax || !vmin || !voc || !vmp) return base;
     return (
@@ -853,13 +853,13 @@ export function EquipoPage() {
               <h2 className="text-sm font-semibold text-acero-700">Espacio en el terreno</h2>
               {ocupacion.cabe ? (
                 <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
-                  Los {numero(ocupacion.paneles, 0)} paneles entran en el terreno: ocupan {numero(ocupacion.areaPanelesM2, 0)} m² de
-                  los {numero(ocupacion.areaTerrenoM2, 0)} m² útiles.
+                  Hay espacio suficiente. Los {numero(ocupacion.paneles, 0)} paneles ocupan {numero(ocupacion.areaPanelesM2, 0)} m² y el
+                  terreno tiene {numero(ocupacion.areaTerrenoM2, 0)} m² útiles.
                 </p>
               ) : (
                 <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-                  Los {numero(ocupacion.paneles, 0)} paneles no entran en el terreno: necesitan {numero(ocupacion.areaPanelesM2, 0)} m²
-                  y solo hay {numero(ocupacion.areaTerrenoM2, 0)} m² útiles. Como máximo entran {numero(ocupacion.maximoPaneles, 0)} paneles.
+                  No hay espacio suficiente. Los {numero(ocupacion.paneles, 0)} paneles necesitan {numero(ocupacion.areaPanelesM2, 0)} m² y el
+                  terreno tiene {numero(ocupacion.areaTerrenoM2, 0)} m² útiles.
                 </p>
               )}
             </section>
@@ -895,17 +895,13 @@ export function EquipoPage() {
                       </button>
                     ) : (
                       <p className="mt-2 text-xs font-medium">
-                        Son más de {MAX_INVERSORES} inversores, el máximo: usa un modelo de más potencia.
+                        Harían falta más de {MAX_INVERSORES} inversores, que es el máximo. Elige un modelo de más potencia.
                       </p>
                     ))
                   }
                 />
               </div>
-            ) : (
-              <p className="mt-3 text-xs text-acero-400">
-                Con la potencia objetivo y la potencia de cada inversor se revisa si los inversores alcanzan.
-              </p>
-            )}
+            ) : null}
 
             <div className="mt-5 flex items-center justify-between">
               <p className="text-xs font-semibold tracking-wider text-acero-400">INVERSORES CONFIGURADOS</p>
@@ -918,12 +914,6 @@ export function EquipoPage() {
                 + Agregar
               </button>
             </div>
-
-            {cantidadAutomatica && (
-              <p className="mt-1 text-xs text-acero-500">
-                La cantidad sale de la potencia objetivo y del Inversor 1. Si agregas o quitas uno, la cantidad la pones tú.
-              </p>
-            )}
 
             {/* Scroll propio, como el catálogo de paneles: el resumen de arriba queda a la vista */}
             <ul className="mt-3 max-h-[36rem] space-y-3 overflow-y-auto pr-1" aria-label="Inversores configurados">
@@ -1004,7 +994,7 @@ export function EquipoPage() {
                       <p className={`mt-3 text-xs ${limites.compatible ? "text-acero-600" : "text-red-700"}`}>
                         {limites.compatible
                           ? textoString(limites.paneles_min, limites.paneles_max, inv)
-                          : `Incompatible con el panel: ${limites.motivo}`}
+                          : `No sirve para este panel. ${limites.motivo}`}
                       </p>
                     )}
                   </li>
@@ -1027,7 +1017,7 @@ export function EquipoPage() {
           {/* Sin los avisos del último guardado (revisión del 5 de diciembre): repetían el resumen y podían contradecirlo */}
           {!calculos && (
             <div className="rounded-xl border border-dashed border-acero-300 bg-superficie p-5 text-sm text-acero-500">
-              Al guardar se calcula cuántos paneles van en cada cadena de cada inversor.
+              Guarda los datos para ver cuántos paneles se conectan en cada string del inversor.
             </div>
           )}
         </div>

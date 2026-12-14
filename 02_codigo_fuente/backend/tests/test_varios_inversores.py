@@ -143,7 +143,7 @@ def test_analisis_de_inversores_con_potencia_objetivo(api, h, pid):
     assert analisis["sugeridos"] == 3
     advertencias = respuesta["calculos"]["advertencias"]
     assert advertencias == [
-        "Faltan inversores: se necesitan 3 de 250 kW.",
+        "Hacen falta 3 inversores de 250 kW.",
         "Relación paneles / inversores (DC/AC): 500,5 ÷ 250 = 2. Lo normal es entre 1 y 1,3.",
     ]
 
@@ -162,7 +162,7 @@ def test_potencia_objetivo_que_no_cabe_en_el_terreno(api, h, pid):
     """El caso de Anita: mucha más potencia que terreno. 5.000 kWp son 8.621 paneles = 22.270 m² en 6.000 m²."""
     respuesta = guardar(api, h, pid, equipo(inversor(), objetivo=5000))
     assert respuesta["calculos"]["ocupacion"]["cabe"] is False
-    assert respuesta["calculos"]["advertencias"][0].startswith("Los 8.621 paneles no entran en el terreno: necesitan 22.270 m²")
+    assert respuesta["calculos"]["advertencias"][0].startswith("No hay espacio suficiente. Los 8.621 paneles necesitan 22.270 m²")
 
 
 def test_mas_potencia_en_inversores_es_reserva(api, h, pid):

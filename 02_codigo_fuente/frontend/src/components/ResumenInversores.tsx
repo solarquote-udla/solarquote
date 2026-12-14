@@ -11,6 +11,9 @@
  *
  * Revisión del 13 de diciembre: si hay más inversores iguales de los que
  * hacen falta, el título dice cuántos bastan.
+ *
+ * 14 de diciembre: el título dice qué pasa con los números del caso, con
+ * nuestras palabras, en lugar de "Los inversores alcanzan".
  */
 import type { ReactNode } from "react";
 
@@ -31,6 +34,19 @@ export interface DatosResumenInversores {
   sugeridos: number;
   /** Paneles que reciben todos los inversores juntos; null si faltan datos eléctricos */
   admitidos: number | null;
+}
+
+/** "4 inversores" o "1 inversor". */
+const inversores = (n: number) => `${n} ${n === 1 ? "inversor" : "inversores"}`;
+
+function titulo(d: DatosResumenInversores, alcanzan: boolean, sobran: boolean, modelo: number): string {
+  const kw = `${numero(modelo, 1)} kW`;
+  if (!alcanzan) return `Hacen falta ${inversores(d.sugeridos)} de ${kw}.`;
+  if (sobran) return `Con ${inversores(d.sugeridos)} de ${kw} es suficiente.`;
+  const n = d.potenciasKw.length;
+  const sujeto = n === 1 ? "El inversor cubre" : `Los ${n} inversores cubren`;
+  if (d.estado === "reserva") return `${sujeto} la potencia, pero ${n === 1 ? "le" : "les"} sobra capacidad.`;
+  return `${sujeto} la potencia de los paneles.`;
 }
 
 export function ResumenInversores({ datos: d, accion }: { datos: DatosResumenInversores; accion?: ReactNode }) {
@@ -55,13 +71,7 @@ export function ResumenInversores({ datos: d, accion }: { datos: DatosResumenInv
         alcanzan && !fueraDeRango ? "border-green-200 bg-green-50 text-green-900" : "border-amber-300 bg-amber-50 text-amber-900",
       ].join(" ")}
     >
-      <p className="font-semibold">
-        {!alcanzan
-          ? `Faltan inversores: se necesitan ${d.sugeridos} de ${numero(modelo, 1)} kW`
-          : sobran
-            ? `Sobran inversores: bastan ${d.sugeridos} de ${numero(modelo, 1)} kW`
-            : "Los inversores alcanzan"}
-      </p>
+      <p className="font-semibold">{titulo(d, alcanzan, sobran, modelo)}</p>
       <p className="mt-1 text-xs">
         Paneles: {numero(d.dcKwp, 1)} kWp · Inversores: {inversoresTexto}
       </p>
