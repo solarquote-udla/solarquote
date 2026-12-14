@@ -296,7 +296,35 @@ describe("Corregir la cotización antes de enviarla (pedido de Joseph del 7 de d
     expect(agregarMaterialCotizacion).toHaveBeenCalledWith(7, 9, 10);
   });
 
-  it("solo los agregados a mano se pueden quitar", async () => {
+  it("se quitan también los materiales de la fórmula; la logística y el último material no", async () => {
+    const base = await obtenerCotizacion();
+    const completa = {
+      ...base,
+      materiales: [
+        ...base.materiales,
+        { material_id: 9, codigo: "PERNO", nombre: "Perno extra", unidad: "u", cantidad: 10, cantidad_calculada: null, precio_unitario: "0.50" },
+        { material_id: 5, codigo: "LOG", nombre: "Logística", unidad: "global", cantidad: 1, cantidad_calculada: 1, precio_unitario: "35.00" },
+      ],
+    };
+    obtenerCotizacion.mockResolvedValueOnce(completa as never);
+    quitarMaterialCotizacion.mockResolvedValueOnce(base as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    // El de la fórmula y el agregado a mano; la logística no
+    expect(screen.getByLabelText("Quitar TORNILLO_M8")).toBeTruthy();
+    expect(screen.getByLabelText("Quitar PERNO")).toBeTruthy();
+    expect(screen.queryByLabelText("Quitar LOG")).toBeNull();
+
+    fireEvent.click(screen.getByLabelText("Quitar TORNILLO_M8"));
+    expect(screen.queryByLabelText("Cantidad de TORNILLO_M8")).toBeNull();
+    // Queda un solo material: ese ya no se puede quitar
+    expect((screen.getByLabelText("Quitar PERNO") as HTMLButtonElement).disabled).toBe(true);
+
+    await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
+    expect(quitarMaterialCotizacion).toHaveBeenCalledWith(7, 1);
+  });
+
+  it("un material quitado se puede volver a agregar del catálogo", async () => {
     const base = await obtenerCotizacion();
     const conManual = {
       ...base,
@@ -306,15 +334,14 @@ describe("Corregir la cotización antes de enviarla (pedido de Joseph del 7 de d
       ],
     };
     obtenerCotizacion.mockResolvedValueOnce(conManual as never);
-    quitarMaterialCotizacion.mockResolvedValueOnce(base as never);
     await abrir();
-    expect(screen.getByText("agregado a mano")).toBeTruthy();
     fireEvent.click(screen.getByText("Editar cotización"));
-    // Un solo "Quitar": el del agregado a mano
-    expect(screen.getAllByText("Quitar")).toHaveLength(1);
-    fireEvent.click(screen.getByText("Quitar"));
-    await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
-    expect(quitarMaterialCotizacion).toHaveBeenCalledWith(7, 9);
+    // Los dos del catálogo ya están en la propuesta: no hay nada que agregar
+    await screen.findByLabelText("Quitar PERNO");
+    expect(screen.queryByLabelText("Agregar material")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Quitar TORNILLO_M8"));
+    const selector = (await screen.findByLabelText("Agregar material")) as HTMLSelectElement;
+    expect(within(selector).getByText(/TORNILLO_M8/)).toBeTruthy();
   });
 
   it("enviar por WhatsApp se confirma, marca la cotización como enviada y ya no se edita", async () => {

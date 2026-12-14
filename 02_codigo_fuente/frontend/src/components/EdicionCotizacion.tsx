@@ -2,9 +2,10 @@
  * Corregir una cotización ya emitida, mientras no se haya enviado al
  * cliente (pedido de Joseph del 7 de diciembre; backend en el #140):
  * condiciones (con la logística), la cantidad de cada material, agregar
- * materiales del catálogo y quitar los agregados a mano. Los de la fórmula
- * y la logística solo se corrigen: su cantidad original queda guardada y
- * se muestra como "fórmula: 348".
+ * materiales del catálogo y quitarlos. Desde la revisión con Anita del 13
+ * de diciembre también se quitan los de la fórmula; solo la logística se
+ * queda, porque su monto va en las condiciones. Si se corrige una
+ * cantidad de la fórmula, la original se muestra como "fórmula: 348".
  *
  * Los cambios se juntan en pantalla y se mandan al guardar; el backend
  * recalcula subtotal, IVA, total y precio por Wp en cada paso.
@@ -90,7 +91,12 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
   }, []);
 
   const tieneLogistica = cotizacion.materiales.some((m) => m.codigo === CODIGO_LOGISTICA);
-  const enCotizacion = new Set([...cotizacion.materiales.map((m) => m.material_id), ...nuevos.map((n) => n.material.id)]);
+  const visibles = cotizacion.materiales.filter((m) => !quitados.has(m.material_id));
+  // Uno quitado se puede volver a agregar: al guardar se quita primero y se agrega después
+  const enCotizacion = new Set([...visibles.map((m) => m.material_id), ...nuevos.map((n) => n.material.id)]);
+  // La propuesta no puede quedarse sin materiales (la logística no cuenta)
+  const materialesQueQuedan = visibles.filter((m) => m.codigo !== CODIGO_LOGISTICA).length + nuevos.length;
+  const puedeQuitar = materialesQueQuedan > 1;
   const disponibles = catalogo.filter(
     (m) => m.activo && m.precio_vigente !== null && m.codigo !== CODIGO_LOGISTICA && !enCotizacion.has(m.id),
   );
@@ -186,55 +192,55 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
             </tr>
           </thead>
           <tbody className="divide-y divide-acero-100">
-            {cotizacion.materiales
-              .filter((m) => !quitados.has(m.material_id))
-              .map((m) => {
-                const logistica = m.codigo === CODIGO_LOGISTICA;
-                const aMano = m.cantidad_calculada === null;
-                const error = erroresCantidad[m.material_id];
-                return (
-                  <tr key={m.material_id} className="align-top">
-                    <td className="px-5 py-2 font-mono text-xs text-acero-500">{m.codigo}</td>
-                    <td className="px-5 py-2 text-acero-700">
-                      {m.nombre}
-                      {aMano && <span className="ml-2 text-xs text-acero-400">agregado a mano</span>}
-                    </td>
-                    <td className="px-5 py-2 text-right">
-                      {logistica ? (
-                        <span className="text-acero-700">{m.cantidad}</span>
-                      ) : (
-                        <input
-                          aria-label={`Cantidad de ${m.codigo}`}
-                          inputMode="numeric"
-                          className={`${CELDA} ${bordeCampo(error ?? undefined)}`}
-                          value={cantidades[m.material_id] ?? ""}
-                          disabled={guardando}
-                          onChange={(e) => setCantidades((c) => ({ ...c, [m.material_id]: e.target.value }))}
-                        />
-                      )}
-                      {m.cantidad_calculada != null && Number(cantidades[m.material_id]) !== m.cantidad_calculada && (
-                        <p className="mt-0.5 text-xs text-acero-400">fórmula: {m.cantidad_calculada}</p>
-                      )}
-                      {error && <p className="mt-0.5 text-xs text-red-600">{error}</p>}
-                    </td>
-                    <td className="px-5 py-2 text-right text-acero-700">
-                      {logistica ? "Arriba, en Logística" : formatoMoneda(m.precio_unitario)}
-                    </td>
-                    <td className="px-5 py-2 text-right">
-                      {aMano && (
-                        <button
-                          type="button"
-                          className="text-xs text-acero-500 hover:text-red-600"
-                          onClick={() => setQuitados((q) => new Set(q).add(m.material_id))}
-                          disabled={guardando}
-                        >
-                          Quitar
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+            {visibles.map((m) => {
+              const logistica = m.codigo === CODIGO_LOGISTICA;
+              const aMano = m.cantidad_calculada === null;
+              const error = erroresCantidad[m.material_id];
+              return (
+                <tr key={m.material_id} className="align-top">
+                  <td className="px-5 py-2 font-mono text-xs text-acero-500">{m.codigo}</td>
+                  <td className="px-5 py-2 text-acero-700">
+                    {m.nombre}
+                    {aMano && <span className="ml-2 text-xs text-acero-400">agregado a mano</span>}
+                  </td>
+                  <td className="px-5 py-2 text-right">
+                    {logistica ? (
+                      <span className="text-acero-700">{m.cantidad}</span>
+                    ) : (
+                      <input
+                        aria-label={`Cantidad de ${m.codigo}`}
+                        inputMode="numeric"
+                        className={`${CELDA} ${bordeCampo(error ?? undefined)}`}
+                        value={cantidades[m.material_id] ?? ""}
+                        disabled={guardando}
+                        onChange={(e) => setCantidades((c) => ({ ...c, [m.material_id]: e.target.value }))}
+                      />
+                    )}
+                    {m.cantidad_calculada != null && Number(cantidades[m.material_id]) !== m.cantidad_calculada && (
+                      <p className="mt-0.5 text-xs text-acero-400">fórmula: {m.cantidad_calculada}</p>
+                    )}
+                    {error && <p className="mt-0.5 text-xs text-red-600">{error}</p>}
+                  </td>
+                  <td className="px-5 py-2 text-right text-acero-700">
+                    {logistica ? "Arriba, en Logística" : formatoMoneda(m.precio_unitario)}
+                  </td>
+                  <td className="px-5 py-2 text-right">
+                    {!logistica && (
+                      <button
+                        type="button"
+                        aria-label={`Quitar ${m.codigo}`}
+                        title={puedeQuitar ? undefined : "La propuesta tiene que quedar con al menos un material."}
+                        className="text-xs text-acero-500 hover:text-red-600 disabled:opacity-40 disabled:hover:text-acero-500"
+                        onClick={() => setQuitados((q) => new Set(q).add(m.material_id))}
+                        disabled={guardando || !puedeQuitar}
+                      >
+                        Quitar
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
             {nuevos.map((n, i) => {
               const error = erroresCantidad[n.material.id];
               return (
@@ -259,9 +265,10 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
                   <td className="px-5 py-2 text-right">
                     <button
                       type="button"
-                      className="text-xs text-acero-500 hover:text-red-600"
+                      aria-label={`Quitar ${n.material.codigo}`}
+                      className="text-xs text-acero-500 hover:text-red-600 disabled:opacity-40"
                       onClick={() => setNuevos((lista) => lista.filter((_, k) => k !== i))}
-                      disabled={guardando}
+                      disabled={guardando || !puedeQuitar}
                     >
                       Quitar
                     </button>
