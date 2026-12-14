@@ -357,6 +357,18 @@ describe("Recepción en terreno", () => {
     expect(within(diferencias).getByText("1")).toBeTruthy();
   });
 
+  it("las cantidades llevan punto de miles (corrida 3 de la E2E)", async () => {
+    const grande = { ...DESPACHO.items[1], cantidad_cotizada: 1044, cantidad_despachada: 1043 };
+    vi.mocked(servicio.obtenerValidacion).mockResolvedValue(
+      VALIDACION({ estado: "despachada", despacho: { ...DESPACHO, items: [grande] }, linea_tiempo: etapas(2) }),
+    );
+    montar(<RecepcionPage />, "/validacion/recepcion/1", ["/validacion/recepcion/:cotizacionId"]);
+    await screen.findByText("Checklist de materiales");
+    expect(screen.getAllByText("1.043").length).toBe(2);
+    expect(within(fila("VAR1350")).getByText("1.043")).toBeTruthy();
+    expect(screen.queryByText("1043")).toBeNull();
+  });
+
   it("una diferencia exige la cantidad recibida y la observación", async () => {
     await abrirRecepcion();
     fireEvent.change(screen.getByPlaceholderText(/Instalador u operario/), { target: { value: "Ing. Pérez" } });
