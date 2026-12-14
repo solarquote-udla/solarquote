@@ -287,7 +287,7 @@ def ocupacion_terreno(paneles: int, largo_mm: float, ancho_mm: float, area_terre
     if not cabe:
         mensaje = (
             f"No hay espacio suficiente. Los {numero_es(paneles)} paneles necesitan {numero_es(area_paneles)} m² y "
-            f"el terreno tiene {numero_es(area_terreno_m2)} m² útiles."
+            f"el terreno tiene {numero_es(area_terreno_m2)} m² útiles. Caben hasta {numero_es(maximo)} paneles."
         )
     return Ocupacion(
         paneles=paneles,
