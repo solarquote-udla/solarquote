@@ -13,6 +13,9 @@ Si no hay rectángulos de panel (PDF escaneado o paneles como imagen),
 devuelve None y el servicio usa la IA con el mosaico de imágenes.
 
 Cómo se encuentran los paneles:
+0. Si cada panel viene dibujado como figura cerrada de cuatro vértices, se
+   toma directo (_paneles_por_figuras), con holgura para el redondeo del
+   PDF. Si no, o si así se encuentran menos, se sigue con los tramos:
 1. Se toman todos los tramos rectos del dibujo y se mide su giro. Si el
    plano está girado (SQ-197), los lados de los paneles comparten un giro
    distinto de 0°: el dibujo se endereza con ese giro antes de buscar. Se
@@ -60,6 +63,12 @@ TRAMOS_MINIMOS_POR_GIRO = 4 * PANELES_MINIMOS
 GIROS_MAXIMOS = 6
 # Dos giros más cercanos que esto (grados) son el mismo
 GIRO_YA_REVISADO = 0.3
+# Un panel dibujado como figura cerrada: cuánto puede estar corrido un
+# vértice por el redondeo del PDF (puntos), cuánto puede desviarse el ángulo
+# recto (grados) y cuánto puede variar cada lado frente a la medida típica
+HOLGURA_VERTICE = 0.3
+DESVIO_ANGULO_RECTO = 4
+TOLERANCIA_FIGURA = 0.06
 
 
 def _tramos(pagina) -> list[tuple[tuple[float, float], tuple[float, float]]]:
@@ -152,13 +161,12 @@ def _paneles_alineados(tramos) -> tuple[list[tuple[float, float]], float, float]
     return centros, ancho, alto
 
 
-def _rectangulos_de_panel(pagina) -> list[_Rect]:
+def _paneles_por_tramos(tramos) -> list[_Rect]:
     """
-    Paneles de la página, con el dibujo derecho o girado. Para cada giro con
-    muchos tramos se endereza el dibujo, se buscan los paneles con lados
-    horizontales y verticales y se devuelven al giro original.
+    Paneles armados con tramos sueltos, con el dibujo derecho o girado. Para
+    cada giro con muchos tramos se endereza el dibujo, se buscan los paneles
+    con lados horizontales y verticales y se devuelven al giro original.
     """
-    tramos = _tramos(pagina)
     grupos: list[list[_Rect]] = []
     for giro in _giros_del_dibujo(tramos):
         derechos = [(_girar(*a, -giro), _girar(*b, -giro)) for a, b in tramos]
@@ -181,6 +189,87 @@ def _rectangulos_de_panel(pagina) -> list[_Rect]:
         for r in grupo
         if abs(r.largo - base.largo) / base.largo < 0.04 and abs(r.corto - base.corto) / base.corto < 0.04
     ]
+
+
+def _figura_de_panel(puntos: list[tuple[float, float]]) -> _Rect | None:
+    """
+    Rectángulo a partir de una figura cerrada de cuatro vértices, con la
+    holgura del redondeo del PDF. El lado mayor se toma como el promedio de
+    los dos lados mayores: en un plano girado cada vértice está corrido
+    hasta una décima de punto y el giro de un solo lado varía casi un grado.
+    """
+    if len(puntos) == 5 and math.dist(puntos[0], puntos[-1]) < HOLGURA_VERTICE:
+        puntos = puntos[:4]
+    if len(puntos) != 4:
+        return None
+    p0, p1, p2, p3 = puntos
+    a = (p1[0] - p0[0], p1[1] - p0[1])
+    b = (p2[0] - p1[0], p2[1] - p1[1])
+    la, lb = math.hypot(*a), math.hypot(*b)
+    if min(la, lb) < TRAMO_MINIMO:
+        return None
+    if math.dist((p0[0] + b[0], p0[1] + b[1]), p3) > HOLGURA_VERTICE:
+        return None
+    if abs(a[0] * b[0] + a[1] * b[1]) / (la * lb) > math.sin(math.radians(DESVIO_ANGULO_RECTO)):
+        return None
+    if la >= lb:
+        largo, corto = la, lb
+        vx, vy = p1[0] - p0[0] + p2[0] - p3[0], p1[1] - p0[1] + p2[1] - p3[1]
+    else:
+        largo, corto = lb, la
+        vx, vy = p2[0] - p1[0] + p3[0] - p0[0], p2[1] - p1[1] + p3[1] - p0[1]
+    cx = sum(p[0] for p in puntos) / 4
+    cy = sum(p[1] for p in puntos) / 4
+    return _Rect(cx, cy, largo, corto, math.degrees(math.atan2(vy, vx)) % 180)
+
+
+def _paneles_por_figuras(pagina) -> list[_Rect]:
+    """
+    Paneles dibujados cada uno como figura cerrada, como en el plano de
+    Envasur: girados 53° y con las esquinas redondeadas a 0,12 puntos, así
+    que los tramos no quedan alineados y _paneles_por_tramos no los
+    encuentra. Cada panel venía dibujado dos veces (contorno y relleno).
+    """
+    figuras = [_figura_de_panel([(x, -y) for x, y in objeto.get("pts") or []]) for objeto in pagina.curves + pagina.lines]
+    figuras = [f for f in figuras if f is not None and PROPORCION_MINIMA <= f.largo / f.corto <= PROPORCION_MAXIMA]
+    if len(figuras) < PANELES_MINIMOS:
+        return []
+
+    # El tamaño más repetido es el panel; con el redondeo, cada lado varía
+    # un par de por ciento, así que a todos se les da la medida típica.
+    tamano, _ = Counter((round(f.largo / 0.25), round(f.corto / 0.25)) for f in figuras).most_common(1)[0]
+    parecidas = [f for f in figuras if abs(f.largo / 0.25 - tamano[0]) <= 1.5 and abs(f.corto / 0.25 - tamano[1]) <= 1.5]
+    largo = sorted(f.largo for f in parecidas)[len(parecidas) // 2]
+    corto = sorted(f.corto for f in parecidas)[len(parecidas) // 2]
+
+    paneles: list[_Rect] = []
+    vistos: dict[tuple[int, int], list[_Rect]] = defaultdict(list)
+    for f in parecidas:
+        if abs(f.largo - largo) / largo > TOLERANCIA_FIGURA or abs(f.corto - corto) / corto > TOLERANCIA_FIGURA:
+            continue
+        celda = (round(f.cx / corto), round(f.cy / corto))
+        repetido = any(
+            math.dist((f.cx, f.cy), (otro.cx, otro.cy)) < 0.3 * corto
+            for dx in (-1, 0, 1)
+            for dy in (-1, 0, 1)
+            for otro in vistos[(celda[0] + dx, celda[1] + dy)]
+        )
+        if not repetido:
+            panel = _Rect(f.cx, f.cy, largo, corto, f.angulo)
+            vistos[celda].append(panel)
+            paneles.append(panel)
+    return paneles
+
+
+def _rectangulos_de_panel(pagina) -> list[_Rect]:
+    """
+    Paneles de la página. Se buscan de las dos formas en que llegan en los
+    PDF de CAD (figuras cerradas o tramos sueltos) y se usa la que encuentra
+    más.
+    """
+    por_figuras = _paneles_por_figuras(pagina)
+    por_tramos = _paneles_por_tramos(_tramos(pagina))
+    return max(por_figuras, por_tramos, key=len)
 
 
 def _leer(contenido: bytes) -> tuple[Counter, dict[tuple[int, int], str], list[str]]:

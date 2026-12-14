@@ -57,18 +57,25 @@ def crear_pdf(*paginas: str) -> bytes:
     return _pdf(list(paginas))
 
 
-def pagina_girada(bloques: list[tuple[float, float, int, int, float]], como: str = "polilinea") -> str:
+def pagina_girada(
+    bloques: list[tuple[float, float, int, int, float]], como: str = "polilinea", paso: float | None = None, veces: int = 1
+) -> str:
     """
     Como `pagina`, pero cada bloque (x0, y0, L, A, grados) girado alrededor de
     su esquina. Las coordenadas van redondeadas a dos decimales, como en el
-    PDF que exporta AutoCAD.
+    PDF que exporta AutoCAD. Con `paso`, cada vértice se redondea a un
+    múltiplo de ese valor y con `veces` cada panel se dibuja varias veces,
+    como en el plano real de Envasur (paso 0,12 y cada panel dos veces).
     """
     trazos = ["0.58 0.58 0.6 RG 0.72 w\n", "1 0 0 RG 50 50 700 1000 re S 0.58 0.58 0.6 RG\n"]
     for x0, y0, L, A, grados in bloques:
         c, s = math.cos(math.radians(grados)), math.sin(math.radians(grados))
 
         def punto(u: float, v: float) -> str:
-            return f"{x0 + u * c - v * s:.2f} {y0 + u * s + v * c:.2f}"
+            x, y = x0 + u * c - v * s, y0 + u * s + v * c
+            if paso:
+                x, y = round(x / paso) * paso, round(y / paso) * paso
+            return f"{x:.2f} {y:.2f}"
 
         for i in range(L):
             for j in range(A):
@@ -78,7 +85,7 @@ def pagina_girada(bloques: list[tuple[float, float, int, int, float]], como: str
                     lados = zip(esquinas, esquinas[1:] + esquinas[:1])
                     trazos += [f"{a} m {b} l S\n" for a, b in lados]
                 else:
-                    trazos.append(f"{esquinas[0]} m {esquinas[1]} l {esquinas[2]} l {esquinas[3]} l h S\n")
+                    trazos += [f"{esquinas[0]} m {esquinas[1]} l {esquinas[2]} l {esquinas[3]} l h S\n"] * veces
     return "".join(trazos)
 
 

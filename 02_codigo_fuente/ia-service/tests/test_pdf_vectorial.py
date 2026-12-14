@@ -109,6 +109,18 @@ def test_bloques_con_giros_un_poco_distintos():
     assert _tipos(r) == [(4, 28, 2, "horizontal"), (6, 28, 4, "horizontal")]
 
 
+def test_plano_girado_con_vertices_redondeados_como_envasur():
+    """
+    El PDF real de Envasur (girado 53°) redondea cada vértice a 0,12 puntos
+    y dibuja cada panel dos veces. Los lados quedan con casi un grado de
+    diferencia entre sí y antes salían cientos de bloques de 1 × 2.
+    """
+    contenido = pagina_girada(_bloques_girados(53.1), paso=0.12, veces=2)
+    r = interpretar_pdf_vectorial(crear_pdf(contenido))
+    assert _tipos(r) == [(4, 28, 2, "horizontal"), (6, 28, 4, "horizontal")]
+    assert not any("repetidos" in a for a in r.advertencias)
+
+
 def test_texto_girado_no_se_confunde_con_paneles():
     """Tramos sueltos con otro giro (rótulos, cotas) no agregan paneles ni avisos."""
     rotulos = "".join(f"{100 + i * 7:.2f} 1100 m {103 + i * 7:.2f} 1105 l S\n" for i in range(40))
