@@ -44,7 +44,7 @@ class Despacho(Base):
     # Quién registró el despacho en el sistema
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
 
-    # ─── Trazabilidad del lote (RF-14) ──────────────────────────
+    # Trazabilidad del lote (RF-14)
     # Nombres escritos por el operario: quienes fabrican o sueldan no
     # siempre tienen usuario en el sistema.
     fabricado_por: Mapped[str] = mapped_column(String(120), nullable=False)

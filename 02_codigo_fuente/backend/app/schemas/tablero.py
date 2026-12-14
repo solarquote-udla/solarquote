@@ -1,5 +1,5 @@
 """
-Esquemas de los indicadores del tablero — RF-13.
+Esquemas de los indicadores del tablero (RF-13).
 
 Son reportes de solo lectura sobre `Cotizacion` y `MaterialCotizado`:
 no hay alta ni edición aquí, por eso no hay esquemas de entrada.

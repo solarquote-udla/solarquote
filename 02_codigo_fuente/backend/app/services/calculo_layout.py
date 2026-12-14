@@ -1,5 +1,5 @@
 """
-Generación del layout solar — RF-03.
+Generación del layout solar (RF-03).
 
 Funciones puras, sin base de datos: reciben polígonos y números, devuelven
 bloques. Así se prueban con terrenos cuyo óptimo se calcula a mano.
@@ -8,10 +8,10 @@ Modelo del bloque
 -----------------
 Se sigue la notación de HEXtructure (cotización EMIHANA: L=4, A=28):
 
-    L  paneles en el "largo" del bloque — la dirección de la pendiente.
+    L  paneles en el "largo" del bloque: la dirección de la pendiente.
        Siempre par: la estructura apoya los paneles de a dos sobre
        soportes en A y en V.
-    A  paneles en el "ancho" del bloque — la dirección larga, a lo largo
+    A  paneles en el "ancho" del bloque: la dirección larga, a lo largo
        de las filas.
 
 El panel va con su lado mayor en la dirección de L. Entre panel y panel
@@ -145,7 +145,7 @@ PANELES_ANCHO_MINIMO_DEFECTO = 1
 # del 21 de noviembre de 2026, con el caso real de un terreno con camino
 # y capacidad deseada que generaba un bloque de 4 × 1). Se prefiere
 # instalar unos paneles de más, igual que ya hace "A mínimo" con el
-# sobrante de un tramo (SQ-170) — esto es lo mismo, pero como piso fijo
+# sobrante de un tramo (SQ-170). Esto es lo mismo, pero como piso fijo
 # para que no haga falta subir "A mínimo" a mano cada vez. No aplica al
 # resto del layout: maximizar paneles (sin capacidad deseada) sigue
 # aprovechando el sobrante de un tramo tal como lo deje "A mínimo".
@@ -173,7 +173,7 @@ class LayoutImposible(ValueError):
     """No entra ningún bloque. El mensaje explica por qué y qué probar."""
 
 
-# ─── Entradas ───────────────────────────────────────────────────────
+# Entradas
 
 
 @dataclass(frozen=True)
@@ -212,7 +212,7 @@ class ParametrosLayout:
     separacion_ancho_m: float = 0.0
 
 
-# ─── Salidas ────────────────────────────────────────────────────────
+# Salidas
 
 
 @dataclass(frozen=True)
@@ -301,7 +301,7 @@ class ResultadoLayout:
     paneles_terreno: int = 0
 
 
-# ─── Geometría del bloque ───────────────────────────────────────────
+# Geometría del bloque
 
 
 def construir_bloque(
@@ -353,7 +353,7 @@ def cumple_proporcion(proporcion: float, tolerancia: float) -> bool:
     return abs(proporcion / RELACION_OBJETIVO - 1) <= tolerancia + _EPS
 
 
-# ─── Tramos libres de una franja ────────────────────────────────────
+# Tramos libres de una franja
 
 
 def _poligonos(geometria: BaseGeometry) -> list[Polygon]:
@@ -758,7 +758,7 @@ def electrica_inversor(
     )
 
 
-# ─── Asignación de bloques a inversores ─────────────────────────────
+# Asignación de bloques a inversores
 
 
 def asignar_inversores(
@@ -812,7 +812,7 @@ def asignar_inversores(
     return asignacion
 
 
-# ─── Agrupación por tipo ────────────────────────────────────────────
+# Agrupación por tipo
 
 
 def _letra(indice: int) -> str:
@@ -867,7 +867,7 @@ def agrupar_por_tipo(bloques: list[Bloque]) -> tuple[list[Bloque], list[TipoBloq
     return con_tipo, tipos
 
 
-# ─── Punto de entrada ───────────────────────────────────────────────
+# Punto de entrada
 
 
 ORIENTACIONES = ("norte", "terreno", "mejor")
@@ -1065,7 +1065,7 @@ def generar_layout(
     L = parametros.paneles_largo
     beta = math.radians(panel.angulo_montaje)
 
-    # ─── Dimensiones del bloque ──────────────────────────────────
+    # Dimensiones del bloque
     sep_largo = parametros.separacion_largo_m
     sep_ancho = parametros.separacion_ancho_m
     a_ideal = parametros.paneles_ancho or paneles_ancho_ideal(L)
@@ -1079,14 +1079,14 @@ def generar_layout(
     # En planta, la pendiente acorta el largo: es lo que ocupa en el suelo.
     largo_planta = largo_nominal * math.cos(beta)
 
-    # ─── Separaciones ────────────────────────────────────────────
+    # Separaciones
     # Solo los pasillos: la sombra entre bloques se dejó de calcular
     # (revisión del 25 de noviembre). Con la estructura a 7,5° y el sol de
     # Ecuador no cambiaba nada, y el cliente no la usa.
     separacion_ns = parametros.pasillo_norte_sur_m
     separacion_eo = parametros.pasillo_este_oeste_m
 
-    # ─── Área útil, rotada con el norte hacia +Y ─────────────────
+    # Área útil, rotada con el norte hacia +Y
     poligono_terreno = Polygon(terreno)
     util = poligono_terreno
     if caminos:
@@ -1126,7 +1126,7 @@ def generar_layout(
         guia_local = rotate(guia, giro, origin=(0, 0)) if guia is not None else None
         return _mejor_desfase(rotate(util, giro, origin=(0, 0)), guia=guia_local, **medidas)
 
-    # ─── Las dos orientaciones: norte y alineada al terreno ──────
+    # Las dos orientaciones: norte y alineada al terreno
     bloques_norte, clave_norte = probar(angulo_norte)
 
     def mejor_giro(giros: Sequence[float]) -> tuple[tuple[int, int, float], float, list[_BloqueLocal]] | None:
@@ -1180,7 +1180,7 @@ def generar_layout(
             f"o revisa que los caminos no cubran todo el terreno.{sugerencia}"
         )
 
-    # ─── Capacidad deseada ───────────────────────────────────────
+    # Capacidad deseada
     total_maximo = sum(L * b.paneles_ancho for b in mejor)
     maxima_kwp = total_maximo * panel.potencia_wp / 1000
     capacidad = None
@@ -1213,7 +1213,7 @@ def generar_layout(
         avisos_de_caminos(guias, mejor, angulo, poligono_terreno, largo_planta, max(separacion_eo, separacion_ns))
     )
 
-    # ─── Volver a coordenadas del terreno ────────────────────────
+    # Volver a coordenadas del terreno
     bloques = []
     for b in mejor:
         esquinas = vertices_de(rotate(box(b.x0, b.y0, b.x1, b.y1), -angulo, origin=(0, 0)))
@@ -1260,7 +1260,7 @@ def generar_layout(
     )
 
 
-# ─── Edición manual (SQ-64) ─────────────────────────────────────────
+# Edición manual (SQ-64)
 
 # Penetración que se tolera: 5 mm. Un bloque puede asomarse hasta eso
 # fuera del terreno, sobre un camino o sobre otro bloque sin que cuente
@@ -1291,8 +1291,8 @@ def validar_bloques(
 
     Bloquea (lanza `EdicionInvalida`) lo que no tiene arreglo en obra:
     un bloque fuera del terreno, sobre un camino o encima de otro. Lo
-    que es mala práctica pero posible —un pasillo más angosto que el
-    configurado— solo se devuelve como advertencia.
+    que es mala práctica pero posible (un pasillo más angosto que el
+    configurado) solo se devuelve como advertencia.
 
     Un bloque editado a mano se puede mover a cualquier posición, no solo
     a lo largo de una franja o de una fila, así que `pasillo_m` no

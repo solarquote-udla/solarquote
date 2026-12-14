@@ -1,5 +1,5 @@
 """
-Endpoints de terreno y caminos — RF-01.
+Endpoints de terreno y caminos (RF-01).
 
 Las rutas cuelgan del proyecto (`/api/proyectos/{id}/terreno`) porque un
 terreno no existe por sí solo: siempre pertenece a un proyecto, y la
@@ -59,7 +59,7 @@ def _terreno_o_404(db: Session, proyecto_id: int):
     return terreno
 
 
-# ─── Terreno ────────────────────────────────────────────────────────
+# Terreno
 
 
 @router.post("", response_model=TerrenoLeer, status_code=status.HTTP_201_CREATED)
@@ -121,7 +121,7 @@ def borrar_terreno(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-# ─── Caminos ────────────────────────────────────────────────────────
+# Caminos
 
 
 @router.post(

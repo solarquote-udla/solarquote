@@ -1,5 +1,5 @@
 """
-Lógica del layout solar del proyecto — RF-03.
+Lógica del layout solar del proyecto (RF-03).
 
 Une lo guardado en RF-01 (terreno y caminos) y RF-02 (equipo) con el
 algoritmo puro de `calculo_layout`, y persiste el resultado.
@@ -57,7 +57,7 @@ def obtener_layout(db: Session, proyecto_id: int) -> Layout | None:
     return db.query(Layout).filter(Layout.proyecto_id == proyecto_id).one_or_none()
 
 
-# ─── Huella de las entradas ─────────────────────────────────────────
+# Huella de las entradas
 
 
 def _es_guia(camino: Camino) -> bool:
@@ -166,7 +166,7 @@ def actualizar_huella_anterior(db: Session, proyecto: Proyecto) -> None:
         layout.huella = calcular_huella(proyecto, terreno, equipo)
 
 
-# ─── Generar ────────────────────────────────────────────────────────
+# Generar
 
 
 def generar(db: Session, proyecto: Proyecto, datos: LayoutGenerar) -> Layout:
@@ -283,7 +283,7 @@ def generar(db: Session, proyecto: Proyecto, datos: LayoutGenerar) -> Layout:
     return layout
 
 
-# ─── Edición manual (SQ-64) ─────────────────────────────────────────
+# Edición manual (SQ-64)
 
 
 def _angulo_del_layout(layout: Layout) -> float:
@@ -346,7 +346,7 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: LayoutEditar) -> Layo
     # La geometría se arma con los MISMOS valores que entrega la API
     # (largo_bloque_m, lado_menor_m, angulo_norte), no recalculados. La
     # pantalla valida con esos valores; si aquí se recalculara el largo a
-    # precisión completa, los dos rectángulos diferirían hasta 0,5 mm —
+    # precisión completa, los dos rectángulos diferirían hasta 0,5 mm,
     # justo en el borde de la tolerancia de 5 mm. Lo encontró Esteban en
     # la revisión del PR #27.
     largo_planta = layout.resumen["largo_bloque_m"]
@@ -368,7 +368,7 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: LayoutEditar) -> Layo
         angulo,
     )
 
-    # ─── Cuántas ediciones hubo ──────────────────────────────────
+    # Cuántas ediciones hubo
     # Un bloque se identifica por su esquina SO y su A. Mover o cambiar
     # A cuenta como una edición; eliminar, también.
     clave = lambda origen, a: (round(origen[0], 2), round(origen[1], 2), a)  # noqa: E731
@@ -376,7 +376,7 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: LayoutEditar) -> Layo
     nuevos = {clave(b.origen, b.paneles_ancho) for b in datos.bloques}
     ediciones = max(len(nuevos - previos), len(previos - nuevos))
 
-    # ─── Recalcular ─────────────────────────────────────────────
+    # Recalcular
     bloques = []
     for poligono, b in zip(poligonos, datos.bloques):
         prop = proporcion_bloque(L, b.paneles_ancho)
@@ -408,7 +408,7 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: LayoutEditar) -> Layo
             )
         resumen["capacidad"] = capacidad
 
-    # ─── Inversor de cada bloque ─────────────────────────────
+    # Inversor de cada bloque
     # Se respeta lo que manda la pantalla (el bloque movido sigue en su
     # inversor, o el usuario lo pasó a otro). Si algún bloque viene sin
     # inversor o con uno que ya no existe, se reparte todo de nuevo.
@@ -456,7 +456,7 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: LayoutEditar) -> Layo
     return layout
 
 
-# ─── Inversores (PR B) ──────────────────────────────────────────────
+# Inversores (PR B)
 
 
 def _repartir(layout: Layout, equipo: ConfiguracionEquipo) -> None:
@@ -503,7 +503,7 @@ def reagrupar_si_hay_layout(db: Session, proyecto: Proyecto, equipo: Configuraci
         _repartir(layout, equipo)
 
 
-# ─── Respuesta ──────────────────────────────────────────────────────
+# Respuesta
 
 
 def _inversores_del_layout(layout: Layout, equipo: ConfiguracionEquipo | None) -> list[InversorLayoutLeer]:

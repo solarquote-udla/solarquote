@@ -1,5 +1,5 @@
 /**
- * Recepción en terreno — RF-15.
+ * Recepción en terreno (RF-15).
  *
  * Como en el prototipo (Pantalla 8): se elige la cotización despachada y
  * se revisa material por material. Cada uno queda OK (llegó lo que salió

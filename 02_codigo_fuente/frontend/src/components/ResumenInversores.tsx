@@ -8,6 +8,9 @@
  *
  * Revisión del 9 de diciembre: si la relación sale de 1 a 1,3 se marca en
  * rojo como alerta, pero no bloquea: la ingeniería del proyecto decide.
+ *
+ * Revisión del 13 de diciembre: si hay más inversores iguales de los que
+ * hacen falta, el título dice cuántos bastan.
  */
 import type { ReactNode } from "react";
 
@@ -37,6 +40,8 @@ export function ResumenInversores({ datos: d, accion }: { datos: DatosResumenInv
   const faltanConexiones = d.admitidos !== null && d.paneles > d.admitidos;
   const alcanzan = d.estado !== "recorte" && !faltanConexiones;
   const fueraDeRango = d.estado !== "normal";
+  // Revisión del 13 de diciembre: con más inversores de los necesarios el título lo dice
+  const sobran = alcanzan && iguales && d.sugeridos < d.potenciasKw.length;
 
   const inversoresTexto = iguales
     ? `${d.potenciasKw.length} × ${numero(modelo, 1)} kW = ${numero(totalKw, 1)} kW`
@@ -51,7 +56,11 @@ export function ResumenInversores({ datos: d, accion }: { datos: DatosResumenInv
       ].join(" ")}
     >
       <p className="font-semibold">
-        {alcanzan ? "Los inversores alcanzan" : `Faltan inversores: se necesitan ${d.sugeridos} de ${numero(modelo, 1)} kW`}
+        {!alcanzan
+          ? `Faltan inversores: se necesitan ${d.sugeridos} de ${numero(modelo, 1)} kW`
+          : sobran
+            ? `Sobran inversores: bastan ${d.sugeridos} de ${numero(modelo, 1)} kW`
+            : "Los inversores alcanzan"}
       </p>
       <p className="mt-1 text-xs">
         Paneles: {numero(d.dcKwp, 1)} kWp · Inversores: {inversoresTexto}

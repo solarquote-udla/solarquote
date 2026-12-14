@@ -5,8 +5,8 @@ Por qué Shapely
 ---------------
 El área útil es el terreno menos los caminos. Restar el área de cada
 camino por separado da un resultado incorrecto en cuanto dos caminos se
-cruzan: la intersección se descuenta dos veces. El caso es común — un
-camino de acceso que desemboca en uno interno — así que no es una
+cruzan: la intersección se descuenta dos veces. El caso es común (un
+camino de acceso que desemboca en uno interno), así que no es una
 esquina rara que se pueda ignorar.
 
 La operación correcta es la diferencia entre el polígono del terreno y
@@ -16,8 +16,8 @@ resuelve y además provee las pruebas de contención e intersección que
 RF-03 va a necesitar para ubicar los bloques de paneles.
 
 Se prefirió sobre PostGIS porque no requiere extensión en la base ni
-complica Alembic, y el volumen de datos — tres o cuatro polígonos por
-proyecto — no justifica cálculo del lado del servidor de base.
+complica Alembic, y el volumen de datos (tres o cuatro polígonos por
+proyecto) no justifica cálculo del lado del servidor de base.
 """
 
 from shapely.geometry import MultiPoint, Polygon
@@ -144,7 +144,7 @@ def calcular_areas(
     terreno: si un camino sobresale del predio, la parte de afuera no
     descuenta área que nunca estuvo disponible.
 
-    Devuelve metros cuadrados redondeados a dos decimales — el
+    Devuelve metros cuadrados redondeados a dos decimales: el
     milímetro cuadrado no significa nada sobre un terreno.
     """
     poligono_terreno = _a_poligono(terreno, "El terreno")

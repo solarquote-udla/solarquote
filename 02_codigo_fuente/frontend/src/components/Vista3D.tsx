@@ -115,11 +115,11 @@ export function Vista3D(props: Props) {
     sol.position.set(-1, 2, 0.5);
     escena.add(sol);
 
-    // ─── Terreno y caminos ─────────────────────────────
+    // Terreno y caminos
     if (terreno.length >= 3) escena.add(figura(terreno, COLOR_TERRENO, 0));
     for (const c of caminos) if (c.length >= 3) escena.add(figura(c, COLOR_CAMINO, 0.02));
 
-    // ─── Paneles y soportes, como instancias ───────────
+    // Paneles y soportes, como instancias
     const angulo = anguloMontaje && anguloMontaje > 0 ? anguloMontaje : ANGULO_DEFECTO;
     const piezas = bloques.map((b) => geometriaBloque(b, angulo));
     const totalPaneles = piezas.reduce((s, p) => s + p.paneles.length, 0);
@@ -161,7 +161,7 @@ export function Vista3D(props: Props) {
       escena.add(soportes);
     }
 
-    // ─── Cámara ────────────────────────────────────────
+    // Cámara
     const todos = [...terreno, ...bloques.flatMap((b) => b.vertices)];
     const { centro, tamano } = encuadre3D(todos);
     const objetivo = new THREE.Vector3(...centro);

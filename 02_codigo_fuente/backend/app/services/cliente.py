@@ -1,5 +1,5 @@
 """
-CRUD de clientes — RF-12. Ver CONTRATO-CLIENTES.md.
+CRUD de clientes (RF-12). Ver CONTRATO-CLIENTES.md.
 
 `Cliente` es un modelo compartido (ver MODELOS-COMPARTIDOS.md): este
 servicio solo lo lee y lo administra, no altera su estructura.
@@ -92,7 +92,7 @@ def actualizar_cliente(
 
     # exclude_unset: solo los campos que vinieron en el request, para
     # distinguir "no lo mandaron" (queda igual) de "lo mandaron en null"
-    # (se borra) — con un dict plano de Optional[...] no se puede.
+    # (se borra). Con un dict plano de Optional[...] no se puede.
     cambios = datos.model_dump(exclude_unset=True)
 
     for campo in ("nombre", "tipo_identificacion", "email", "telefono"):

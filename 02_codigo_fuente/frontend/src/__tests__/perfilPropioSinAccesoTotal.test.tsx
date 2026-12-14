@@ -3,7 +3,7 @@
  *
  * `soloLectura` junta dos razones para deshabilitar la edición (el
  * perfil es de acceso total, o es el propio), pero el aviso de "Acceso
- * total" solo debe salir cuando el perfil realmente lo tiene — si no,
+ * total" solo debe salir cuando el perfil realmente lo tiene; si no,
  * alguien con un perfil restringido ve un mensaje falso sobre su propio
  * perfil (encontrado revisando Perfiles en vivo).
  */

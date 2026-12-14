@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Cierre de sesión por inactividad — RF-11 y RNF-04 ("las sesiones
+ * Cierre de sesión por inactividad, RF-11 y RNF-04 ("las sesiones
  * expiran tras 30 minutos de inactividad").
  *
  * El token del backend dura 8 horas como máximo absoluto; esto agrega el

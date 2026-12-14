@@ -2,8 +2,8 @@
 Edición de una cotización ya emitida, mientras no se haya enviado al
 cliente (pedido de Joseph, 7 de diciembre): condiciones (plazo, validez,
 garantía, forma de pago, logística) y agregar materiales que no vienen
-de la fórmula. Los ítems (L, A, B) no se editan todavía — ver el
-comentario en services/cotizacion.py.
+de la fórmula. Los ítems (L, A, B) no se editan todavía (ver el
+comentario en services/cotizacion.py).
 """
 
 from datetime import datetime, timedelta, timezone
@@ -91,7 +91,7 @@ def _cotizacion(db: Session, *, con_logistica: bool = True, estado: EstadoCotiza
     return cotizacion
 
 
-# ─── Condiciones ──────────────────────────────────────────────────────
+# Condiciones
 
 
 def test_edita_plazo_validez_garantia(db: Session) -> None:
@@ -163,7 +163,7 @@ def test_no_se_puede_editar_condiciones_de_una_que_ya_avanzo(db: Session, prepar
         editar_condiciones(db, cotizacion.id, CotizacionCondicionesEditar(plazo_dias=1))
 
 
-# ─── Agregar materiales ────────────────────────────────────────────────
+# Agregar materiales
 
 
 def test_agrega_un_material_nuevo_y_recalcula(db: Session) -> None:
@@ -218,7 +218,7 @@ def test_no_se_puede_agregar_material_a_una_ya_enviada(db: Session) -> None:
         agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=extra.id, cantidad=1))
 
 
-# ─── Editar cantidad ──────────────────────────────────────────────────
+# Editar cantidad
 
 
 def test_edita_la_cantidad_de_un_material_de_formula_y_recalcula(db: Session) -> None:
@@ -282,7 +282,7 @@ def test_no_se_puede_editar_cantidad_de_una_que_ya_avanzo(db: Session, preparar)
         editar_cantidad_material(db, cotizacion.id, var1650_id, MaterialCotizadoCantidadEditar(cantidad=1))
 
 
-# ─── Quitar material ────────────────────────────────────────────────────
+# Quitar material
 
 
 def test_quita_un_material_agregado_a_mano_y_recalcula(db: Session) -> None:
@@ -297,18 +297,45 @@ def test_quita_un_material_agregado_a_mano_y_recalcula(db: Session) -> None:
     assert editada.total == Decimal("106.49")  # 92.60 × 1.15
 
 
-def test_no_se_puede_quitar_un_material_de_formula(db: Session) -> None:
+def test_quita_un_material_de_la_formula_y_recalcula(db: Session) -> None:
+    """Revisión con Anita del 13 de diciembre: también se quitan los que vienen de la fórmula."""
+    cotizacion = _cotizacion(db)  # 8 × 7.20 + 35.00 = 92.60
+    var1650_id = cotizacion.materiales[0].material_id
+    extra = _material(db, "REPUESTO", Decimal("10.00"))
+    agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=extra.id, cantidad=3))
+
+    editada = quitar_material(db, cotizacion.id, var1650_id)
+
+    assert all(m.material_id != var1650_id for m in editada.materiales)
+    assert editada.subtotal == Decimal("65.00")  # 3 × 10.00 + 35.00
+    assert editada.total == Decimal("74.75")
+
+
+def test_un_material_quitado_de_la_formula_se_puede_volver_a_agregar(db: Session) -> None:
     cotizacion = _cotizacion(db)
     var1650_id = cotizacion.materiales[0].material_id
-    with pytest.raises(MaterialNoEliminable):
+    extra = _material(db, "REPUESTO", Decimal("10.00"))
+    agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=extra.id, cantidad=3))
+    quitar_material(db, cotizacion.id, var1650_id)
+
+    editada = agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=var1650_id, cantidad=5))
+
+    linea = next(m for m in editada.materiales if m.material_id == var1650_id)
+    assert (linea.cantidad, linea.cantidad_calculada) == (5, None)
+
+
+def test_no_se_puede_quitar_el_unico_material(db: Session) -> None:
+    cotizacion = _cotizacion(db)
+    var1650_id = cotizacion.materiales[0].material_id
+    with pytest.raises(MaterialNoEliminable, match="al menos un material"):
         quitar_material(db, cotizacion.id, var1650_id)
 
 
 def test_no_se_puede_quitar_la_linea_de_logistica(db: Session) -> None:
-    """LOG es un cargo fijo de la fórmula (cantidad_calculada=1), no algo agregado a mano."""
+    """Su monto se corrige en las condiciones; sin la línea, ese campo ya no tendría dónde guardarse."""
     cotizacion = _cotizacion(db)
     log_id = next(m.material_id for m in cotizacion.materiales if m.material.codigo == "LOG")
-    with pytest.raises(MaterialNoEliminable):
+    with pytest.raises(MaterialNoEliminable, match="logística"):
         quitar_material(db, cotizacion.id, log_id)
 
 
@@ -342,7 +369,7 @@ def test_no_se_puede_quitar_material_de_una_que_ya_avanzo(db: Session, preparar)
         quitar_material(db, cotizacion.id, extra.id)
 
 
-# ─── Marcar enviada ─────────────────────────────────────────────────────
+# Marcar enviada
 
 
 def test_marcar_enviada_pone_la_fecha(db: Session) -> None:

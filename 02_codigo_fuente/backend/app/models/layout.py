@@ -1,5 +1,5 @@
 """
-Layout solar generado — Módulo 1 (RF-03).
+Layout solar generado, Módulo 1 (RF-03).
 
 Dos tablas:
 
@@ -17,8 +17,8 @@ nunca queda desfasada.
 Layout desactualizado
 ---------------------
 Si después de generar el layout cambia el terreno, un camino, el equipo
-o la latitud, el layout ya no corresponde a los datos. No se borra — el
-Gerente puede querer compararlo — pero se marca como desactualizado.
+o la latitud, el layout ya no corresponde a los datos. No se borra, porque el
+Gerente puede querer compararlo, pero se marca como desactualizado.
 
 Para detectarlo se guarda una huella (SHA-256) de todas las entradas del
 algoritmo. Se prefirió sobre comparar fechas porque agregar o quitar un
@@ -46,7 +46,7 @@ class Layout(Base):
         index=True,
     )
 
-    # ─── Parámetros con los que se generó ───────────────────────
+    # Parámetros con los que se generó
     paneles_largo: Mapped[int] = mapped_column(nullable=False)
     # Pasillo entre franjas (este-oeste) y entre bloques de una misma
     # franja (norte-sur); no tienen que medir lo mismo (SQ: dos pasillos).
@@ -63,7 +63,7 @@ class Layout(Base):
     separacion_paneles_largo_m: Mapped[float] = mapped_column(nullable=False, server_default="0", default=0.0)
     separacion_paneles_ancho_m: Mapped[float] = mapped_column(nullable=False, server_default="0", default=0.0)
 
-    # ─── Resultados ─────────────────────────────────────────────
+    # Resultados
     # Columnas propias para lo que el tablero (RF-13) va a consultar;
     # el resto del detalle va en `resumen`.
     total_paneles: Mapped[int] = mapped_column(nullable=False)

@@ -1,9 +1,9 @@
 """
-Modelo de Usuario (RF-11 — Seguridad).
+Modelo de Usuario (RF-11, Seguridad).
 
 Cada usuario tiene un perfil, y el perfil define qué opciones del menú
 puede usar (ver `app/models/perfil.py`). Los actores del documento
-capstone —Gerente General y Personal de Producción— son los dos perfiles
+capstone (Gerente General y Personal de Producción) son los dos perfiles
 del sistema; el Gerente General puede crear perfiles adicionales.
 
 Seguridad de la cuenta:
@@ -41,7 +41,7 @@ class Usuario(Base):
         nullable=False,
     )
 
-    # Nunca se guarda la contraseña en texto plano — solo su hash bcrypt
+    # Nunca se guarda la contraseña en texto plano, solo su hash bcrypt
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
 
     perfil_id: Mapped[int] = mapped_column(

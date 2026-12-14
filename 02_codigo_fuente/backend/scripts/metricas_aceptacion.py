@@ -1,5 +1,5 @@
 """
-Métricas de la prueba de aceptación, leídas de la base — sección 7.4.
+Métricas de la prueba de aceptación, leídas de la base (sección 7.4).
 
 Complementa a `ia-service/scripts/evaluar_ia.py`: aquel mide la IA contra
 la respuesta correcta; este mide lo que pasó cuando el Gerente General y

@@ -24,7 +24,7 @@ export const api = axios.create({
   timeout: 30_000,
 });
 
-// ─── Almacenamiento del token ───────────────────────────
+// Almacenamiento del token
 // Nota de seguridad: localStorage es vulnerable a XSS. La alternativa
 // más segura son cookies httpOnly, pero requiere que el backend las
 // emita y manejar CSRF. Para el alcance de este proyecto se documenta
@@ -42,7 +42,7 @@ export function borrarToken(): void {
   localStorage.removeItem(CLAVE_TOKEN);
 }
 
-// ─── Interceptor de petición: adjunta el JWT ────────────
+// Interceptor de petición: adjunta el JWT
 api.interceptors.request.use((config) => {
   const token = obtenerToken();
   if (token) {
@@ -51,7 +51,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// ─── Interceptor de respuesta: maneja token expirado ────
+// Interceptor de respuesta: maneja token expirado
 api.interceptors.response.use(
   (respuesta) => respuesta,
   (error: AxiosError<ErrorApi>) => {
@@ -121,8 +121,8 @@ function etiquetaDeCampo(segmento: string): string {
 /**
  * El manejador global de 422 del backend (app/core/errores.py) ya entrega
  * el mensaje en español, pero solo los `ValueError` que escribimos
- * nosotros (`type: "value_error"`) mencionan el campo en el propio texto
- * — las plantillas de las restricciones de Pydantic (`greater_than`,
+ * nosotros (`type: "value_error"`) mencionan el campo en el propio texto;
+ * las plantillas de las restricciones de Pydantic (`greater_than`,
  * `missing`, etc.) no, así que ahí se antepone el campo usando el `loc`.
  *
  * Es la misma idea que `erroresDeCampo`, pero en una sola línea para las
@@ -151,7 +151,7 @@ function traducirErrorValidacion(error: { msg: string; loc: (string | number)[];
  * `inversores.0.vmin_v`. Cada pantalla traduce esas claves a los nombres
  * de su propio formulario (ver `InversoresPage`/`PanelesPage`).
  *
- * Devuelve `{}` si el error no es una respuesta 422 con ese formato —
+ * Devuelve `{}` si el error no es una respuesta 422 con ese formato,
  * por ejemplo, un 409 de negocio, que se muestra con `mensajeDeError`.
  */
 export function erroresDeCampo(error: unknown): Record<string, string> {

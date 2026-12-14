@@ -125,7 +125,7 @@ describe("TableroIndicadores", () => {
       const llamadas = vi.mocked(tableroServicio.obtenerTablero).mock.calls;
       expect(llamadas.length).toBeGreaterThan(1);
       // Revisión propia: cubre primerDiaHaceMeses/hoyISO, no solo que se haya
-      // vuelto a llamar — una regresión ahí (p. ej. usar UTC) no rompería nada más.
+      // vuelto a llamar: una regresión ahí (p. ej. usar UTC) no rompería nada más.
       const ultima = llamadas.at(-1)?.[0];
       expect(ultima?.desde).toBe(primerDiaHaceMeses(3));
       expect(ultima?.hasta).toBe(hoyISO());

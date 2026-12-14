@@ -1,11 +1,11 @@
 /**
- * Historial — CÁLCULO > Historial.
+ * Historial (menú CÁLCULO > Historial).
  *
  * Dos pestañas, mismo permiso y misma ruta (/historial):
  *   - "En curso": proyectos sin cotizar, para retomarlos en el paso en
  *     que quedaron (lo que antes era ProyectosPage.tsx, completo).
  *   - "Cotizaciones": historial de cotizaciones emitidas, con filtros,
- *     paginación y detalle — RF-10.
+ *     paginación y detalle (RF-10).
  *
  * La pestaña activa vive en la URL (?vista=cotizaciones) para que se
  * pueda compartir o recargar sin perderla.

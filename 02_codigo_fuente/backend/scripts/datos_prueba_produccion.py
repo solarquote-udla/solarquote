@@ -1,21 +1,21 @@
 """
 Identifica clientes y proyectos de prueba que pueden haber quedado en
-producción — solo lectura, no borra ni modifica nada.
+producción. Solo lectura, no borra ni modifica nada.
 
 Antes de la aceptación con HEXtructure conviene revisar qué datos de
 prueba (de la demo, de validar el despliegue, etc.) quedaron en la base
-real, para decidir qué hacer con ellos — ver la propuesta en
-04_despliegue_ci_cd/guias/DATOS-DE-PRUEBA.md.
+real, para decidir qué hacer con ellos (ver la propuesta en
+04_despliegue_ci_cd/guias/DATOS-DE-PRUEBA.md).
 
 El filtro es deliberadamente simple y conservador: nombre o
 identificación del cliente, o nombre del proyecto, que contengan alguna
 de las palabras de PATRONES (sin distinguir mayúsculas/minúsculas). Un
 patrón así puede dar falsos positivos (un cliente real que se llame
-"Pruebas Hidalgo S.A.", por ejemplo) — por eso el script solo informa,
+"Pruebas Hidalgo S.A.", por ejemplo). Por eso el script solo informa,
 nunca decide: cada fila hay que revisarla a mano antes de dar de baja a
 nadie.
 
-Uso (contra la base que se quiera revisar — producción, development...):
+Uso (contra la base que se quiera revisar: producción, development...):
     DATABASE_URL=<la base a revisar> python -m scripts.datos_prueba_produccion
 """
 

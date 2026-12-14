@@ -1,5 +1,5 @@
 /**
- * Proveedor de tema (claro/oscuro) — valor agregado sobre el prototipo.
+ * Proveedor de tema (claro/oscuro), agregado sobre el prototipo.
  *
  * El prototipo de Figma define el diseño (pantallas, flujo); el modo de
  * color no es parte de eso, así que el oscuro sigue siendo el que ya
@@ -8,7 +8,7 @@
  * El tema se guarda en localStorage y se refleja en `<html data-tema>`:
  * `index.css` define los colores oscuros en `@theme` (sin atributo) y
  * los claros en `:root[data-tema="claro"]`, así que ningún componente
- * necesita saber qué tema está activo — solo usa `bg-acero-50`, etc.
+ * necesita saber qué tema está activo: solo usa `bg-acero-50`, etc.
  *
  * `index.html` tiene un script inline que lee el mismo valor antes de
  * que React monte, para que no haya un parpadeo oscuro→claro al cargar.

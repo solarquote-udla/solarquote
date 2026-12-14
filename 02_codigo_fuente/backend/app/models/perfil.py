@@ -1,5 +1,5 @@
 """
-Modelos de Perfil y sus permisos (RF-11 — Seguridad).
+Modelos de Perfil y sus permisos (RF-11, Seguridad).
 
 Un perfil agrupa permisos (ver `app/core/permisos.py`). Cada usuario tiene
 exactamente un perfil.

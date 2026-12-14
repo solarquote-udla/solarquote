@@ -69,7 +69,7 @@ class DatoInvalido(ReglaSeguridad):
     status_code = 422
 
 
-# ─── Regla de no escalar privilegios ────────────────────
+# Regla de no escalar privilegios
 
 def _permisos_ajenos(actor: Usuario, permisos: set[str]) -> set[str]:
     """Permisos de la lista que el actor no tiene. Vacío con acceso total."""
@@ -85,7 +85,7 @@ def _exigir_permisos_propios(actor: Usuario, permisos: set[str], accion: str) ->
         raise OperacionNoPermitida(f"No puedes {accion} con permisos que tu perfil no tiene: {lista}")
 
 
-# ─── Perfiles ───────────────────────────────────────────
+# Perfiles
 
 def _usuarios_por_perfil(db: Session) -> dict[int, int]:
     filas = db.execute(select(Usuario.perfil_id, func.count()).group_by(Usuario.perfil_id))
@@ -182,7 +182,7 @@ def eliminar_perfil(db: Session, perfil: Perfil) -> None:
         raise Conflicto("El perfil acaba de recibir usuarios; cámbialos de perfil antes de eliminarlo") from None
 
 
-# ─── Usuarios ───────────────────────────────────────────
+# Usuarios
 
 def listar_usuarios(
     db: Session,

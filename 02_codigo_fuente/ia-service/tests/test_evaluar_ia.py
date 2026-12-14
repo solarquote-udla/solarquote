@@ -23,7 +23,7 @@ def _b(L, A, B, orientacion=None):
     return bloque
 
 
-# ─── comparar_boceto ──────────────────────────────────────────────────
+# comparar_boceto
 
 
 def test_boceto_identico_es_exacto():
@@ -86,7 +86,7 @@ def test_lectura_fallida_no_detecta_nada():
     assert c.error_paneles == 1
 
 
-# ─── resúmenes ────────────────────────────────────────────────────────
+# resúmenes
 
 
 def _fila_boceto(correctos, esperados, segundos=10.0, error=None, exacto=None, tokens=(0, 0)):
@@ -148,7 +148,7 @@ def test_error_relativo_de_un_conteo():
     assert ev.ComparacionConteo(esperado=352, detectado=345).error == -7
 
 
-# ─── casos y ejecución completa ──────────────────────────────────────
+# casos y ejecución completa
 
 
 def _carpeta(tmp_path, casos, modo="bocetos"):

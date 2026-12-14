@@ -1,5 +1,5 @@
 """
-Qué lector usa cada formato de boceto — RF-04.
+Qué lector usa cada formato de boceto (RF-04).
 
 - DXF: geometría (dxf.py), sin IA.
 - DWG: se convierte a DXF con LibreDWG (dwg.py) y se lee como un DXF.

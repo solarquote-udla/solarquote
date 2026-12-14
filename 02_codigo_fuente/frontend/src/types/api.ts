@@ -119,7 +119,7 @@ export interface ErrorApi {
   detail: string | { msg: string; loc: (string | number)[]; type: string }[];
 }
 
-// ─── Clientes ───────────────────────────────────────────
+// Clientes
 
 /**
  * Lo que la gestión de proyectos consume de `GET /api/clientes` (RF-12).
@@ -187,7 +187,7 @@ export interface ClienteResumen {
   identificacion: string;
 }
 
-// ─── Materiales y precios (RF-09) ───────────────────────
+// Materiales y precios (RF-09)
 
 /** Espejo de `MaterialLeer` (backend/app/schemas/material.py) */
 export interface Material {
@@ -211,7 +211,7 @@ export interface PrecioMaterial {
   created_at: string;
 }
 
-// ─── Catálogo de inversores (RF-08) ─────────────────────
+// Catálogo de inversores (RF-08)
 // No confundir con `Inversor` (snapshot que guarda ConfiguracionEquipo,
 // más abajo): este es el catálogo administrable en Configuración.
 
@@ -241,7 +241,7 @@ export interface PanelCatalogo {
   activo: boolean;
 }
 
-// ─── Proyectos ──────────────────────────────────────────
+// Proyectos
 
 /** Espejo de `EstadoProyecto` en backend/app/models/proyecto.py */
 export const EstadoProyecto = {
@@ -306,7 +306,7 @@ export interface ProyectoActualizar {
   notas?: string | null;
 }
 
-// ─── Terreno (Módulo 1 — RF-01) ─────────────────────────
+// Terreno (Módulo 1: RF-01)
 
 /** Un vértice [x, y] en metros, relativo al origen local del terreno. */
 export type Punto = [number, number];
@@ -382,7 +382,7 @@ export interface TerrenoActualizar {
   notas?: string | null;
 }
 
-// ─── Equipo (Módulo 1 — RF-02) ──────────────────────────
+// Equipo (Módulo 1: RF-02)
 
 /** Espejo de `Panel` (backend/app/schemas/equipo.py). Valores en STC. */
 export interface Panel {
@@ -479,7 +479,7 @@ export interface PanelReferencia extends Panel {
   fuente: string;
 }
 
-// ─── Layout (Módulo 1 — RF-03) ──────────────────────────
+// Layout (Módulo 1: RF-03)
 
 /** Espejo de `LayoutGenerar` (backend/app/schemas/layout.py) */
 /** Orientación de los bloques del layout (RF-03). */
@@ -648,7 +648,7 @@ export interface Layout {
   updated_at: string;
 }
 
-// ─── Cotizaciones (RF-10 y RF-13) ───────────────────────
+// Cotizaciones (RF-10 y RF-13)
 
 /** Espejo de `EstadoCotizacion` en backend/app/models/cotizacion.py */
 export const EstadoCotizacion = {
@@ -786,7 +786,7 @@ export interface Tablero {
   materiales_mas_consumidos: MaterialConsumido[];
 }
 
-// ─── Boceto del cliente (Módulo 2 — RF-04 y RF-05) ──────
+// Boceto del cliente (Módulo 2: RF-04 y RF-05)
 
 export type FormatoBoceto = "pdf" | "png" | "jpg" | "dxf" | "dwg";
 export type OrientacionBloque = "vertical" | "horizontal";
@@ -840,7 +840,7 @@ export interface Boceto {
   updated_at: string;
 }
 
-// ─── Validación de materiales (RF-14, RF-15 y RF-16) ────
+// Validación de materiales (RF-14, RF-15 y RF-16)
 
 /** Espejo de `EstadoItemRecepcion` en backend/app/schemas/validacion.py */
 export type EstadoItemRecepcion = "ok" | "diferencia" | "pendiente";

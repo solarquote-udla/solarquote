@@ -16,7 +16,7 @@ from app.core.permisos import Permiso
 from app.core.security import LONGITUD_MAX_PASSWORD
 from app.core.texto import colapsar_espacios
 
-# ─── Política de contraseñas ────────────────────────────
+# Política de contraseñas
 
 LONGITUD_MIN_PASSWORD = 8
 
@@ -47,7 +47,7 @@ def _normalizar_email(valor: str) -> str:
 NombrePersona = Annotated[str, BeforeValidator(colapsar_espacios), Field(min_length=2, max_length=120)]
 
 
-# ─── Perfiles ───────────────────────────────────────────
+# Perfiles
 
 class PermisoLeer(BaseModel):
     """Una opción del catálogo de permisos."""
@@ -101,7 +101,7 @@ class PerfilActualizar(_PerfilBase):
     permisos: set[Permiso] | None = None
 
 
-# ─── Usuarios ───────────────────────────────────────────
+# Usuarios
 
 EstadoUsuario = Literal["activo", "pendiente", "inactivo"]
 
@@ -163,7 +163,7 @@ class PasswordRestablecer(BaseModel):
     password_temporal: PasswordNueva
 
 
-# ─── Autenticación ──────────────────────────────────────
+# Autenticación
 
 class LoginPeticion(BaseModel):
     """Credenciales para iniciar sesión."""

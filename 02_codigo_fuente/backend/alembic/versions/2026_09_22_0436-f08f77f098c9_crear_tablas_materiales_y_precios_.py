@@ -89,7 +89,7 @@ def upgrade() -> None:
     )
     # ### end Alembic commands ###
 
-    # ─── Datos: catálogo de materiales + precio vigente desde ene/2026 ───
+    # Datos: catálogo de materiales + precio vigente desde ene/2026
     materiales_tabla = sa.table(
         'materiales',
         sa.column('id', sa.Integer),

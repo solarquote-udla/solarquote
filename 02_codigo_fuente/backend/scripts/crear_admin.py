@@ -32,7 +32,7 @@ from app.services.auth import obtener_usuario_por_email  # noqa: E402
 
 
 def main() -> int:
-    print("─── Crear Gerente General ───\n")
+    print("Crear Gerente General\n")
 
     nombre = " ".join(input("Nombre completo: ").split())
     email = input("Correo: ").strip().lower()

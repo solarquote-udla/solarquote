@@ -342,7 +342,7 @@ export function LayoutPage() {
     }
   }
 
-  // ─── Render ──────────────────────────────────────────
+  // Render
 
   // Punto del Paso 1: con él, el layout se ve sobre la imagen satelital
   const ubicacion =
@@ -424,7 +424,7 @@ export function LayoutPage() {
       )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        {/* ─── Parámetros y plano ───────────────────────── */}
+        {/* Parámetros y plano */}
         <div className="space-y-5 lg:col-span-2">
           <form
             onSubmit={(e) => {
@@ -519,7 +519,7 @@ export function LayoutPage() {
           )}
         </div>
 
-        {/* ─── Resultados ───────────────────────────────── */}
+        {/* Resultados */}
         <aside className="space-y-5 self-start lg:sticky lg:top-6 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
           <div className="grid grid-cols-3 gap-3">
             {[

@@ -1,5 +1,5 @@
 """
-Catálogo de permisos del sistema (RF-11 — Seguridad).
+Catálogo de permisos del sistema (RF-11, Seguridad).
 
 Cada permiso corresponde a una opción del menú del prototipo. Un perfil
 tiene un conjunto de permisos y el menú solo muestra las opciones que su

@@ -1,5 +1,5 @@
 """
-Validación de cédula, RUC y teléfono ecuatorianos — RF-12.
+Validación de cédula, RUC y teléfono ecuatorianos (RF-12).
 
 Reglas acordadas en CONTRATO-CLIENTES.md. No se exige el dígito
 verificador por módulo 11 del RUC de sociedades (tercer dígito 6 o 9):
@@ -71,7 +71,7 @@ def validar_identificacion(tipo: TipoIdentificacion, valor: str) -> str:
     """
     Valida `valor` según `tipo` y devuelve la forma normalizada que se
     guarda (sin espacios ni guiones para cédula/RUC). Lanza ValueError
-    con un mensaje en español si no es válida — pensado para usarse
+    con un mensaje en español si no es válida. Está pensado para usarse
     directo desde un `field_validator`/`model_validator` de Pydantic.
     """
     if tipo == TipoIdentificacion.CEDULA:
