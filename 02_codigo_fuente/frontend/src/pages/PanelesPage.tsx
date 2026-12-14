@@ -255,7 +255,7 @@ export function PanelesPage() {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-acero-900">Paneles</h1>
-          <p className="mt-1 text-sm text-acero-500">Catálogo de referencia para el Paso 2 de cada proyecto (RF-02)</p>
+          <p className="mt-1 text-sm text-acero-500">Catálogo de referencia para el Paso 2 de cada proyecto</p>
         </div>
         <button
           type="button"

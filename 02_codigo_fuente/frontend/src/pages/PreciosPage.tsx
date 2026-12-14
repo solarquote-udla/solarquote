@@ -141,7 +141,7 @@ export function PreciosPage() {
       <div className="mt-2">
         <h1 className="text-2xl font-bold text-acero-900">Precios de materiales</h1>
         <p className="mt-1 text-sm text-acero-500">
-          Cambiar un precio no afecta las cotizaciones ya emitidas — RF-09
+          Cambiar un precio no afecta las cotizaciones ya emitidas
         </p>
       </div>
 
