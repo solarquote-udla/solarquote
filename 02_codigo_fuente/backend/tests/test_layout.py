@@ -24,7 +24,6 @@ from app.services.calculo_layout import (
     LayoutImposible,
     PanelLayout,
     ParametrosLayout,
-    ancho_que_reparte_parejo,
     asignar_inversores,
     aviso_reparto,
     cumple_proporcion,
@@ -583,7 +582,7 @@ def test_sin_bloques():
     assert asignar_inversores([], [100, 100]) == []
 
 
-# Reparto parejo entre inversores
+# Aviso de reparto entre inversores
 
 
 def test_envasur_seis_bloques_en_cuatro_inversores():
@@ -596,51 +595,43 @@ def test_envasur_seis_bloques_en_cuatro_inversores():
     asignacion = asignar_inversores(bloques, [300] * 4)
     assert asignacion == [0, 0, 1, 2, 2, 3]
 
-    aviso = aviso_reparto([560, 280, 560, 280], [300] * 4, 720, 10, 30)
+    aviso = aviso_reparto([560, 280, 560, 280], [300] * 4, 720)
     assert aviso == (
-        "Los bloques no se reparten parejo: los inversores 1 y 3 quedan en 1,34 y los "
-        "inversores 2 y 4 quedan en 0,67 de relación DC/AC (lo normal es de 1 a 1,3). "
-        "Prueba con bloques de 10 × 21: son 8 bloques de 210 paneles, 2 por inversor."
+        "Los bloques van enteros a cada inversor: los inversores 1 y 3 quedan en 1,34 y los "
+        "inversores 2 y 4 quedan en 0,67 de relación DC/AC (lo normal es de 1 a 1,3)."
     )
 
 
 def test_sin_aviso_si_cada_inversor_esta_en_rango():
-    assert aviso_reparto([420] * 4, [300] * 4, 720, 10, 30) is None
-    assert aviso_reparto([490, 420], [300, 300], 720, 10, 30) is None
+    assert aviso_reparto([420] * 4, [300] * 4, 720) is None
+    assert aviso_reparto([490, 420], [300, 300], 720) is None
 
 
 def test_sin_aviso_con_un_inversor():
-    assert aviso_reparto([1680], [300], 720, 10, 30) is None
+    assert aviso_reparto([1680], [300], 720) is None
 
 
 def test_sin_aviso_si_la_planta_entera_esta_fuera():
     """Eso ya lo dice el análisis de inversores: no se repite."""
-    assert aviso_reparto([200, 100], [300, 300], 720, 10, 30) is None
+    assert aviso_reparto([200, 100], [300, 300], 720) is None
 
 
 def test_un_solo_inversor_fuera():
-    aviso = aviso_reparto([560, 420, 420, 280], [300] * 4, 720, 10, 30)
+    aviso = aviso_reparto([560, 420, 420, 280], [300] * 4, 720)
     assert aviso.startswith(
-        "Los bloques no se reparten parejo: el inversor 1 queda en 1,34 y el inversor 4 queda en 0,67"
+        "Los bloques van enteros a cada inversor: el inversor 1 queda en 1,34 y el inversor 4 queda en 0,67"
     )
 
 
-def test_inversores_distintos_no_sugieren_ancho():
-    aviso = aviso_reparto([700, 350], [400, 300], 720, 10, 30)
-    assert aviso.endswith("Pasa un bloque de un inversor a otro o cambia el ancho del bloque.")
+def test_inversores_distintos():
+    aviso = aviso_reparto([700, 350], [400, 300], 720)
+    assert aviso == (
+        "Los bloques van enteros a cada inversor: el inversor 2 queda en 0,84 de relación DC/AC "
+        "(lo normal es de 1 a 1,3)."
+    )
 
 
-@pytest.mark.parametrize(
-    "total, inversores, largo, ideal, esperado",
-    [
-        (1680, 4, 10, 30, 21),
-        (1680, 4, 10, 40, 42),
-        (1680, 2, 10, 30, 28),
-        (1760, 2, 4, 12, 11),
-        (1681, 4, 10, 30, None),
-        (1680, 4, 8, 24, None),
-        (1680, 1, 10, 30, None),
-    ],
-)
-def test_ancho_que_reparte_parejo(total, inversores, largo, ideal, esperado):
-    assert ancho_que_reparte_parejo(total, inversores, largo, ideal) == esperado
+def test_el_aviso_no_sugiere_otro_ancho():
+    """10 × 21 no entra en Envasur y no es compacto: el aviso solo dice la causa."""
+    aviso = aviso_reparto([560, 280, 560, 280], [300] * 4, 720)
+    assert "×" not in aviso and "Prueba" not in aviso

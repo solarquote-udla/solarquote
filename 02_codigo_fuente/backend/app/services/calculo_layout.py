@@ -812,7 +812,7 @@ def asignar_inversores(
     return asignacion
 
 
-# Reparto parejo entre inversores
+# Aviso de reparto entre inversores
 
 
 def _lista_es(numeros: list[int]) -> str:
@@ -821,30 +821,10 @@ def _lista_es(numeros: list[int]) -> str:
     return textos[0] if len(textos) == 1 else f"{', '.join(textos[:-1])} y {textos[-1]}"
 
 
-def ancho_que_reparte_parejo(
-    total_paneles: int, inversores: int, paneles_largo: int, ancho_ideal: int
-) -> int | None:
-    """
-    El A con el que cada inversor recibe la misma cantidad de bloques
-    enteros, el más cercano al A ideal. None si no existe: los paneles no
-    se dividen exacto entre los inversores o entre L.
-    """
-    if inversores < 2 or paneles_largo <= 0 or total_paneles % inversores:
-        return None
-    por_inversor = total_paneles // inversores
-    if por_inversor % paneles_largo:
-        return None
-    columnas = por_inversor // paneles_largo
-    anchos = [columnas // k for k in range(1, columnas + 1) if columnas % k == 0]
-    return min(anchos, key=lambda a: (abs(a - ancho_ideal), -a))
-
-
 def aviso_reparto(
     paneles_por_inversor: Sequence[int],
     potencias_kw: Sequence[float],
     potencia_panel_wp: float,
-    paneles_largo: int,
-    ancho_ideal: int,
     relacion_maxima: float = RELACION_DC_AC_MAXIMA,
 ) -> str | None:
     """
@@ -853,9 +833,9 @@ def aviso_reparto(
     los bloques. Si la planta entera está fuera, ya lo avisa el análisis
     de inversores y aquí no se repite.
 
-    Con inversores iguales sugiere el A que da los mismos bloques a cada
-    uno. Caso Envasur: 1680 paneles, 4 inversores de 300 kW y L = 10 dan
-    420 por inversor; con A = 21 quedan 2 bloques de 210 en cada uno.
+    No sugiere otro ancho de bloque: el que da un reparto parejo puede no
+    entrar en el terreno o no ser compacto (caso Envasur: 10 × 21 deja
+    420 paneles fuera). Lo decide el Gerente con la planta a la vista.
     """
     if len(potencias_kw) < 2 or not all(p > 0 for p in potencias_kw):
         return None
@@ -878,21 +858,9 @@ def aviso_reparto(
             partes.append(f"el inversor {numeros[0]} queda en {numero_es(relacion, 2)}")
         else:
             partes.append(f"los inversores {_lista_es(numeros)} quedan en {numero_es(relacion, 2)}")
-    texto = (
-        f"Los bloques no se reparten parejo: {' y '.join(partes)} de relación DC/AC "
-        f"(lo normal es de 1 a {numero_es(relacion_maxima, 1)})."
-    )
-
-    total = sum(paneles_por_inversor)
-    ancho = None
-    if len(set(potencias_kw)) == 1:
-        ancho = ancho_que_reparte_parejo(total, len(potencias_kw), paneles_largo, ancho_ideal)
-    if ancho is None:
-        return f"{texto} Pasa un bloque de un inversor a otro o cambia el ancho del bloque."
-    bloques = total // (paneles_largo * ancho)
     return (
-        f"{texto} Prueba con bloques de {paneles_largo} × {ancho}: son {bloques} bloques de "
-        f"{paneles_largo * ancho} paneles, {bloques // len(potencias_kw)} por inversor."
+        f"Los bloques van enteros a cada inversor: {' y '.join(partes)} de relación DC/AC "
+        f"(lo normal es de 1 a {numero_es(relacion_maxima, 1)})."
     )
 
 

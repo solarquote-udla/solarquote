@@ -585,8 +585,6 @@ def a_respuesta(layout: Layout, huella: str, equipo: ConfiguracionEquipo | None)
             [i.paneles for i in inversores],
             [i.potencia_kw for i in inversores],
             equipo.panel_potencia_wp,
-            layout.paneles_largo,
-            resumen["paneles_ancho_ideal"],
         )
         if equipo and inversores
         else None

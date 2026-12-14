@@ -218,7 +218,7 @@ class LayoutLeer(BaseModel):
     )
     aviso_reparto: str | None = Field(
         default=None,
-        description="Algún inversor queda fuera de DC/AC 1 a 1,3 por cómo cayeron los bloques, con el A que lo arregla",
+        description="Algún inversor queda fuera de DC/AC 1 a 1,3 por cómo cayeron los bloques",
     )
     advertencias: list[str]
 
