@@ -116,16 +116,16 @@ Capturas en
 
 ### Observaciones
 
-Ninguna detiene el flujo. Las 2, 3 y 4 se corrigen en el PR del Paso 3
-del Desarrollador 1. La 5 la revisa el Desarrollador 2 con Santiago.
+Ninguna detiene el flujo. Las 1 a 4 están corregidas en el PR #157
+(SQ-138). La 5 queda pendiente hasta confirmarla con Santiago.
 
-| # | Pantalla | Observación | Severidad |
-|---|---|---|---|
-| 1 | Paso 3 y confirmación (Mapa y Plano) | En Envasur el bloque de la esquina inferior izquierda queda cortado por el borde del dibujo y por la leyenda | Baja |
-| 2 | Paso 3, tabla de bloques | Los encabezados "Tipo" y "L × A" se pegan ("TipoL × A"), y "Bloques iguales" con "Compacto" | Baja |
-| 3 | Detalle de la cotización | Los precios salen en formato de EE. UU. ($6,264.00) y las cantidades sin separador de miles (1044); en el resto del sistema y en la proforma va el formato de Ecuador ($ 6.264,00 y 1.044) | Baja |
-| 4 | Detalle de la cotización, "Planta del proyecto" | Dice "1680 (1.209,6 kWp)": el número de paneles sin separador de miles | Baja |
-| 5 | Despacho y recepción | La logística (LOG) aparece como un material más para despachar y recibir, con cantidad 1 | Media: confirmar con Santiago si se quita de la validación |
+| # | Pantalla | Observación | Severidad | Estado |
+|---|---|---|---|---|
+| 1 | Paso 3 y confirmación (Mapa y Plano) | En Envasur el bloque de la esquina inferior izquierda queda cortado por el borde del dibujo y por la leyenda | Baja | Corregida en el PR #157 |
+| 2 | Paso 3, tabla de bloques | Los encabezados "Tipo" y "L × A" se pegan ("TipoL × A"), y "Bloques iguales" con "Compacto" | Baja | Corregida en el PR #157 |
+| 3 | Detalle de la cotización | Los precios salen en formato de EE. UU. ($6,264.00) y las cantidades sin separador de miles (1044); en el resto del sistema y en la proforma va el formato de Ecuador ($ 6.264,00 y 1.044) | Baja | Corregida en el PR #157 |
+| 4 | Detalle de la cotización, "Planta del proyecto" | Dice "1680 (1.209,6 kWp)": el número de paneles sin separador de miles | Baja | Corregida en el PR #157 |
+| 5 | Despacho y recepción | La logística (LOG) aparece como un material más para despachar y recibir, con cantidad 1 | Media: confirmar con Santiago si se quita de la validación | Pendiente con Santiago |
 
 ### Lo que quedó fuera
 
