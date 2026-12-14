@@ -98,7 +98,7 @@ describe("HistorialPage", () => {
     await act(async () => fireEvent.click(screen.getByText("Cotizaciones")));
 
     expect(await screen.findByText("Constructora Andina")).toBeTruthy();
-    expect(screen.getByText("$436.77")).toBeTruthy();
+    expect(screen.getByText("$ 436,77")).toBeTruthy();
   });
 
   it("buscar por cliente o proforma pasa el texto al servicio y queda en la URL", async () => {
@@ -141,7 +141,7 @@ describe("CotizacionDetallePage", () => {
     expect(await screen.findByText("Constructora Andina")).toBeTruthy();
     expect(screen.getByText("Proforma SQ-0001")).toBeTruthy();
     expect(screen.getByText("VAR1650")).toBeTruthy();
-    expect(screen.getByText("$436.77")).toBeTruthy();
+    expect(screen.getByText("$ 436,77")).toBeTruthy();
     expect(vi.mocked(cotizaciones.obtenerCotizacion)).toHaveBeenCalledWith(1);
   });
 

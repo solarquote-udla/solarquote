@@ -16,14 +16,21 @@ import { erroresDeCampo, mensajeDeError } from "@/services/api";
 import { actualizarPrecio, listarMateriales, obtenerHistorialPrecios } from "@/services/materiales";
 import type { Material, PrecioMaterial } from "@/types/api";
 import { bordeCampo } from "@/utils/campo";
+import { formatoMoneda } from "@/utils/dinero";
 
 function formatearFecha(iso: string): string {
   return new Date(iso).toLocaleDateString("es-EC", { year: "numeric", month: "short", day: "numeric" });
 }
 
+/** El precio se escribe con coma, como se ve en la tabla; el backend lo recibe con punto. */
+function precioParaGuardar(valor: string): string {
+  return valor.trim().replace(",", ".");
+}
+
 /** Número válido, mayor o igual a cero, con hasta dos decimales (lo que exige el backend, RF-09). */
 function precioValido(valor: string): boolean {
-  return /^\d+(\.\d{1,2})?$/.test(valor.trim()) && Number(valor) >= 0;
+  const precio = precioParaGuardar(valor);
+  return /^\d+(\.\d{1,2})?$/.test(precio) && Number(precio) >= 0;
 }
 
 /** El único campo de PrecioActualizar en el backend es "precio". */
@@ -51,7 +58,7 @@ export function PreciosPage() {
   // Dos envíos registrarían dos precios en el historial
   const unaVez = useAccionUnica();
   const enEdicion = materiales.find((m) => m.id === editandoId) ?? null;
-  const precioSinGuardar = enEdicion !== null && nuevoPrecio.trim() !== (enEdicion.precio_vigente ?? "");
+  const precioSinGuardar = enEdicion !== null && precioParaGuardar(nuevoPrecio) !== (enEdicion.precio_vigente ?? "");
   useCambiosSinGuardar(precioSinGuardar);
 
   const errorPrecio =
@@ -78,7 +85,7 @@ export function PreciosPage() {
     setEditandoId(material.id);
     setIntentoGuardar(false);
     setErrorServidorPrecio(undefined);
-    setNuevoPrecio(material.precio_vigente ?? "");
+    setNuevoPrecio(material.precio_vigente?.replace(".", ",") ?? "");
   }
 
   async function guardarPrecio(material: Material) {
@@ -87,9 +94,9 @@ export function PreciosPage() {
     setError(null);
     setGuardando(true);
     try {
-      const actualizado = await actualizarPrecio(material.id, nuevoPrecio.trim());
+      const actualizado = await actualizarPrecio(material.id, precioParaGuardar(nuevoPrecio));
       setMateriales((lista) => lista.map((m) => (m.id === material.id ? actualizado : m)));
-      setAviso(`Precio de ${material.nombre} actualizado a $${actualizado.precio_vigente}.`);
+      setAviso(`Precio de ${material.nombre} actualizado a ${formatoMoneda(actualizado.precio_vigente)}.`);
       setEditandoId(null);
       if (historialAbiertoId === material.id) {
         setHistorial(await obtenerHistorialPrecios(material.id));
@@ -194,7 +201,7 @@ export function PreciosPage() {
                       ) : material.precio_vigente == null ? (
                         <span className="text-amber-700">Sin precio</span>
                       ) : (
-                        <span className="font-medium text-acero-800">${material.precio_vigente}</span>
+                        <span className="font-medium text-acero-800">{formatoMoneda(material.precio_vigente)}</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-acero-500">
@@ -250,7 +257,7 @@ export function PreciosPage() {
                           <ul className="space-y-1 text-xs text-acero-600">
                             {historial.map((p) => (
                               <li key={p.id} className="flex gap-2">
-                                <span className="font-medium">${p.precio}</span>
+                                <span className="font-medium">{formatoMoneda(p.precio)}</span>
                                 <span className="text-acero-400">
                                   {formatearFecha(p.vigente_desde)} —{" "}
                                   {p.vigente_hasta ? formatearFecha(p.vigente_hasta) : "vigente"}

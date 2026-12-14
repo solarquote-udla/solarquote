@@ -1,0 +1,60 @@
+# Pruebas de extremo a extremo (SQ-137)
+
+Recorren el sistema completo en el navegador con Playwright, con los datos
+de una planta real cotizada por HEXtructure (el nombre del cliente se omite
+hasta confirmarlo con HEXtructure): 1.209,6 kWp, paneles de 720 W, 4
+inversores de 300 kW, bloques de L = 10 y A = 28 a mano, pasillos de 1,5 m
+y 1.680 paneles.
+
+| Prueba | Recorrido |
+|---|---|
+| Caso de referencia: del cliente a la proforma | Cliente nuevo → Paso 1 terreno por coordenadas → Paso 2 panel e inversores → Paso 3 layout → confirmación → cotización con los materiales de la fórmula → descarga en Word y Excel |
+| Caso de referencia: despacho en planta y recepción en terreno | Despacho de la cotización anterior con una varilla menos y su justificación → reporte de despacho → recepción con foto de evidencia → seguimiento hasta "Instalada" |
+
+La segunda prueba usa la cotización que emite la primera, así que corren
+en orden y en un solo navegador.
+
+Las pruebas no dependen de la IA: el conteo de varillas se ingresa a mano
+porque necesita fotos reales (SQ-196 y SQ-201) y la clave de Anthropic.
+
+## Qué necesita
+
+- El sistema levantado: frontend, backend, calc-service y la base con las
+  migraciones al día (el catálogo de paneles, inversores y materiales sale
+  de ellas).
+- Un usuario con el perfil Gerente General.
+
+No corren en el CI porque necesitan todo el sistema. Se corren a mano en
+cada corte y los resultados se guardan en `03_pruebas/reportes/`.
+
+Se corren en el ambiente controlado: el sistema completo en local con
+una base propia. Cada corrida crea un cliente, un proyecto y una
+cotización nuevos con "E2E" en el nombre, y consume un número de
+proforma. No las corras contra producción.
+
+## Cómo correrlas
+
+En local, con el backend en el puerto 8000, calc-service en el 8002 y el
+frontend con `npm run dev`:
+
+```bash
+cd 02_codigo_fuente/frontend
+npx playwright install chromium
+E2E_EMAIL=gerente@ejemplo.com E2E_PASSWORD='la-clave' npm run e2e
+```
+
+Contra un ambiente desplegado que tenga su propia base de pruebas (hoy no
+hay ninguno):
+
+```bash
+E2E_BASE_URL=https://la-preview.vercel.app E2E_EMAIL=gerente@ejemplo.com E2E_PASSWORD='la-clave' npm run e2e
+```
+
+## Resultados
+
+Todo queda en `e2e-resultados/` (excluida de git):
+
+- `capturas/`: una captura por paso y la proforma descargada en Word y Excel.
+- `reporte/`: el reporte HTML de Playwright (`npx playwright show-report e2e-resultados/reporte`).
+- `resultados.json`: la duración y el estado de cada paso.
+- `artefactos/`: la traza de las pruebas que fallan (`npx playwright show-trace ...`).

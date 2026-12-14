@@ -59,6 +59,7 @@ export function MapaLayout({ ubicacion, orientacionNorte, terreno, caminos, bloq
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const capaFija = useRef<L.LayerGroup | null>(null);
+  const leyenda = useRef<HTMLDivElement>(null);
   // El mapa se encuadra en el terreno una vez; después el usuario manda
   const encuadrado = useRef(false);
   const norte = orientacionNorte ?? 0;
@@ -99,7 +100,9 @@ export function MapaLayout({ ubicacion, orientacionNorte, terreno, caminos, bloq
     if (terreno.length >= 3) {
       const contorno = L.polygon(terreno.map(aGeo), { color: AMARILLO, weight: 2, fill: false, interactive: false }).addTo(capa);
       if (!encuadrado.current) {
-        m.fitBounds(contorno.getBounds(), { padding: [24, 24], maxZoom: 19 });
+        // Margen extra abajo para que la leyenda no tape los bloques
+        const abajo = 24 + (leyenda.current?.offsetHeight ?? 0);
+        m.fitBounds(contorno.getBounds(), { paddingTopLeft: [24, 24], paddingBottomRight: [24, abajo], maxZoom: 19 });
         encuadrado.current = true;
       }
     }
@@ -147,7 +150,10 @@ export function MapaLayout({ ubicacion, orientacionNorte, terreno, caminos, bloq
         <span className="text-base leading-none">↑</span>
       </div>
       {porInversor && (
-        <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex max-w-[calc(100%-1.5rem)] flex-wrap gap-x-3 gap-y-1 rounded-md bg-white/90 px-3 py-1.5 text-xs text-slate-700 shadow-sm">
+        <div
+          ref={leyenda}
+          className="pointer-events-none absolute bottom-3 left-3 z-[400] flex max-w-[calc(100%-1.5rem)] flex-wrap gap-x-3 gap-y-1 rounded-md bg-white/90 px-3 py-1.5 text-xs text-slate-700 shadow-sm"
+        >
           <LeyendaInversores inversores={inversores ?? []} />
         </div>
       )}

@@ -38,7 +38,7 @@ cumplir un cambio para entrar a la rama principal.
 | **Paridad frontend–backend** | La misma regla da el mismo resultado en TypeScript y en Python | Script con casos aleatorios | Ver §5 |
 | **Estática del frontend** | Tipos y reglas de estilo | `tsc` + ESLint | CI, job `frontend` |
 | **Interfaz** | Páginas reales con los servicios simulados: avisos de cambios sin guardar, doble envío, navegación del asistente, menú por permisos | Vitest + jsdom + Testing Library | `frontend/src/__tests__/` |
-| **Extremo a extremo** | Flujo completo del usuario en el navegador | Pendiente (Sprint 8) | — |
+| **Extremo a extremo** | Flujo completo del usuario en el navegador: del cliente a la proforma y del despacho a la instalación, con el caso Envasur | Playwright, contra el sistema levantado (no corre en el CI) | `frontend/e2e/` |
 | **Aceptación** | Criterios de cada historia en Jira | Revisión manual + evidencias | `05_evidencias/` |
 
 ### 2.1 Cómo se escribe una prueba unitaria
@@ -169,6 +169,5 @@ corrigió.
 | Qué | Cuándo |
 |---|---|
 | Pruebas de los endpoints de autenticación | Sprint 6 |
-| Pruebas extremo a extremo del flujo cliente → proforma | Sprint 8 |
 | Medición de cobertura de código (`pytest-cov`) | Sprint 3 |
 | Pruebas del microservicio de IA contra bocetos reales (RNF: ≥ 90 % de detección) | Sprint 5 |

@@ -522,7 +522,7 @@ describe("Paso 3: inversores simples (revisión del 2 de diciembre)", () => {
   it("el plano pinta cada bloque con el color de su inversor y la leyenda dice cuántos bloques y paneles van a cada uno", async () => {
     await abrirPaso3();
     // El proyecto de prueba no tiene ubicación: abre en el Plano
-    const plano = screen.getByRole("img", { name: "Plano del layout solar" }).parentElement as HTMLElement;
+    const plano = screen.getByRole("img", { name: "Plano del layout solar" }).parentElement?.parentElement as HTMLElement;
     expect(within(plano).getByText("Inversor 1 · 2 bloques · 136 paneles")).toBeTruthy();
     expect(within(plano).getByText("Inversor 2 · 1 bloque · 96 paneles")).toBeTruthy();
     // El segundo bloque va al Inversor 2: color del Inversor 2, como en el Paso 2

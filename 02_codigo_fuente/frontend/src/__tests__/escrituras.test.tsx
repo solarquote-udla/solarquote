@@ -98,9 +98,20 @@ describe("Precios unitarios", () => {
     pagina();
     const a = await fila("Varilla 1650mm");
     fireEvent.click(within(a).getByText("Cambiar precio"));
-    fireEvent.change(within(a).getByDisplayValue("7.20"), { target: { value: "7.50" } });
+    fireEvent.change(within(a).getByDisplayValue("7,20"), { target: { value: "7.50" } });
     await dobleClic(within(a).getByText("Guardar"));
     expect(materiales.actualizarPrecio).toHaveBeenCalledOnce();
+  });
+
+  it("el precio se escribe con coma y se guarda con punto", async () => {
+    vi.mocked(materiales.actualizarPrecio).mockImplementation(pendiente);
+    pagina();
+    const a = await fila("Varilla 1650mm");
+    expect(within(a).getByText("$ 7,20")).toBeTruthy();
+    fireEvent.click(within(a).getByText("Cambiar precio"));
+    fireEvent.change(within(a).getByDisplayValue("7,20"), { target: { value: "7,50" } });
+    await dobleClic(within(a).getByText("Guardar"));
+    expect(materiales.actualizarPrecio).toHaveBeenCalledWith(1, "7.50");
   });
 
   it("un precio escrito sin guardar: salir o editar otro material pregunta", async () => {
@@ -109,7 +120,7 @@ describe("Precios unitarios", () => {
     const a = await fila("Varilla 1650mm");
     fireEvent.click(within(a).getByText("Cambiar precio"));
     expect(hayCambiosPendientes()).toBe(false); // abrir sin tocar no cuenta
-    fireEvent.change(within(a).getByDisplayValue("7.20"), { target: { value: "7.50" } });
+    fireEvent.change(within(a).getByDisplayValue("7,20"), { target: { value: "7.50" } });
     expect(hayCambiosPendientes()).toBe(true);
 
     fireEvent.click(within(await fila("Varilla 1350mm")).getByText("Cambiar precio"));
