@@ -134,6 +134,7 @@ test("Envasur: del cliente a la proforma", async ({ page }, info) => {
       const fila = page.getByRole("row").filter({ has: page.getByRole("cell", { name: codigo, exact: true }) });
       await expect(fila.getByRole("cell").nth(2)).toHaveText(cantidad);
     }
+    await expect(page.getByRole("img", { name: "Plano del layout solar" })).toBeVisible();
     await capturar(page, info, "06-cotizacion");
   });
 

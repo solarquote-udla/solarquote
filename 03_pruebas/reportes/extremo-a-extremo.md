@@ -37,7 +37,39 @@ calc-service):
 En la proforma real SOP_V y SOP_V_E van en 695 y 349: Santiago pasó un
 soporte de intermedio a extremo a mano. La suma (1.044) es la misma.
 
-## Corrida 1: 14 de diciembre de 2026
+## Corrida 2: 13 de diciembre de 2026, ambiente desplegado
+
+| Dato | Valor |
+|---|---|
+| Versión | La desplegada a las 21:35 (hora de Ecuador): frontend en Vercel (solarquote-hextructure.vercel.app), backend, calc-service e ia-service en Railway |
+| Ambiente | Producción actual: `/health` responde `environment: production` y `/health/servicios` da calc-service e ia-service en `ok` |
+| Navegador | Chromium 1243 (Playwright 1.63.0), 1440 px de ancho, zona horaria America/Guayaquil |
+| Usuario | "Pruebas E2E", perfil Gerente General, creado para esta prueba |
+| Resultado | **2 de 2 pruebas aprobadas**, 43,4 s en total |
+
+| Prueba | Duración | Resultado |
+|---|---|---|
+| Del cliente a la proforma | 22,2 s | Aprobada: 1.680 paneles, 1.209,6 kWp, las 10 cantidades de la tabla y la proforma CT-029-2026 en Word y Excel |
+| Despacho, recepción y seguimiento | 20,6 s | Aprobada: VAR1350 con 1.043 y diferencia −1, recepción con foto y la propuesta en "Instalada" |
+
+Los pasos tardan entre 2 y 4 veces más que en local por la red. Los más
+lentos son el Paso 1 (7,3 s) y el despacho y la recepción (8 s cada uno).
+
+Capturas en
+[`05_evidencias/capturas/sprint-07/e2e-desplegado/`](../../05_evidencias/capturas/sprint-07/e2e-desplegado/).
+En `06-cotizacion.png` la planta todavía estaba cargando. Desde esta corrida
+la prueba espera al plano antes de tomar la captura.
+
+Esta corrida deja datos de prueba en esa base: el cliente y el proyecto
+"Envasur E2E 202612140235" y la cotización CT-029-2026, ya instalada. La
+numeración de proformas siguió en esa base: la siguiente real será la
+CT-030-2026, salvo que la producción arranque con la base limpia de SQ-198.
+
+Se confirman las observaciones 3 y 5 de la corrida 1. En el detalle de la
+cotización, los precios salen en formato de EE. UU. ($6,612.00) y el precio
+por Wp en el de Ecuador ($ 0,0333). LOG sigue en despacho y recepción.
+
+## Corrida 1: 13 de diciembre de 2026, local
 
 | Dato | Valor |
 |---|---|
@@ -83,9 +115,7 @@ corregirla.
 | 4 | Detalle de la cotización, "Planta del proyecto" | Dice "1680 (1.209,6 kWp)": el número de paneles sin separador de miles | Baja |
 | 5 | Despacho y recepción | La logística (LOG) aparece como un material más para despachar y recibir, con cantidad 1 | Media: confirmar con Santiago si se quita de la validación |
 
-### Lo que falta para cerrar SQ-137
+### Lo que quedó fuera
 
-- Correr las mismas pruebas contra el ambiente desplegado (criterio de la
-  historia), con un usuario y una base que no sean los de producción.
 - El conteo de varillas por IA no entra en esta prueba: se mide con fotos
   reales en SQ-196 y SQ-201.
