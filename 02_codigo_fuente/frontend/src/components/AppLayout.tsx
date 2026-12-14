@@ -10,7 +10,7 @@
  * noviembre). Solo el contenido se desplaza.
  */
 
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { menuVisible } from "@/components/menu";
 import { useAuth } from "@/hooks/useAuth";
@@ -19,6 +19,7 @@ import { useTema } from "@/hooks/useTema";
 
 export function AppLayout() {
   const { usuario, cerrarSesion, tienePermiso } = useAuth();
+  const navegar = useNavigate();
   const { tema, alternarTema } = useTema();
   const alternarTemaEtiqueta = tema === "oscuro" ? "Cambiar a modo claro" : "Cambiar a modo oscuro";
 
@@ -144,7 +145,9 @@ export function AppLayout() {
             onClick={() => {
               // Cerrar sesión desmonta la pantalla sin pasar por el router: se pregunta aquí
               if (hayCambiosPendientes() && !window.confirm("Hay cambios sin guardar. Si cierras sesión se pierden. ¿Salir de todas formas?")) return;
+              // Al login sin destino: quien entre después no cae en la última pantalla del anterior
               cerrarSesion();
+              navegar("/login", { replace: true });
             }}
             className="rounded-lg border border-acero-300 px-3 py-1.5 text-sm text-acero-600 transition hover:bg-acero-100"
           >
