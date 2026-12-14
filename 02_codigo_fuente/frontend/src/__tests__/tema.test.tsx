@@ -105,7 +105,7 @@ describe("useTema", () => {
   });
 });
 
-// ─── El botón del encabezado ──────────────────────────────────────────
+// El botón del encabezado
 
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({

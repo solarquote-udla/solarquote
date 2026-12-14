@@ -36,7 +36,7 @@ def con_permisos(db, *permisos: Permiso) -> dict:
     return _cabecera(crear_usuario(db, perfil=perfil_personalizado(db, *permisos)))
 
 
-# ─── Clientes (RF-12) ───────────────────────────────────────────────
+# Clientes (RF-12)
 
 
 def test_cliente_ciclo_completo(api, h):
@@ -103,7 +103,7 @@ def test_crear_cliente_desde_el_proyecto(api, db):
     assert r.json()["cliente"]["id"] == cid
 
 
-# ─── Materiales y precios (RF-09) ───────────────────────────────────
+# Materiales y precios (RF-09)
 
 
 def test_material_ciclo_completo(api, db, h):
@@ -158,7 +158,7 @@ def test_precios_y_materiales_por_permiso(api, db, h):
     assert api.patch(f"/api/materiales/{mid}/precio", headers=solo_materiales, json={"precio": "0.60"}).status_code == 403
 
 
-# ─── Inversores (RF-08) ─────────────────────────────────────────────
+# Inversores (RF-08)
 
 
 def test_inversor_ciclo_completo_y_errores(api, h):
@@ -186,7 +186,7 @@ def test_inversores_por_permiso(api, db, permiso, puede_crear):
     assert api.post("/api/inversores", headers=cabecera, json=INVERSOR).status_code == esperado
 
 
-# ─── Paneles (RF-02) ────────────────────────────────────────────────
+# Paneles (RF-02)
 
 
 def test_panel_ciclo_completo_y_errores(api, h):

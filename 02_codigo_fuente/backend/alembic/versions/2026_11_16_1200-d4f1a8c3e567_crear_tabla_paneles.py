@@ -51,7 +51,7 @@ def upgrade() -> None:
     )
     # ### end Alembic commands ###
 
-    # ─── Datos: catálogo inicial de paneles ──────────────────────
+    # Datos: catálogo inicial de paneles
     paneles_tabla = sa.table(
         'paneles',
         sa.column('id', sa.Integer),

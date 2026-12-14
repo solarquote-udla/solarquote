@@ -78,7 +78,7 @@ def cotizar(api, h, pid, **cuerpo):
     return api.post(f"/api/proyectos/{pid}/layout/cotizacion", headers=h, json=cuerpo)
 
 
-# ─── Camino feliz ───────────────────────────────────────────────────
+# Camino feliz
 
 
 def test_confirmar_emite_la_cotizacion_con_los_bloques_del_layout(api, db, h, listo, calc):
@@ -111,7 +111,7 @@ def test_un_proyecto_se_cotiza_una_sola_vez(api, h, listo, calc):
     assert f"CT-001-{ANIO}" in r.json()["detail"]
 
 
-# ─── Condiciones de RF-05 ───────────────────────────────────────────
+# Condiciones de RF-05
 
 
 def test_bloques_fuera_de_proporcion_exigen_aceptarlos(api, db, h, listo, calc):
@@ -167,7 +167,7 @@ def test_proyecto_inexistente_es_404(api, h, calc):
     assert cotizar(api, h, 999_999, acepta_fuera_de_proporcion=True).status_code == 404
 
 
-# ─── Numeración de proformas ────────────────────────────────────────
+# Numeración de proformas
 
 
 def test_numeracion_correlativa_por_anio_desde_el_primer_numero(db, monkeypatch):
@@ -192,7 +192,7 @@ def test_numeracion_correlativa_por_anio_desde_el_primer_numero(db, monkeypatch)
     assert siguiente_numero_proforma(db, 2026) == "CT-1000-2026"
 
 
-# ─── Revisión del PR #38 ────────────────────────────────────────────
+# Revisión del PR #38
 
 
 def test_la_base_rechaza_un_inversor_negativo(api, db, h, listo):

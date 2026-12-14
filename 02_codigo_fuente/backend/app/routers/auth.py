@@ -1,5 +1,5 @@
 """
-Endpoints de autenticación (RF-11 — Seguridad).
+Endpoints de autenticación (RF-11, Seguridad).
 
   POST /api/auth/login             → obtener token
   GET  /api/auth/yo                → usuario autenticado, con perfil y permisos

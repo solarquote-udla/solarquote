@@ -1,5 +1,5 @@
 """
-Lectura de bocetos DXF — RF-04, sin IA.
+Lectura de bocetos DXF (RF-04, sin IA).
 
 Un DXF trae la geometría exacta, así que no hace falta interpretarlo:
 basta con encontrar los paneles y agruparlos en bloques.
@@ -116,7 +116,7 @@ def _recolectar(entidades, salida: list[_Rect], profundidad: int = 0) -> None:
             if profundidad < PROFUNDIDAD_MAXIMA:
                 try:
                     _recolectar(entidad.virtual_entities(), salida, profundidad + 1)
-                except Exception:  # noqa: BLE001 — un bloque roto no debe tumbar todo el archivo
+                except Exception:  # noqa: BLE001 (un bloque roto no debe tumbar todo el archivo)
                     continue
             continue
         puntos = _puntos(entidad)

@@ -1,10 +1,10 @@
 """
-Modelos de Cotización (Módulo 3 — RF-06/RF-07).
+Modelos de Cotización (Módulo 3: RF-06/RF-07).
 
 Una Cotización agrupa uno o más ítems; cada ítem representa un bloque
 de estructura con su propia configuración L (paneles en el largo),
 A (paneles en el ancho) y B (número de bloques iguales). El cálculo
-de materiales a partir de esos valores se resuelve en otro paso —
+de materiales a partir de esos valores se resuelve en otro paso;
 aquí solo se modela el dato.
 """
 
@@ -62,7 +62,7 @@ class Cotizacion(Base):
         nullable=False,
     )
 
-    # ─── Relación con los modelos compartidos ───────────────────────────
+    # Relación con los modelos compartidos
     # Nullable a propósito: permite cotizar a un cliente que todavía no
     # está en el catálogo (caso real: llamada rápida, se cotiza al vuelo).
     # Los campos snapshot de abajo se llenan igual, y la FK se asocia después.
@@ -78,7 +78,7 @@ class Cotizacion(Base):
         index=True,
     )
 
-    # ─── Snapshot de los datos del cliente ──────────────────────────────
+    # Snapshot de los datos del cliente
     # Se conservan aunque exista `cliente_id`. Una proforma es un documento
     # comercial: si el cliente cambia de teléfono en marzo, la proforma
     # emitida en enero debe seguir mostrando el teléfono de enero.
@@ -88,17 +88,17 @@ class Cotizacion(Base):
 
     proyecto_nombre: Mapped[str | None] = mapped_column(String(150), nullable=True)
 
-    # ─── Desglose, congelado al momento de crear la cotización ──────────
+    # Desglose, congelado al momento de crear la cotización
     # Nullable: las cotizaciones creadas antes de que existiera este
     # snapshot no tienen cómo reconstruirlo retroactivamente (el precio
     # vigente de entonces ya no es el de ahora). Toda cotización nueva
-    # los llena siempre — ver services/cotizacion.py.
+    # los llena siempre (ver services/cotizacion.py).
     subtotal: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     iva_porcentaje: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), nullable=True)
     iva_monto: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     total: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
 
-    # ─── Tamaño de la planta cotizada ───────────────────────────────────
+    # Tamaño de la planta cotizada
     # Solo cuando la cotización sale de un layout (RF-05): ahí se conoce
     # el panel. El tablero (RF-13) suma los kWp cotizados. Nullable: una
     # cotización al vuelo, con L/A/B escritos a mano, no sabe qué panel
@@ -106,7 +106,7 @@ class Cotizacion(Base):
     potencia_kwp: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     total_paneles: Mapped[int | None] = mapped_column(nullable=True)
 
-    # ─── Condiciones de la proforma, editables por cotización (SQ-213) ──
+    # Condiciones de la proforma, editables por cotización (SQ-213)
     # Antes fijas en `settings` para todas las cotizaciones; ahora cada
     # una puede pisarlas al confirmarse (ver schemas.cotizacion.CondicionesProforma).
     # Nullable por lo mismo que el desglose de arriba: las cotizaciones de
@@ -117,9 +117,9 @@ class Cotizacion(Base):
     # La forma de pago es una lista de tramos (nombre y porcentaje), no un
     # número fijo de campos: las proformas reales varían (CT519: Anticipo
     # 40 / Entrega 60; CT521A: Anticipo 30 / tres entregas parciales de
-    # 25/25/20) — ver TramoPagoCotizacion.
+    # 25/25/20). Ver TramoPagoCotizacion.
     #
-    # Precio por Wp: calculado (subtotal ÷ potencia_wp), no editable — es
+    # Precio por Wp: calculado (subtotal ÷ potencia_wp), no editable: es
     # el número que el cliente compara contra el precio de referencia del
     # mercado, así que no debe escribirse a mano. Nulo si la cotización no
     # tiene potencia (una cotización al vuelo, sin layout).
@@ -128,7 +128,7 @@ class Cotizacion(Base):
     # Se marca cuando se envía al cliente (correo o WhatsApp, desde la
     # pantalla). Mientras sea null, las condiciones y los materiales de la
     # cotización se pueden editar (ver services/cotizacion.py); en cuanto
-    # se envía, queda fija — el cliente ya la tiene en esa versión.
+    # se envía, queda fija porque el cliente ya la tiene en esa versión.
     enviada_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     estado: Mapped[EstadoCotizacion] = mapped_column(
@@ -137,7 +137,7 @@ class Cotizacion(Base):
         nullable=False,
     )
 
-    # ─── Cierre del ciclo (RF-16) ───────────────────────────────────────
+    # Cierre del ciclo (RF-16)
     # La instalación se registra a mano; despacho y recepción tienen sus
     # propias tablas (models/validacion.py) con su fecha y responsable.
     instalada_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -227,7 +227,7 @@ class ItemCotizacion(Base):
 class MaterialCotizado(Base):
     """
     Cantidad y precio unitario de un material en una cotización, tal
-    como salieron de calc-service al crearla — no es la cantidad del
+    como salieron de calc-service al crearla. No es la cantidad del
     catálogo `Material` en general, sino la que correspondió a ESTA
     cotización. Es el total de cantidades_totales de calc-service
     (ya suma todos los ítems más los cargos fijos como LOG), no un
@@ -283,7 +283,7 @@ class MaterialCotizado(Base):
 class TramoPagoCotizacion(Base):
     """
     Un tramo de la forma de pago (ej. "Anticipo", 40%). La lista completa
-    de una cotización suma 100 — validado en schemas.cotizacion.CondicionesProforma,
+    de una cotización suma 100; se valida en schemas.cotizacion.CondicionesProforma,
     no aquí: el modelo solo guarda lo que ya se validó al confirmarse.
     """
 

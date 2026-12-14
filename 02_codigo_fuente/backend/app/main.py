@@ -43,7 +43,7 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
-# ─── CORS ───────────────────────────────────────────────
+# CORS
 # Permite que el frontend (otro dominio) consuma esta API.
 # Lista fija para producción y local; el regex cubre las previews de Vercel.
 app.add_middleware(
@@ -58,7 +58,7 @@ app.add_middleware(
 # Mensajes de validación en español, con el loc intacto (RF-02 y en general).
 app.add_exception_handler(RequestValidationError, manejador_422)
 
-# ─── Rutas ──────────────────────────────────────────────
+# Rutas
 app.include_router(health.router)
 app.include_router(auth.router, prefix="/api/auth", tags=["Autenticación"])
 
@@ -66,7 +66,7 @@ app.include_router(auth.router, prefix="/api/auth", tags=["Autenticación"])
 app.include_router(perfiles.router)
 app.include_router(usuarios.router)
 
-# Módulo 4 — Administración (clientes, precios de materiales). Antes
+# Módulo 4: Administración (clientes, precios de materiales). Antes
 # de proyectos: el alta de proyectos consume GET /api/clientes (ver
 # MODELOS-COMPARTIDOS.md).
 app.include_router(cliente.router)
@@ -78,22 +78,22 @@ app.include_router(panel.router)
 # prefijo porque el terreno cuelga del proyecto: /api/proyectos/{id}/terreno
 app.include_router(proyectos.router)
 
-# Módulo 1 — Layout solar
+# Módulo 1: Layout solar
 app.include_router(terreno.router)
 app.include_router(equipo.router)
 app.include_router(layout.router)
 
-# Módulo 2 — Bocetos del cliente (RF-04 y RF-05)
+# Módulo 2: Bocetos del cliente (RF-04 y RF-05)
 app.include_router(bocetos.router)
 
 # Condiciones de la proforma por defecto, para la confirmación del Paso 3 y del boceto
 app.include_router(condiciones.router)
 
-# Módulo 3 — Cotización
+# Módulo 3: Cotización
 app.include_router(cotizacion.router)
 app.include_router(planta.router)
 
-# Módulo 4 — Administración: tablero de indicadores (RF-13)
+# Módulo 4: Administración: tablero de indicadores (RF-13)
 app.include_router(tablero.router)
 
 # Validación de materiales: despacho, recepción y estado de la propuesta (RF-14 a RF-16)

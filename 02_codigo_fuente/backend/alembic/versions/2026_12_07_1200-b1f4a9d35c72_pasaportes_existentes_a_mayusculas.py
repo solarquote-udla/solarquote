@@ -9,7 +9,7 @@ clientes ya guardados con el pasaporte en minúsculas o mixto.
 `identificacion` es única en toda la tabla (sin importar el tipo): si
 dos clientes ya tuvieran el mismo pasaporte en mayúsculas distintas
 ("ab12345" y "AB12345"), este UPDATE chocaría con esa restricción y la
-migración fallaría en vez de fusionarlos en silencio — hay que
+migración fallaría en vez de fusionarlos en silencio; hay que
 resolverlo a mano si pasa.
 
 Revision ID: b1f4a9d35c72

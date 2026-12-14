@@ -1,8 +1,8 @@
 """
-Catálogo de paneles de referencia — RF-02.
+Catálogo de paneles de referencia (RF-02).
 
 Mismo rol que `Inversor` (`app/models/inversor.py`): agiliza la captura en
-el Paso 2 — el usuario elige un panel de este catálogo y sus valores
+el Paso 2: el usuario elige un panel de este catálogo y sus valores
 prellenan el formulario, pero `ConfiguracionEquipo` guarda su propia copia
 (snapshot), no una referencia a este registro. Si luego se corrige un dato
 acá, los proyectos ya configurados no cambian.

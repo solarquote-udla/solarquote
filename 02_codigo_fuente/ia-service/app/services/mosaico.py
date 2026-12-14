@@ -1,5 +1,5 @@
 """
-Boceto en PDF convertido en imágenes para la IA — RF-04.
+Boceto en PDF convertido en imágenes para la IA (RF-04).
 
 Con planos exportados de AutoCAD, el PDF enviado como documento le llega al
 modelo casi solo como texto (rótulos y números) y no ve la grilla de

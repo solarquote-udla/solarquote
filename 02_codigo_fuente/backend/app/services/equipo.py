@@ -1,5 +1,5 @@
 """
-Lógica de la configuración de equipo — RF-02.
+Lógica de la configuración de equipo (RF-02).
 """
 
 from sqlalchemy.orm import Session
@@ -145,7 +145,7 @@ def analisis_inversores(configuracion: ConfiguracionEquipo, paneles: int) -> Ana
 def _calculos(configuracion: ConfiguracionEquipo, area_terreno_m2: float | None) -> CalculosEquipo:
     advertencias: list[str] = []
 
-    # ─── Límites de string, por inversor ─────────────────────
+    # Límites de string, por inversor
     strings: list[LimitesStringLeer | None] = []
     for inversor in configuracion.inversores:
         if inversor.vmax_v is None or inversor.vmin_v is None:
@@ -169,7 +169,7 @@ def _calculos(configuracion: ConfiguracionEquipo, area_terreno_m2: float | None)
         if not limites.compatible:
             advertencias.append(f"Inversor {len(strings)}: {limites.motivo}")
 
-    # ─── Potencia objetivo: inversores y terreno ─────────────
+    # Potencia objetivo: inversores y terreno
     inversores = None
     ocupacion = None
     if configuracion.potencia_objetivo_kwp:

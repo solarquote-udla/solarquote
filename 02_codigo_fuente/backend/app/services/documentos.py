@@ -1,5 +1,5 @@
 """
-Documentos de la proforma en Word y Excel — RF-07.
+Documentos de la proforma en Word y Excel (RF-07).
 
 Con el formato de las proformas de HEXtructure (CT519-HEXS-2026 y
 CT521A-HEXS-2026, revisión del 23 de noviembre): logo, datos del
@@ -15,12 +15,12 @@ Las condiciones (plazo, validez, garantía, forma de pago) son editables
 por cotización (SQ-213, acuerdo de la reunión con Santi): lo que no se
 edita al confirmar usa el valor de `settings`, igual que antes. La
 forma de pago es una lista de tramos (nombre y porcentaje) sobre el
-subtotal — las proformas dicen "FORMA DE PAGO Y VALORES SIN IVA". El
+subtotal; las proformas dicen "FORMA DE PAGO Y VALORES SIN IVA". El
 precio por Wp se calcula (subtotal ÷ potencia en Wp), no se edita.
 
 El Word es un documento fijo. El Excel es editable: los subtotales por
 material, el subtotal general, el IVA, el total, el precio por Wp y la
-tabla de pagos (con su fila "Total sin IVA") son fórmulas, no valores —
+tabla de pagos (con su fila "Total sin IVA") son fórmulas, no valores:
 si Santiago cambia una cantidad, todo lo demás se recalcula solo.
 
 Una cotización de antes de las condiciones editables (SQ-213) no tiene
@@ -28,7 +28,7 @@ tramos de pago propios: el Word y el Excel usan los de la configuración,
 igual que al confirmarla, en vez de mostrar la tabla de pagos vacía.
 
 El dinero se maneja en `Decimal` y se imprime con el formato de Ecuador
-($ 5.025,60), el mismo de la proforma real — distinto a como se ve en la
+($ 5.025,60), el mismo de la proforma real, distinto a como se ve en la
 interfaz, a propósito (ver `utils/dinero.ts` en el frontend).
 """
 
@@ -81,7 +81,7 @@ def _materiales_en_orden(cotizacion: Cotizacion) -> list[MaterialCotizado]:
 
 
 def _numero(valor: Decimal) -> str:
-    """Formato de Ecuador: punto de millares, coma decimal — "5.025,60"."""
+    """Formato de Ecuador: punto de millares, coma decimal ("5.025,60")."""
     valor = valor.quantize(Decimal("0.01"))
     negativo = valor < 0
     entero, _, decimales = f"{abs(valor):.2f}".partition(".")
@@ -95,15 +95,15 @@ def _numero(valor: Decimal) -> str:
 
 
 def _moneda(valor: Decimal | None) -> str:
-    """Formato de Ecuador con signo de dólar — "$ 5.025,60"."""
+    """Formato de Ecuador con signo de dólar ("$ 5.025,60")."""
     return "—" if valor is None else f"$ {_numero(valor)}"
 
 
 def _porcentaje(valor: Decimal | None) -> str:
     """
     Mismo formato para todos los porcentajes del documento (antes el
-    addendum y el IVA mostraban dos decimales fijos — "5.00%" — y la
-    forma de pago ninguno — "30%"): sin decimales de más, y con coma si
+    addendum y el IVA mostraban dos decimales fijos, como "5.00%", y la
+    forma de pago ninguno, como "30%"): sin decimales de más, y con coma si
     hace falta ("5%", "30%", "5,5%"), no con punto.
     """
     if valor is None:
@@ -158,7 +158,7 @@ def nombre_archivo(cotizacion: Cotizacion, extension: str) -> str:
     base = cotizacion.numero_proforma or f"cotizacion-{cotizacion.id}"
     return f"Proforma {base}.{extension}"
 
-# ─── Formato de la proforma de HEXtructure ─────────────────────────
+# Formato de la proforma de HEXtructure
 # Revisión del 23 de noviembre: la proforma debe verse como las que
 # emite HEXtructure (CT519-HEXS-2026, CT521A-HEXS-2026): una hoja con el
 # logo, los datos del oferente y del cliente en recuadros, una franja con
@@ -304,7 +304,7 @@ def _pie() -> str:
     return "   ·   ".join(p for p in partes if p)
 
 
-# ─── Word ───────────────────────────────────────────────────────────
+# Word
 
 
 def _sombrear(celda, color: str) -> None:
@@ -522,7 +522,7 @@ def generar_word(cotizacion: Cotizacion) -> bytes:
     return salida.getvalue()
 
 
-# ─── Excel ──────────────────────────────────────────────────────────
+# Excel
 
 FORMATO_MONEDA_EXCEL = '"$" #,##0.00'
 FORMATO_PRECIO_WP_EXCEL = '"$" #,##0.0000'

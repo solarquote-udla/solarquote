@@ -1,5 +1,5 @@
 """
-Configuración de equipo del proyecto — Módulo 1 (RF-02).
+Configuración de equipo del proyecto, Módulo 1 (RF-02).
 
 Panel e inversor se guardan como datos propios del proyecto, no como
 referencia a un catálogo. Así lo define el documento de titulación: "no
@@ -38,7 +38,7 @@ class ConfiguracionEquipo(Base):
         index=True,
     )
 
-    # ─── Panel ──────────────────────────────────────────────────
+    # Panel
     panel_marca: Mapped[str] = mapped_column(String(80), nullable=False)
     panel_modelo: Mapped[str] = mapped_column(String(100), nullable=False)
     panel_potencia_wp: Mapped[float] = mapped_column(nullable=False)

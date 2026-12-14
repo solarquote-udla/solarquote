@@ -1,5 +1,5 @@
 """
-Endpoints de clientes — RF-12. Ver CONTRATO-CLIENTES.md.
+Endpoints de clientes (RF-12). Ver CONTRATO-CLIENTES.md.
 
   GET    /api/clientes        → listado (?buscar=, ?incluir_inactivos=)
   GET    /api/clientes/{id}   → detalle

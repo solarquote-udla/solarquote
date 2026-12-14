@@ -1,5 +1,5 @@
 """
-Catálogo de inversores de referencia — RF-08.
+Catálogo de inversores de referencia (RF-08).
 
 Igual que los paneles (`app/data/paneles_referencia.py`), estos datos solo
 agilizan la captura en RF-02: al configurar el equipo de un proyecto, el

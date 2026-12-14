@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     ANTHROPIC_TIMEOUT_SEGUNDOS: float = Field(default=120, gt=0)
 
     # RF-04: tamaño máximo del boceto. El plano real de Ecuahielos pasa los
-    # 10 MB (pedido de Joseph, 4 de diciembre) — separado del de las fotos
+    # 10 MB (pedido de Joseph, 4 de diciembre), separado del de las fotos
     # de RF-14 (`TAMANO_MAXIMO_FOTO_BYTES`), que no cambia.
     TAMANO_MAXIMO_BOCETO_BYTES: int = 25 * 1024 * 1024
 

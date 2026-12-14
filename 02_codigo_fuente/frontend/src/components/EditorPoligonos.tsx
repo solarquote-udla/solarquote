@@ -7,14 +7,14 @@
  * un camino.
  *
  * Sistema de coordenadas
- * ──────────────────────
+ * ----------------------
  * Las unidades del SVG son metros. El eje Y del SVG crece hacia abajo,
  * pero en un plano de terreno el norte va arriba, así que el contenido
  * se dibuja dentro de un grupo con `scale(1, -1)`. Para convertir un
  * clic en coordenadas del terreno basta invertir la matriz de pantalla
  * de ese grupo: la inversión ya incluye el volteo.
  *
- * Los textos no pueden ir en el grupo volteado —se verían en espejo—,
+ * Los textos no pueden ir en el grupo volteado (se verían en espejo),
  * así que van en un grupo aparte con la Y negada a mano.
  */
 
@@ -123,7 +123,7 @@ export function EditorPoligonos({
         role="img"
         aria-label="Plano del terreno"
       >
-        {/* ─── Contenido en coordenadas del terreno (Y hacia arriba) ─── */}
+        {/* Contenido en coordenadas del terreno (Y hacia arriba) */}
         <g ref={grupoRef} transform="scale(1,-1)">
           {marcas(lim.minX, lim.maxX, paso).map((x) => (
             <line
@@ -208,7 +208,7 @@ export function EditorPoligonos({
           ))}
         </g>
 
-        {/* ─── Textos (Y negada a mano para no verlos en espejo) ─── */}
+        {/* Textos (Y negada a mano para no verlos en espejo) */}
         <g fontSize={fuente} className="fill-acero-500">
           {marcas(lim.minX, lim.maxX, paso).map((x) => (
             <text key={`tx${x}`} x={x} y={-lim.minY - fuente * 0.4} textAnchor="middle">

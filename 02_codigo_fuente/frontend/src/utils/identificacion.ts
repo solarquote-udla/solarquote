@@ -1,5 +1,5 @@
 /**
- * Validación de cédula, RUC, pasaporte y teléfono — RF-12.
+ * Validación de cédula, RUC, pasaporte y teléfono (RF-12).
  *
  * Copia fiel de backend/app/services/validaciones_identificacion.py. El
  * backend sigue siendo la autoridad; esta copia existe para avisar del

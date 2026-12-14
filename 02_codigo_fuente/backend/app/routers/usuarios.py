@@ -1,5 +1,5 @@
 """
-Usuarios (RF-11 — Seguridad). Exige el permiso `usuarios`.
+Usuarios (RF-11, Seguridad). Exige el permiso `usuarios`.
 
   GET   /api/usuarios                 → listado con filtros
   GET   /api/usuarios/{id}

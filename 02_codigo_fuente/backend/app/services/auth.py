@@ -2,7 +2,7 @@
 Lógica de negocio de autenticación (RF-11).
 
 Los servicios contienen las reglas del negocio. Los routers solo traducen
-entre HTTP y estos servicios — así la lógica es testeable sin levantar la API.
+entre HTTP y estos servicios, así la lógica se puede probar sin levantar la API.
 
 Cómo se protege el login:
   - El mensaje de error es el mismo si el correo no existe o si la
