@@ -44,7 +44,10 @@ export function RutaProtegida({ permisos }: Props) {
   }
 
   if (permisos && !tienePermiso(...permisos)) {
-    return <Navigate to="/sin-permisos" replace />;
+    // Recién entrado, el destino puede ser la pantalla de otro usuario (una
+    // pestaña que quedó abierta): mejor al inicio que a "No tienes permisos"
+    const desdeLogin = (ubicacion.state as { desdeLogin?: boolean } | null)?.desdeLogin === true;
+    return <Navigate to={desdeLogin ? "/" : "/sin-permisos"} replace />;
   }
 
   return <Outlet />;
