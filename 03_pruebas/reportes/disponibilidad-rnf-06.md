@@ -88,8 +88,13 @@ para quedarse en el 99 % la caída no podía pasar de unas 2 horas laborales
 en todo el período.
 
 **Recuperación ≤ 5 min.** La única caída duró casi 46 horas. No cumple.
-Las alertas de los tres monitores le llegan solo a Joseph (sección "To be
-notified" de las capturas), y la caída empezó un sábado en la noche.
+En ese momento las alertas de los tres monitores le llegaban solo a Joseph
+(sección "To be notified" de las capturas), y la caída empezó un sábado en
+la noche. El plan gratuito de UptimeRobot solo avisa al correo de la
+cuenta, así que desde el 15 de diciembre ese correo reenvía las alertas de
+UptimeRobot a Esteban. El estado de los tres monitores también se puede ver
+en cualquier momento en la [página de estado
+pública](https://stats.uptimerobot.com/C1cLVxJvdV).
 
 La API y los servicios internos sí cumplen las dos metas en el período.
 
@@ -118,14 +123,12 @@ La API y los servicios internos sí cumplen las dos metas en el período.
 
 ## Qué hacer
 
-1. Agregar a Esteban a las alertas de UptimeRobot, para que una caída no
-   dependa de que una sola persona vea el correo.
-2. Prueba controlada de recuperación: reiniciar el backend desde Railway
+1. Prueba controlada de recuperación: reiniciar el backend desde Railway
    en un horario sin uso, consultar `/health/db` cada 10 segundos hasta
    que vuelva a responder 200 y anotar el tiempo. Se hace con la
    aprobación de los dos, porque toca producción.
-3. Al crear la base de producción limpia (SQ-198), dejarla en el mismo plan
+2. Al crear la base de producción limpia (SQ-198), dejarla en el mismo plan
    y con la misma configuración de cómputo.
-4. Repetir el corte antes de la entrega final, ya con la base nueva, y
+3. Repetir el corte antes de la entrega final, ya con la base nueva, y
    actualizar este informe y las cifras del documento. En ese corte, no
    contar el hueco del 14 de diciembre como caída.
