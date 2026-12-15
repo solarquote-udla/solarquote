@@ -37,8 +37,8 @@
   ],
   "desactivar_otros": false,
   "materiales": [
-    { "codigo": "VAR1650", "nombre": "Varilla cabeza roscada 18 mm × 1650 mm", "unidad": "unidad", "precio": "7.60" },
-    { "codigo": "VAR1350", "nombre": "Varilla cabeza roscada 18 mm × 1350 mm", "unidad": "unidad", "precio": "6.60" },
+    { "codigo": "VAR1650", "nombre": "Varilla corrugada con punta y cabeza roscada 18 mm × 1650 mm", "unidad": "unidad", "precio": "7.60" },
+    { "codigo": "VAR1350", "nombre": "Varilla corrugada con punta y cabeza roscada 18 mm × 1350 mm", "unidad": "unidad", "precio": "6.60" },
     { "codigo": "HEX_V18MM", "nombre": "Base hexagonal 1\"", "unidad": "unidad", "precio": "2.50" },
     { "codigo": "SOP_A", "nombre": "Soporte en A", "unidad": "unidad", "precio": "4.75" },
     { "codigo": "SOP_V", "nombre": "Soporte en V intermedio", "unidad": "unidad", "precio": "4.75" },
