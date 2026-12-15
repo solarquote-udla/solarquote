@@ -47,8 +47,12 @@ cada push a `develop`: `backend` (pytest, una sola head de migraciones y
 upgrade → downgrade → upgrade), `calc-service`, `ia-service` y `frontend`
 (lint, pruebas y build). Las dos ramas protegidas no aceptan un merge sin
 los cuatro en verde y sin la aprobación del otro integrante. Evidencia:
-captura de la regla de protección en GitHub,
-[`proteccion-ramas.png`](../../05_evidencias/capturas/sprint-07/github/proteccion-ramas.png).
+capturas de la regla `proteger-develop` en GitHub (14/12):
+[activa y sin excepciones](../../05_evidencias/capturas/sprint-07/github/proteccion-develop-1.png),
+[1 aprobación obligatoria](../../05_evidencias/capturas/sprint-07/github/proteccion-develop-2.png) y
+[los 4 checks obligatorios, con la rama al día](../../05_evidencias/capturas/sprint-07/github/proteccion-develop-3.png).
+La regla `proteger-main` pide lo mismo para `main` y además bloquea el
+force push.
 
 | Periodo: 7 de noviembre a 14 de diciembre | Ejecuciones | Aprobadas | Fallidas | Canceladas |
 |---|---|---|---|---|
