@@ -34,6 +34,8 @@ import { formatoCantidad, formatoMoneda } from "@/utils/dinero";
 import { fechaHora } from "@/utils/fechas";
 import { enlaceCorreoProforma, enlaceWhatsappProforma, nombreArchivoProforma, problemaWhatsapp } from "@/utils/proforma";
 
+const formatoPorcentaje = new Intl.NumberFormat("es-EC", { maximumFractionDigits: 2 });
+
 const BOTON_DESCARGA =
   "rounded-lg border border-acero-300 px-4 py-2 text-center text-sm text-acero-700 hover:bg-acero-100 disabled:cursor-not-allowed disabled:opacity-50";
 const BOTON_ENVIO =
@@ -406,7 +408,7 @@ export function CotizacionDetallePage() {
                 <dd className="text-acero-800">{formatoMoneda(cotizacion.subtotal)}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-acero-500">IVA ({cotizacion.iva_porcentaje ?? "—"}%)</dt>
+                <dt className="text-acero-500">IVA ({cotizacion.iva_porcentaje === null ? "—" : formatoPorcentaje.format(Number(cotizacion.iva_porcentaje))} %)</dt>
                 <dd className="text-acero-800">{formatoMoneda(cotizacion.iva_monto)}</dd>
               </div>
               <div className="flex justify-between border-t border-acero-200 pt-1 text-base font-semibold">

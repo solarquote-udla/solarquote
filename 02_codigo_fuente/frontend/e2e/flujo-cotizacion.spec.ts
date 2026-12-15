@@ -180,7 +180,7 @@ test("Caso de referencia: despacho en planta y recepción en terreno", async ({ 
     await page.getByRole("button", { name: "Confirmar despacho" }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/seguimiento/${cotizacionId}$`));
     const varilla = page.getByRole("row").filter({ has: page.getByRole("cell", { name: /^VAR1350/ }) });
-    await expect(varilla.getByRole("cell").nth(3)).toHaveText("1043");
+    await expect(varilla.getByRole("cell").nth(3)).toHaveText("1.043");
     await expect(varilla.getByRole("cell").nth(4)).toHaveText("-1");
     await capturar(page, info, "09-reporte-despacho");
   });
