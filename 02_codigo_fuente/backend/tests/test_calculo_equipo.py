@@ -76,7 +76,7 @@ class TestPanelesParaPotencia:
         assert paneles_para_potencia(1500, 720) == 2084
 
     def test_potencia_exacta_no_suma_un_panel_por_redondeo(self):
-        # 1.209,6 kWp ÷ 720 Wp = 1.680 justo (Envasur, CT203A)
+        # 1.209,6 kWp ÷ 720 Wp = 1.680 justo (caso de referencia)
         assert paneles_para_potencia(1209.6, 720) == 1680
 
 
@@ -169,8 +169,8 @@ class TestOcupacionTerreno:
             "Caben hasta 1.138 paneles."
         )
 
-    def test_envasur_cabe_y_ocupa_el_89_por_ciento(self):
-        """CT203A: 1.680 paneles en la planta de Envasur (5.878 m²)."""
+    def test_caso_referencia_cabe_y_ocupa_el_89_por_ciento(self):
+        """Caso de referencia: 1.680 paneles en una planta de 5.878 m²."""
         o = ocupacion_terreno(1680, 2384, 1303, 5878)
         assert o.cabe and o.mensaje is None
         assert o.porcentaje == pytest.approx(88.8, abs=0.1)

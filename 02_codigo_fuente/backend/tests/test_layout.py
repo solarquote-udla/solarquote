@@ -585,7 +585,7 @@ def test_sin_bloques():
 # Aviso de reparto entre inversores
 
 
-def test_envasur_seis_bloques_en_cuatro_inversores():
+def test_caso_referencia_seis_bloques_en_cuatro_inversores():
     """
     1680 paneles de 720 W, 4 inversores de 300 kW, 6 bloques de 10 × 28.
     Corte cada 420: los bloques 2 y 5 tienen su mitad justo en un corte y
@@ -632,6 +632,6 @@ def test_inversores_distintos():
 
 
 def test_el_aviso_no_sugiere_otro_ancho():
-    """10 × 21 no entra en Envasur y no es compacto: el aviso solo dice la causa."""
+    """10 × 21 no entra en el caso de referencia y no es compacto: el aviso solo dice la causa."""
     aviso = aviso_reparto([560, 280, 560, 280], [300] * 4, 720)
     assert "×" not in aviso and "Prueba" not in aviso

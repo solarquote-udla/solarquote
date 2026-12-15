@@ -35,22 +35,22 @@ afterEach(() => {
 
 describe("leerCoordenadas", () => {
   it.each([
-    ["-1.065716, -80.652829", { latitud: -1.065716, longitud: -80.652829 }],
-    ["-1.065716 -80.652829", { latitud: -1.065716, longitud: -80.652829 }],
-    ["-1,065716; -80,652829", { latitud: -1.065716, longitud: -80.652829 }],
-    ["-1,065716 -80,652829", { latitud: -1.065716, longitud: -80.652829 }],
+    ["0.351694, -78.122306", { latitud: 0.351694, longitud: -78.122306 }],
+    ["0.351694 -78.122306", { latitud: 0.351694, longitud: -78.122306 }],
+    ["-0,351694; -78,122306", { latitud: -0.351694, longitud: -78.122306 }],
+    ["-0,351694 -78,122306", { latitud: -0.351694, longitud: -78.122306 }],
     // Coma sin espacio entre dos números con punto decimal: es separador
-    ["-1.065716,-80.652829", { latitud: -1.065716, longitud: -80.652829 }],
+    ["0.351694,-78.122306", { latitud: 0.351694, longitud: -78.122306 }],
     ["-1, -80", { latitud: -1, longitud: -80 }],
     // Como lo muestra Google Maps
-    [`1°03'54.9"S 80°39'08.4"W`, { latitud: -1.065250, longitud: -80.652333 }],
+    [`0°21'06.1"N 78°07'20.3"W`, { latitud: 0.351694, longitud: -78.122306 }],
     [`0°21'00"N 78°07'30"O`, { latitud: 0.35, longitud: -78.125 }],
   ])("%s", (texto, esperado) => {
     expect(leerCoordenadas(texto)).toEqual(esperado);
   });
 
   // Revisión de Esteban: un solo número con coma decimal no se parte en dos ("0,19" no es 0 y 19)
-  it.each(["Montecristi, Manabí", "Ibarra", "95, -80", "-1.06", "1, 2, 3", "", "0,19", "1,5", "-0,2196", "-78,512", "-1.06,-80"])("%j no son coordenadas", (texto) => {
+  it.each(["Otavalo, Imbabura", "Ibarra", "95, -80", "-1.06", "1, 2, 3", "", "0,19", "1,5", "-0,2196", "-78,512", "-1.06,-80"])("%j no son coordenadas", (texto) => {
     expect(leerCoordenadas(texto)).toBeNull();
   });
 });
@@ -59,21 +59,21 @@ describe("Paso 1: buscador con coordenadas", () => {
   it("coordenadas pegadas ponen el punto exacto sin consultar el buscador de direcciones", async () => {
     existente();
     await listo();
-    fireEvent.change(screen.getByLabelText("Dirección o lugar"), { target: { value: "-1.065716, -80.652829" } });
+    fireEvent.change(screen.getByLabelText("Dirección o lugar"), { target: { value: "0.351694, -78.122306" } });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Buscar" })));
 
     expect(geocodificacion.buscarDireccion).not.toHaveBeenCalled();
     expect(screen.getByRole("tab", { name: "Mapa" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByTestId("marcador").textContent).toBe("-1.065716,-80.652829");
+    expect(screen.getByTestId("marcador").textContent).toBe("0.351694,-78.122306");
   });
 
   it("una dirección sigue yendo al buscador", async () => {
     vi.mocked(geocodificacion.buscarDireccion).mockResolvedValue([]);
     existente();
     await listo();
-    fireEvent.change(screen.getByLabelText("Dirección o lugar"), { target: { value: "Montecristi, Manabí" } });
+    fireEvent.change(screen.getByLabelText("Dirección o lugar"), { target: { value: "Otavalo, Imbabura" } });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Buscar" })));
-    expect(geocodificacion.buscarDireccion).toHaveBeenCalledWith("Montecristi, Manabí");
+    expect(geocodificacion.buscarDireccion).toHaveBeenCalledWith("Otavalo, Imbabura");
   });
 });
 

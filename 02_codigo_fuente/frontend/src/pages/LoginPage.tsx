@@ -33,8 +33,9 @@ export function LoginPage() {
   const cerradaPorInactividad = parametros.get("inactividad") === "1";
   const destino = (ubicacion.state as EstadoUbicacion | null)?.destino ?? "/";
 
+  // desdeLogin: si el destino no es para este perfil, la ruta protegida lleva al inicio
   if (autenticado) {
-    return <Navigate to={destino} replace />;
+    return <Navigate to={destino} state={{ desdeLogin: true }} replace />;
   }
 
   async function manejarEnvio(evento: FormEvent) {
@@ -44,7 +45,7 @@ export function LoginPage() {
 
     try {
       await iniciarSesion(email, password);
-      void navegar(destino, { replace: true });
+      void navegar(destino, { replace: true, state: { desdeLogin: true } });
     } catch (err) {
       setError(mensajeDeError(err, "No se pudo iniciar sesión"));
     } finally {

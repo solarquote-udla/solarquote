@@ -2,7 +2,7 @@
 Orientación de los bloques (RF-03).
 
 Revisión del 25 de noviembre: en los planos reales de HEXtructure los
-bloques siguen el terreno (Envasur, Ecuahielos), no siempre el norte, y no
+bloques siguen el terreno, no siempre el norte, y no
 siempre con las filas en la misma dirección. "Alineado al terreno" prueba
 cada dirección de lado con las filas a lo largo y de través, y se queda con
 la que más paneles ubica. Las dos orientaciones se calculan siempre para
@@ -32,12 +32,12 @@ from tests.fabricas import LAYOUT_CLASICO, crear_usuario
 from tests.test_layout import PANEL_PLANO, rectangulo
 from tests.test_proyecto_avance import EQUIPO
 
-# Panel de 720 Wp de la CT203A y la CT521A
+# Panel de 720 Wp de las proformas reales
 PANEL_720 = PanelLayout(largo_mm=2384, ancho_mm=1303, potencia_wp=720, angulo_montaje=7.5)
 
-# Planta de Envasur (CT203A, 1.209,6 kWp): puntos P7, P8, P6 y P5 del plano
-# 1899-ARQ-PL-001, coordenadas UTM redondeadas al metro, llevadas a P7.
-ENVASUR = [[0, 0], [29, -26], [122, 100], [92, 122]]
+# Planta del caso de referencia (1.209,6 kWp): cuatro esquinas del plano
+# real, coordenadas UTM redondeadas al metro, llevadas a la primera.
+TERRENO_REFERENCIA = [[0, 0], [29, -26], [122, 100], [92, 122]]
 
 
 def _girado(vertices: list[list[float]], grados: float) -> list[list[float]]:
@@ -78,24 +78,24 @@ def test_lado_muy_corto_no_propone_direccion():
 # generar_layout
 
 
-def test_envasur_alineado_al_terreno_da_los_seis_bloques_de_la_ct203a():
+def test_caso_referencia_alineado_al_terreno_da_los_seis_bloques():
     """
-    Con el terreno real de Envasur, L = 10 y A = 28, siguiendo el norte no
+    Con el terreno real del caso de referencia, L = 10 y A = 28, siguiendo el norte no
     entra ningún bloque; alineados con la franja y con las filas de través,
-    entran los 6 bloques de 10 × 28 de la proforma CT203A (1.680 paneles).
+    entran los 6 bloques de 10 × 28 de su proforma (1.680 paneles).
     El pasillo de 1,5 m es el que deja el plano real.
     """
     parametros = ParametrosLayout(
         paneles_largo=10, paneles_ancho=28, pasillo_este_oeste_m=1.5, pasillo_norte_sur_m=1.5,
         separacion_largo_m=0.06, separacion_ancho_m=0.02, paneles_ancho_minimo=28,
     )
-    r = generar_layout(ENVASUR, [], PANEL_720, parametros, orientacion_norte=0, latitud=-1.05, orientacion_bloques="terreno")
+    r = generar_layout(TERRENO_REFERENCIA, [], PANEL_720, parametros, orientacion_norte=0, latitud=-1.05, orientacion_bloques="terreno")
 
     assert r.total_paneles == 1680
     assert [(t.paneles_largo, t.paneles_ancho, t.repeticiones) for t in r.tipos] == [(10, 28, 6)]
     assert r.paneles_norte == 0 and r.paneles_terreno == 1680
     assert r.orientacion_bloques == "terreno"
-    poligono = Polygon(ENVASUR).buffer(1e-3)
+    poligono = Polygon(TERRENO_REFERENCIA).buffer(1e-3)
     assert all(poligono.contains(Polygon(b.vertices)) for b in r.bloques)
 
 
@@ -104,7 +104,7 @@ def test_siguiendo_el_norte_sin_lugar_sugiere_alinear():
         paneles_largo=10, paneles_ancho=28, pasillo_este_oeste_m=1.5, pasillo_norte_sur_m=1.5, paneles_ancho_minimo=28,
     )
     with pytest.raises(LayoutImposible, match="Alineando los bloques con el terreno sí entran"):
-        generar_layout(ENVASUR, [], PANEL_720, parametros, orientacion_norte=0, latitud=-1.05)
+        generar_layout(TERRENO_REFERENCIA, [], PANEL_720, parametros, orientacion_norte=0, latitud=-1.05)
 
 
 def test_terreno_girado_alineado_entra_como_el_recto():
@@ -144,14 +144,14 @@ def test_a_igualdad_de_paneles_elige_el_giro_mas_cercano_al_norte():
 
 def test_mejor_usa_la_orientacion_que_mas_paneles_ubica():
     """Revisión del 6 de diciembre: la pantalla ya no pide elegir; "mejor" se queda con la que más paneles mete."""
-    envasur = generar_layout(
-        ENVASUR, [], PANEL_720,
+    referencia = generar_layout(
+        TERRENO_REFERENCIA, [], PANEL_720,
         ParametrosLayout(paneles_largo=10, paneles_ancho=28, pasillo_este_oeste_m=1.5, pasillo_norte_sur_m=1.5,
                          separacion_largo_m=0.06, separacion_ancho_m=0.02, paneles_ancho_minimo=28),
         orientacion_norte=0, orientacion_bloques="mejor",
     )
-    assert envasur.orientacion_bloques == "terreno"
-    assert envasur.total_paneles == 1680
+    assert referencia.orientacion_bloques == "terreno"
+    assert referencia.total_paneles == 1680
 
     for terreno in (rectangulo(100, 60), _girado(rectangulo(100, 60), 30)):
         r = generar_layout(terreno, [], PANEL_PLANO, ParametrosLayout(paneles_ancho=24), orientacion_norte=0, orientacion_bloques="mejor")
