@@ -55,7 +55,7 @@ Gerente General.
 
 | Dato | Valor |
 |---|---|
-| Versión | Rama `test/SQ-137-flujo-validacion`: `develop` en `b82daf3` más las ramas `fix/SQ-138-formato-seguimiento` y `fix/SQ-138-salir-sin-destino` |
+| Versión | Rama `test/SQ-137-flujo-validacion`: `develop` en `b82daf3` más los PR #162 y #163 |
 | Ambiente | El mismo de la corrida 3 |
 | Usuarios | Gerente General y Personal de Producción creados para la prueba |
 | Resultado | **3 de 3 pruebas aprobadas**, 30,1 s en total |
@@ -80,8 +80,8 @@ Gerente General.
 
 | # | Pantalla | Observación | Severidad | Estado |
 |---|---|---|---|---|
-| 8 | Login después de "Salir" | El Gerente salía desde una cotización y, al entrar el Personal de Producción en el mismo navegador, el sistema lo llevaba a esa cotización y mostraba "No tienes permisos". Pasa en una computadora compartida en planta | Media | Corregida en la rama `fix/SQ-138-salir-sin-destino` |
-| 9 | Recepción en terreno | Las cantidades salían sin separador de miles (12703 despachadas, 1740 por material) | Baja | Corregida en la rama `fix/SQ-138-formato-seguimiento` |
+| 8 | Login después de "Salir" | El Gerente salía desde una cotización y, al entrar el Personal de Producción en el mismo navegador, el sistema lo llevaba a esa cotización y mostraba "No tienes permisos". Pasa en una computadora compartida en planta, también si el Gerente deja la pestaña abierta y el token vence | Media | Corregida en el PR #163: si el destino del login no es para el perfil que entra, va al inicio. Repetida tras la revisión del #163: 3 de 3 |
+| 9 | Recepción en terreno | Las cantidades salían sin separador de miles (12703 despachadas, 1740 por material) | Baja | Corregida en el PR #162 |
 
 ## Corrida 3: 14 de diciembre de 2026, ambiente controlado
 
