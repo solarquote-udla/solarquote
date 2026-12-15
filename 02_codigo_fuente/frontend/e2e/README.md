@@ -27,8 +27,18 @@ porque necesita fotos reales (SQ-196 y SQ-201) y la clave de Anthropic.
 - Para la tercera prueba, un usuario con el perfil Personal de Producción.
   Sin él, esa prueba se salta.
 
-No corren en el CI porque necesitan todo el sistema. Se corren a mano en
-cada corte y los resultados se guardan en `03_pruebas/reportes/`.
+## En el CI
+
+El job `e2e` de `.github/workflows/ci.yml` las corre en cada PR y en cada
+push a develop y main. Levanta en el runner un PostgreSQL desechable, corre
+las migraciones, crea los dos usuarios con `scripts/crear_usuarios_e2e.py`
+(backend) y levanta calc-service, el backend y el frontend. El ia-service no
+se levanta porque estas pruebas no usan la IA. El reporte y las capturas
+quedan como artefacto `e2e-resultados` de la corrida, por 14 días.
+
+Todavía no es un check obligatorio de develop ni de main.
+
+Las corridas de cada corte se siguen registrando en `03_pruebas/reportes/`.
 
 Se corren en el ambiente controlado: el sistema completo en local con
 una base propia. Cada corrida crea un cliente, un proyecto y una
@@ -38,7 +48,9 @@ proforma. No las corras contra producción.
 ## Cómo correrlas
 
 En local, con el backend en el puerto 8000, calc-service en el 8002 y el
-frontend con `npm run dev`:
+frontend con `npm run dev`. Los usuarios se crean con el mismo script del CI
+(desde `backend/`, con las variables `E2E_*` definidas):
+`python -m scripts.crear_usuarios_e2e`.
 
 ```bash
 cd 02_codigo_fuente/frontend

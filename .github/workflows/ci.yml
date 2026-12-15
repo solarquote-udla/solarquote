@@ -1,11 +1,12 @@
 # Integración continua de SolarQuote.
 #
 # Corre en cada PR hacia develop o main y en cada push a esas ramas.
-# Los cuatro jobs son independientes: si uno falla, los otros igual reportan.
+# Los cinco jobs son independientes: si uno falla, los otros igual reportan.
 #
 # Una vez que aparezcan en un PR, los nombres de los jobs ("backend",
 # "calc-service", "ia-service", "frontend") se marcan como checks obligatorios en los
-# rulesets proteger-develop y proteger-main.
+# rulesets proteger-develop y proteger-main. El job "e2e" todavía no es
+# obligatorio: se decide cuando se sepa cuánto tarda en GitHub.
 
 name: CI
 
@@ -179,3 +180,96 @@ jobs:
       # tsc -b + vite build: atrapa errores de tipos que Vite solo no ve.
       - name: Build
         run: npm run build
+
+  # Pruebas de extremo a extremo (SQ-137): el sistema completo levantado en
+  # el runner, con una base desechable, y Playwright recorriendo las
+  # pantallas. No usan la IA (el conteo de varillas se ingresa a mano), así
+  # que el ia-service no se levanta y nunca se llama a Claude.
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: solarquote_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d solarquote_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Valores ficticios: la base, la clave y los usuarios se destruyen al terminar.
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/solarquote_e2e
+      SECRET_KEY: ci-clave-ficticia-no-usar-fuera-del-ci
+      CALC_SERVICE_SECRET: ci-secreto-ficticio-no-usar-fuera-del-ci
+      CALC_SERVICE_URL: http://localhost:8002
+      ENVIRONMENT: development
+      DEBUG: "False"
+      E2E_EMAIL: gerente.e2e@example.com
+      E2E_PASSWORD: ClaveE2e2026
+      E2E_PRODUCCION_EMAIL: produccion.e2e@example.com
+      E2E_PRODUCCION_PASSWORD: ClaveProd2026
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            02_codigo_fuente/backend/requirements.txt
+            02_codigo_fuente/calc-service/requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: 02_codigo_fuente/frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: |
+          pip install -r 02_codigo_fuente/backend/requirements.txt -r 02_codigo_fuente/calc-service/requirements.txt
+          cd 02_codigo_fuente/frontend
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Migraciones y usuarios de prueba
+        working-directory: 02_codigo_fuente/backend
+        run: |
+          alembic upgrade head
+          python -m scripts.crear_usuarios_e2e
+
+      - name: Levantar calc-service, backend y frontend
+        run: |
+          (cd 02_codigo_fuente/calc-service && nohup uvicorn app.main:app --port 8002 > /tmp/calc.log 2>&1 &)
+          (cd 02_codigo_fuente/backend && nohup uvicorn app.main:app --port 8000 > /tmp/backend.log 2>&1 &)
+          (cd 02_codigo_fuente/frontend && nohup npm run dev -- --port 5173 --strictPort > /tmp/frontend.log 2>&1 &)
+          for url in http://localhost:8002/health http://localhost:8000/health http://localhost:5173/; do
+            for i in $(seq 1 60); do curl -sf "$url" > /dev/null && break; sleep 1; done
+            curl -sf "$url" > /dev/null || { echo "No respondió $url"; exit 1; }
+          done
+
+      - name: Pruebas de extremo a extremo
+        working-directory: 02_codigo_fuente/frontend
+        run: npm run e2e
+
+      - name: Logs de los servicios
+        if: failure()
+        run: tail -n 100 /tmp/calc.log /tmp/backend.log /tmp/frontend.log
+
+      - name: Guardar reporte y capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-resultados
+          path: 02_codigo_fuente/frontend/e2e-resultados/
+          retention-days: 14
