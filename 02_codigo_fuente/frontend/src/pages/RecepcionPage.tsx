@@ -29,6 +29,7 @@ import {
   problemaDeLaFoto,
 } from "@/services/validacion";
 import { ETIQUETAS_ESTADO_ITEM, EstadoCotizacion, type EstadoItemRecepcion, type Validacion } from "@/types/api";
+import { formatoCantidad } from "@/utils/dinero";
 import { fechaHora } from "@/utils/fechas";
 
 const CAMPO =
@@ -286,7 +287,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
 
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              { titulo: "Despachadas", valor: conteo.despachadas, color: "text-sky-700" },
+              { titulo: "Despachadas", valor: formatoCantidad(conteo.despachadas), color: "text-sky-700" },
               { titulo: "Revisados", valor: `${conteo.revisados}/${items.length}`, color: "text-green-700" },
               { titulo: "Diferencias", valor: conteo.diferencias, color: "text-amber-700" },
               { titulo: "Pendientes", valor: conteo.pendientes, color: "text-acero-700" },
@@ -325,7 +326,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                     <div className="mt-2 flex flex-wrap items-end gap-6 text-sm">
                       <div>
                         <p className="text-xs text-acero-500">Despachadas</p>
-                        <p className="font-semibold text-acero-800">{i.cantidad_despachada}</p>
+                        <p className="font-semibold text-acero-800">{formatoCantidad(i.cantidad_despachada)}</p>
                       </div>
                       {fila.estado === "diferencia" ? (
                         <>
@@ -342,7 +343,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                           <div>
                             <p className="text-xs text-acero-500">Diferencia</p>
                             <p className="font-semibold text-amber-700">
-                              {diferencia === null ? "—" : diferencia > 0 ? `+${diferencia}` : diferencia}
+                              {diferencia === null ? "—" : diferencia > 0 ? `+${formatoCantidad(diferencia)}` : formatoCantidad(diferencia)}
                             </p>
                           </div>
                         </>
@@ -350,7 +351,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                         <div>
                           <p className="text-xs text-acero-500">Recibidas</p>
                           <p className="font-semibold text-acero-800">
-                            {fila.estado === "ok" ? i.cantidad_despachada : "—"}
+                            {fila.estado === "ok" ? formatoCantidad(i.cantidad_despachada) : "—"}
                           </p>
                         </div>
                       )}

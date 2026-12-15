@@ -11,8 +11,15 @@ export function credenciales() {
   return { email, password };
 }
 
-export async function iniciarSesion(page: Page) {
-  const { email, password } = credenciales();
+/** Usuario con el perfil Personal de Producción. Si falta, la prueba de ese perfil se salta. */
+export function credencialesProduccion() {
+  const email = process.env.E2E_PRODUCCION_EMAIL;
+  const password = process.env.E2E_PRODUCCION_PASSWORD;
+  return email && password ? { email, password } : null;
+}
+
+export async function iniciarSesion(page: Page, cuenta = credenciales()) {
+  const { email, password } = cuenta;
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(password);
