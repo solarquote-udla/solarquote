@@ -259,7 +259,7 @@ describe("Condiciones en el detalle de la cotización", () => {
     ],
   } as unknown as CotizacionDetalle;
 
-  it("muestra plazo, validez, garantía, precio por Wp y los pagos sin IVA (CT519)", () => {
+  it("muestra plazo, validez, garantía, precio por Wp y los pagos sin IVA (como la proforma real)", () => {
     render(<CondicionesCotizacion cotizacion={COTIZACION} />);
 
     expect(screen.getByText("25 días")).toBeTruthy();

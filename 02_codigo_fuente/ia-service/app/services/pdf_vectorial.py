@@ -20,7 +20,7 @@ Cómo se encuentran los paneles:
    plano está girado (SQ-197), los lados de los paneles comparten un giro
    distinto de 0°: el dibujo se endereza con ese giro antes de buscar. Se
    revisa cada giro con muchos tramos, porque en un mismo plano hay bloques
-   girados apenas distinto (Ecuahielos: 63,8° y 65°).
+   girados apenas distinto (en un plano real, 63,8° y 65°).
 2. Con el dibujo derecho, el largo de tramo horizontal más repetido y el
    vertical más repetido son los lados del panel (deben tener proporción de
    panel: entre 1,3 y 3).
@@ -245,8 +245,8 @@ def _figura_de_panel(puntos: list[tuple[float, float]]) -> _Rect | None:
 
 def _paneles_por_figuras(pagina) -> list[_Rect]:
     """
-    Paneles dibujados cada uno como figura cerrada, como en el plano de
-    Envasur: girados 53° y con las esquinas redondeadas a 0,12 puntos, así
+    Paneles dibujados cada uno como figura cerrada, como en el plano del
+    caso de referencia: girados 53° y con las esquinas redondeadas a 0,12 puntos, así
     que los tramos no quedan alineados y _paneles_por_tramos no los
     encuentra. Cada panel venía dibujado dos veces (contorno y relleno).
     """

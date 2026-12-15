@@ -46,7 +46,7 @@ afterEach(() => {
 const paso3 = () => montar(<LayoutPage />, "/generar/5/layout", ["/generar/:proyectoId/layout"]);
 
 
-/** Layout guardado con los pasillos de Incubandina (medidos en su plano). */
+/** Layout guardado con los pasillos medidos en un plano real de HEXtructure. */
 const LAYOUT = {
   proyecto_id: 5,
   parametros: { paneles_largo: 4, pasillo_este_oeste_m: 2.26, pasillo_norte_sur_m: 0.95, tolerancia_proporcion: 0.2, capacidad_deseada_kwp: null, paneles_ancho_minimo: 1, orientacion_bloques: "norte" },

@@ -14,7 +14,7 @@ export function normalizarLongitud(longitud: number): number {
   return redondearCoordenada(ajustada === -180 ? 180 : ajustada);
 }
 
-/** Grados, minutos y segundos ("1°03'54.9\"S") a grados decimales, o null. */
+/** Grados, minutos y segundos ("0°21'06.1\"N") a grados decimales, o null. */
 function desdeGms(parte: string): number | null {
   const m = parte.trim().match(/^(\d{1,3})\s*°\s*(\d{1,2})\s*['′]\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:["″]|'')?\s*([NSEOW])$/i);
   if (!m) return null;
@@ -26,8 +26,8 @@ function desdeGms(parte: string): number | null {
  * Latitud y longitud escritas en el buscador del Paso 1 (revisión del 1 de
  * diciembre: el buscador de direcciones no entiende coordenadas y llevaba
  * al lugar con nombre más cercano, a cientos de metros). Acepta lo que
- * copia Google Maps: "-1.065716, -80.652829" o "1°03'54.9\"S 80°39'08.4\"W";
- * también "-1.065716,-80.652829", "-1,065716; -80,652829" o con un espacio.
+ * copia Google Maps: "0.351694, -78.122306" o "0°21'06.1\"N 78°07'20.3\"W";
+ * también "0.351694,-78.122306", "0,351694; -78,122306" o con un espacio.
  * Devuelve null si el texto no son dos coordenadas válidas; un solo número
  * con coma decimal ("0,19") no lo es.
  */

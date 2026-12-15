@@ -10,9 +10,10 @@ y 1.680 paneles.
 |---|---|
 | Caso de referencia: del cliente a la proforma | Cliente nuevo → Paso 1 terreno por coordenadas → Paso 2 panel e inversores → Paso 3 layout → confirmación → cotización con los materiales de la fórmula → descarga en Word y Excel |
 | Caso de referencia: despacho en planta y recepción en terreno | Despacho de la cotización anterior con una varilla menos y su justificación → reporte de despacho → recepción con foto de evidencia → seguimiento hasta "Instalada" |
+| Personal de Producción: despacho completo y recepción con faltantes | El Gerente emite otra cotización y sale → entra el Personal de Producción: solo ve Despacho y Recepción, y las pantallas de cálculo, cotizaciones y usuarios lo mandan a "No tienes permisos" → despacha todo lo cotizado → recibe con 2 varillas de 1650 de menos y su observación → marca la propuesta como instalada |
 
 La segunda prueba usa la cotización que emite la primera, así que corren
-en orden y en un solo navegador.
+en orden y en un solo navegador. La tercera emite su propia cotización.
 
 Las pruebas no dependen de la IA: el conteo de varillas se ingresa a mano
 porque necesita fotos reales (SQ-196 y SQ-201) y la clave de Anthropic.
@@ -23,6 +24,8 @@ porque necesita fotos reales (SQ-196 y SQ-201) y la clave de Anthropic.
   migraciones al día (el catálogo de paneles, inversores y materiales sale
   de ellas).
 - Un usuario con el perfil Gerente General.
+- Para la tercera prueba, un usuario con el perfil Personal de Producción.
+  Sin él, esa prueba se salta.
 
 No corren en el CI porque necesitan todo el sistema. Se corren a mano en
 cada corte y los resultados se guardan en `03_pruebas/reportes/`.
@@ -40,7 +43,9 @@ frontend con `npm run dev`:
 ```bash
 cd 02_codigo_fuente/frontend
 npx playwright install chromium
-E2E_EMAIL=gerente@ejemplo.com E2E_PASSWORD='la-clave' npm run e2e
+E2E_EMAIL=gerente@ejemplo.com E2E_PASSWORD='la-clave' \
+E2E_PRODUCCION_EMAIL=produccion@ejemplo.com E2E_PRODUCCION_PASSWORD='otra-clave' \
+npm run e2e
 ```
 
 Contra un ambiente desplegado que tenga su propia base de pruebas (hoy no

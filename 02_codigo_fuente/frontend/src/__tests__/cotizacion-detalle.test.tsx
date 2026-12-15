@@ -128,6 +128,14 @@ describe("Volver desde la cotización (revisión del 9 de diciembre)", () => {
   });
 });
 
+describe("Totales de la cotización (corrida 3 de la E2E)", () => {
+  it("el IVA va sin punto decimal: 15 %, no 15.00%", async () => {
+    montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
+    expect(await screen.findByText("IVA (15 %)")).toBeTruthy();
+    expect(screen.queryByText(/15\.00/)).toBeNull();
+  });
+});
+
 describe("Descarga de la proforma (RF-07)", () => {
   it("descarga el Word con el nombre de la proforma", async () => {
     const descargas = espiarDescargas();
