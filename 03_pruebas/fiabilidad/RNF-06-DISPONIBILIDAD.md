@@ -5,6 +5,10 @@ de recuperación ante fallos no mayor a 5 minutos. Este documento define
 cómo se mide, con qué señales, cada cuánto se revisa y dónde queda el
 registro.
 
+**Horario laboral.** Para este requisito es de lunes a viernes, de 08:00 a
+17:00, hora de Ecuador. Es el que se usa para pasar el porcentaje de
+UptimeRobot, que mide las 24 horas, a la meta del 99 %.
+
 ## Por qué no basta con Railway
 
 El `railway.json` de cada servicio configura `healthcheckPath: "/health"`
@@ -25,7 +29,11 @@ eso es lo que define este procedimiento.
 
 ### 1. UptimeRobot (monitor externo, gratuito)
 
-Un monitor HTTP(S) cada 5 minutos contra:
+Un monitor HTTP(S) contra cada endpoint. API y servicios internos, cada 5
+minutos. Base de datos, cada 30 a 60 minutos: Neon apaga la base después
+de 5 minutos sin consultas, y un chequeo cada 5 minutos la mantenía
+encendida todo el día hasta gastar la cuota mensual del plan gratuito (ver
+el [informe de disponibilidad](../reportes/disponibilidad-rnf-06.md)).
 
 | Monitor | URL | Qué confirma |
 |---|---|---|
@@ -51,8 +59,8 @@ para que una revisión manual vea el detalle.
 
 **Configuración** (una cuenta free de [uptimerobot.com](https://uptimerobot.com)):
 
-1. Crear un monitor tipo "HTTP(s)" por cada URL de la tabla, intervalo de
-   5 minutos.
+1. Crear un monitor tipo "HTTP(s)" por cada URL de la tabla: 5 minutos
+   para API y servicios internos, 30 a 60 minutos para base de datos.
 2. Alertas por correo al equipo cuando un monitor caiga y cuando se
    recupere (de ahí sale la hora exacta de cada evento).
 3. El dashboard público de cada monitor (o un export) es lo que se

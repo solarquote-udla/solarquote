@@ -13,7 +13,7 @@ ia-service por la red interna).
 | Inicio de la medición | 10 de noviembre de 2026, 11:45 (hora de Ecuador) |
 | Página de estado pública | https://stats.uptimerobot.com/C1cLVxJvdV |
 | Monitores | `SolarQuote - API` (`/health`), `SolarQuote - Base de datos` (`/health/db`), `SolarQuote - Servicios internos` (`/health/servicios`) |
-| Intervalo | 5 minutos (plan gratuito) |
+| Intervalo | 5 minutos (plan gratuito). El 14/12 Joseph sube Base de datos a 30 o 60 minutos para no gastar la cuota de Neon |
 | Alertas | Correo al equipo al caer y al recuperarse |
 | Estado al iniciar | Los tres monitores en **Up**, 100 % |
 
@@ -38,12 +38,12 @@ correo y en el dashboard de cada monitor.
 
 | Fecha | Monitor (servicio) | Hora de la primera falla | Hora de recuperación | Minutos de caída | ¿≤ 5 min? | Causa |
 |---|---|---|---|---|---|---|
-| 28/11/2026 al 30/11/2026 | SolarQuote - Base de datos (`/health/db`, 503) | Sábado 28/11, 21:10 | Lunes 30/11, 19:06 aprox. | 2.756 | No | Sin confirmar. Probable: cuota de cómputo del plan gratuito de Neon (volvió al empezar diciembre en UTC) |
+| 28/11/2026 al 30/11/2026 | SolarQuote - Base de datos (`/health/db`, 503) | Sábado 28/11, 21:10 | Lunes 30/11, 19:06 aprox. | 2.756 | No | Probable: el monitor de `/health/db` cada 5 min no dejaba que Neon apagara la base y se agotó la cuota del plan gratuito (100 CU-hours, unas 400 h). Volvió con el reinicio de la cuota, el 1/12 a las 00:06 UTC. Falta confirmarlo en la consola de Neon |
 
 ## Cálculo de disponibilidad del período
 
-Horario laboral supuesto: lunes a viernes, de 08:00 a 17:00 (RNF-06 no lo
-define).
+Horario laboral: lunes a viernes, de 08:00 a 17:00 (definido en el
+procedimiento).
 
 | Período | Horas de horario laboral | Minutos de caída | Disponibilidad | ¿≥ 99 %? |
 |---|---|---|---|---|
