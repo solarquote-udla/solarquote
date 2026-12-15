@@ -115,9 +115,9 @@ class Cotizacion(Base):
     validez_dias: Mapped[int | None] = mapped_column(Integer, nullable=True)
     garantia_anios: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # La forma de pago es una lista de tramos (nombre y porcentaje), no un
-    # número fijo de campos: las proformas reales varían (CT519: Anticipo
-    # 40 / Entrega 60; CT521A: Anticipo 30 / tres entregas parciales de
-    # 25/25/20). Ver TramoPagoCotizacion.
+    # número fijo de campos: las proformas reales varían (Anticipo 40 /
+    # Entrega 60 en unas; Anticipo 30 / tres entregas parciales de
+    # 25/25/20 en otras). Ver TramoPagoCotizacion.
     #
     # Precio por Wp: calculado (subtotal ÷ potencia_wp), no editable: es
     # el número que el cliente compara contra el precio de referencia del

@@ -677,7 +677,7 @@ export function TerrenoPage() {
                     className={CAMPO}
                     value={datos.ubicacion}
                     maxLength={255}
-                    placeholder="Ej. Ibarra, Imbabura o -1.0657, -80.6528"
+                    placeholder="Ej. Ibarra, Imbabura o 0.3517, -78.1223"
                     onChange={(e) => setDatos((d) => ({ ...d, ubicacion: e.target.value }))}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {

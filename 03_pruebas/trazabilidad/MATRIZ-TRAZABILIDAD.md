@@ -158,7 +158,7 @@ Evidencia: PR #42 y #44.
 
 | Regla del requisito | Pruebas |
 |---|---|
-| Las diez fórmulas f(L, A, B) | `calc: test_calculo_materiales` (13 pruebas, casos a mano y EMIHANA) |
+| Las diez fórmulas f(L, A, B) | `calc: test_calculo_materiales` (13 pruebas, casos a mano y una cotización real) |
 | Varios ítems; total = suma | `calc: test_endpoint_cotizacion`; `test_confirmacion`: `test_items_del_layout_agrupa_bloques_iguales` |
 | Subtotal e IVA (sin addendum, decisión de reunión con Santi: SQ-213) | `calc: test_endpoint_cotizacion`; `test_cotizacion_servicio`: `test_persiste_el_desglose_en_la_cotizacion` |
 | L par | `calc: test_calculo_materiales` |
@@ -169,8 +169,8 @@ Evidencia: PR #5, #10 a #13, #16, #19, #28, y el de SQ-213 (quita el addendum).
 
 ### RF-07 Documento de cotización
 
-Formato institucional, calcado de la proforma real (CT-129-2025, proyecto
-EMIHANA): datos del oferente, concepto, potencia en kWp, notas con la
+Formato institucional, calcado de la proforma real de
+referencia: datos del oferente, concepto, potencia en kWp, notas con la
 configuración L/A/bloques de cada ítem, materiales en el orden de esa
 proforma (no alfabético), condiciones comerciales, tabla de pagos y
 datos bancarios con la firma del representante legal. Los datos del
@@ -194,7 +194,7 @@ público.
 | Campo "Logística (USD)" en las condiciones de la confirmación (Paso 3 y boceto), desde 0 y con hasta dos decimales; parte del valor de la configuración (`GET /api/proforma/condiciones` devuelve `logistica_monto`) | `test_condiciones_proforma`: `test_valores_por_defecto_de_la_configuracion`; `condicionesProforma.test.tsx` (+2) |
 | La logística va primero en las condiciones, dice que se suma como línea aparte (LOG) y que cambia cuando la obra es fuera de Ibarra (Santi); si queda en 0 avisa sin bloquear. Sale el texto del precio por Wp de la confirmación (revisión del 1 de diciembre) | `condicionesProforma.test.tsx`: la logística va primero, dice cuándo cambia y avisa si queda en 0, sin bloquear |
 | Formulario de condiciones en la confirmación del Paso 3 y del boceto: parte de la configuración (`GET /api/proforma/condiciones`), formas de pago 40 / 60 y 30 / 25 / 25 / 20, errores junto a cada campo y no confirma si los tramos no suman 100; las condiciones se ven en el detalle de la cotización con los pagos sin IVA | `test_condiciones_proforma` (4 pruebas); `condicionesProforma.test.tsx` (9 pruebas) |
-| Formato de la proforma de HEXtructure (CT519 y CT521A, revisión del 23 de noviembre): logo, recuadros del oferente y del cliente, franja con potencia, paneles, plazo y garantía, códigos y descripciones de HEXtructure (VARL1, VARL2, HEX1_B), resumen con el precio por Wp, notas con la distribución de bloques, vigencia y figura de los elementos | `test_codigos_y_descripciones_de_la_proforma_de_hextructure`, `test_word_encabezado_recuadros_concepto_y_franja`, `test_word_figura_de_elementos_y_distribucion`, `test_word_vigencia_con_la_nota_configurada`, `test_word_sin_potencia_ni_paneles_deja_la_franja_con_guion`, `test_word_cero_paneles_o_cero_potencia_se_muestran_como_cero`, `test_la_unidad_sale_del_material`, `test_excel_recuadros_y_franja_simetricos`, `test_excel_descripcion_en_dos_columnas_combinadas` |
+| Formato de la proforma de HEXtructure (dos proformas reales, revisión del 23 de noviembre): logo, recuadros del oferente y del cliente, franja con potencia, paneles, plazo y garantía, códigos y descripciones de HEXtructure (VARL1, VARL2, HEX1_B), resumen con el precio por Wp, notas con la distribución de bloques, vigencia y figura de los elementos | `test_codigos_y_descripciones_de_la_proforma_de_hextructure`, `test_word_encabezado_recuadros_concepto_y_franja`, `test_word_figura_de_elementos_y_distribucion`, `test_word_vigencia_con_la_nota_configurada`, `test_word_sin_potencia_ni_paneles_deja_la_franja_con_guion`, `test_word_cero_paneles_o_cero_potencia_se_muestran_como_cero`, `test_la_unidad_sale_del_material`, `test_excel_recuadros_y_franja_simetricos`, `test_excel_descripcion_en_dos_columnas_combinadas` |
 | En el Excel, el precio por Wp y la fila final "Total sin IVA" de la tabla de pagos son fórmulas (recalculan si cambia una cantidad); una cotización anterior a SQ-213/214 sin tramos propios usa los de la configuración en el Word y el Excel, en vez de la tabla de pagos vacía | `test_excel_precio_por_wp_es_formula_sobre_el_subtotal`, `test_excel_sin_potencia_no_rompe_el_precio_por_wp`, `test_excel_total_sin_iva_suma_los_tramos_de_pago`, `test_excel_sin_tramos_propios_usa_los_de_la_configuracion`, `test_word_resumen_notas_pagos_y_vigencia` (fila "Total sin I.V.A."), `test_word_sin_tramos_propios_usa_los_de_la_configuracion` |
 
 Evidencia: PR de SQ-79/SQ-80/SQ-81/SQ-83/SQ-84, el de SQ-213 (quita el addendum y el campo Empresa) y el de SQ-214 (condiciones editables por cotización).

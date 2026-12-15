@@ -8,7 +8,7 @@ Pruebas: `backend/tests/test_layout.py`.
 
 ## Modelo del bloque
 
-Notación de HEXtructure, tomada de la cotización EMIHANA (`L=4 A=28 BLOQUES=12`):
+Notación de HEXtructure, tomada de una cotización real (`L=4 A=28 BLOQUES=12`):
 
 | Símbolo | Significado | Regla |
 |---|---|---|

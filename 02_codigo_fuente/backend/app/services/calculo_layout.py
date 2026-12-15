@@ -6,7 +6,7 @@ bloques. Así se prueban con terrenos cuyo óptimo se calcula a mano.
 
 Modelo del bloque
 -----------------
-Se sigue la notación de HEXtructure (cotización EMIHANA: L=4, A=28):
+Se sigue la notación de HEXtructure (una cotización real: L=4, A=28):
 
     L  paneles en el "largo" del bloque: la dirección de la pendiente.
        Siempre par: la estructura apoya los paneles de a dos sobre

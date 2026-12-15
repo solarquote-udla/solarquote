@@ -114,7 +114,7 @@ class CondicionesProforma(BaseModel):
         min_length=1,
         description=(
             "Tramos de la forma de pago (nombre y porcentaje), deben sumar 100. Las proformas reales "
-            "varían: CT519 es Anticipo 40 / Entrega 60; CT521A es Anticipo 30 / tres entregas de 25/25/20."
+            "varían: unas usan Anticipo 40 / Entrega 60 y otras Anticipo 30 / tres entregas de 25/25/20."
         ),
     )
 

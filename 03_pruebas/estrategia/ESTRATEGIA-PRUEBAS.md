@@ -139,7 +139,7 @@ cada vez que cambia cualquiera de las dos copias.
 
 ## 6. Datos de prueba
 
-- **Casos de referencia del negocio:** la cotización EMIHANA
+- **Casos de referencia del negocio:** una cotización real
   (L = 4, A = 28, 12 bloques) y el panel de 2278 × 1134 mm, con resultados
   calculados a mano.
 - **Identificaciones válidas de ejemplo:** cédula `1710034065`,

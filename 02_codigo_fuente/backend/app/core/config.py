@@ -115,7 +115,7 @@ class Settings(BaseSettings):
     # A diferencia de los datos del oferente, esto no es sensible: son
     # las condiciones comerciales de HEXtructure, no datos de contacto o
     # de la cuenta bancaria. Van con un valor por defecto, configurable
-    # después si cambian (proforma de referencia: CT-129-2025).
+    # después si cambian (los de la proforma real de referencia).
     PROFORMA_CONCEPTO: str = "Estructura de soporte reusable para la instalación en piso de módulos fotovoltaicos"
     PROFORMA_PLAZO_DIAS: int = Field(default=20, ge=1)
     PROFORMA_VALIDEZ_DIAS: int = Field(default=90, ge=1)
