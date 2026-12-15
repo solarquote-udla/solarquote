@@ -38,7 +38,7 @@ cumplir un cambio para entrar a la rama principal.
 | **Paridad frontend–backend** | La misma regla da el mismo resultado en TypeScript y en Python | Script con casos aleatorios | Ver §5 |
 | **Estática del frontend** | Tipos y reglas de estilo | `tsc` + ESLint | CI, job `frontend` |
 | **Interfaz** | Páginas reales con los servicios simulados: avisos de cambios sin guardar, doble envío, navegación del asistente, menú por permisos | Vitest + jsdom + Testing Library | `frontend/src/__tests__/` |
-| **Extremo a extremo** | Flujo completo del usuario en el navegador: del cliente a la proforma y del despacho a la instalación, con el caso Envasur | Playwright, contra el sistema levantado (no corre en el CI) | `frontend/e2e/` |
+| **Extremo a extremo** | Flujo completo del usuario en el navegador: del cliente a la proforma y del despacho a la instalación, con el caso de referencia | Playwright, contra el sistema levantado (no corre en el CI) | `frontend/e2e/` |
 | **Aceptación** | Criterios de cada historia en Jira | Revisión manual + evidencias | `05_evidencias/` |
 
 ### 2.1 Cómo se escribe una prueba unitaria
@@ -139,7 +139,7 @@ cada vez que cambia cualquiera de las dos copias.
 
 ## 6. Datos de prueba
 
-- **Casos de referencia del negocio:** la cotización EMIHANA
+- **Casos de referencia del negocio:** una cotización real
   (L = 4, A = 28, 12 bloques) y el panel de 2278 × 1134 mm, con resultados
   calculados a mano.
 - **Identificaciones válidas de ejemplo:** cédula `1710034065`,

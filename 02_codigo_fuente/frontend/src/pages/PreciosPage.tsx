@@ -141,7 +141,7 @@ export function PreciosPage() {
       <div className="mt-2">
         <h1 className="text-2xl font-bold text-acero-900">Precios de materiales</h1>
         <p className="mt-1 text-sm text-acero-500">
-          Cambiar un precio no afecta las cotizaciones ya emitidas — RF-09
+          Cambiar un precio no afecta las cotizaciones ya emitidas
         </p>
       </div>
 
@@ -259,8 +259,9 @@ export function PreciosPage() {
                               <li key={p.id} className="flex gap-2">
                                 <span className="font-medium">{formatoMoneda(p.precio)}</span>
                                 <span className="text-acero-400">
-                                  {formatearFecha(p.vigente_desde)} —{" "}
-                                  {p.vigente_hasta ? formatearFecha(p.vigente_hasta) : "vigente"}
+                                  {p.vigente_hasta
+                                    ? `desde ${formatearFecha(p.vigente_desde)} hasta ${formatearFecha(p.vigente_hasta)}`
+                                    : `desde ${formatearFecha(p.vigente_desde)} (vigente)`}
                                 </span>
                               </li>
                             ))}

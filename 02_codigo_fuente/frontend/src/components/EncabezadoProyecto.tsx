@@ -29,7 +29,7 @@ export function EncabezadoProyecto({ paso, proyecto }: Props) {
         <span>Generar layout solar</span>
         <span className="mx-2">/</span>
         <span className="text-acero-700">
-          Paso {paso} — {datosPaso.etiqueta}
+          Paso {paso}: {datosPaso.etiqueta}
         </span>
       </nav>
 

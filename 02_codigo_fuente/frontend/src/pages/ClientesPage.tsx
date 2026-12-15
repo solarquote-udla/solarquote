@@ -123,7 +123,7 @@ export function ClientesPage() {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-acero-900">Clientes</h1>
-          <p className="mt-1 text-sm text-acero-500">Instaladores a los que HEXtructure cotiza — RF-12</p>
+          <p className="mt-1 text-sm text-acero-500">Instaladores a los que HEXtructure cotiza</p>
         </div>
         {edicion === null && (
           <button

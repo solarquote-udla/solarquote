@@ -8,7 +8,7 @@ Pruebas: `backend/tests/test_layout.py`.
 
 ## Modelo del bloque
 
-Notación de HEXtructure, tomada de la cotización EMIHANA (`L=4 A=28 BLOQUES=12`):
+Notación de HEXtructure, tomada de una cotización real (`L=4 A=28 BLOQUES=12`):
 
 | Símbolo | Significado | Regla |
 |---|---|---|
@@ -44,7 +44,7 @@ pero los genera igual.
 |---|---|---|
 | Forma del bloque | L par y A los elige el usuario; A vacío = compacto | Revisión con HEXtructure del 17 de noviembre de 2026: depende del cliente y del inversor |
 | Regla compacta | A = 3 · L en paneles, ±20 % configurable; solo avisa | HEXtructure la recomienda pero los clientes casi nunca la respetan. Hasta el 17 de noviembre se medía en metros (ancho = 3 · largo), lo que daba 4 × 24 para L = 4 |
-| Separación entre paneles | 6 cm a lo largo y 2 cm a lo ancho, configurables | Indicado por HEXtructure; medido en el plano de Envasur (≈ 7 cm y ≈ 1 cm) |
+| Separación entre paneles | 6 cm a lo largo y 2 cm a lo ancho, configurables | Indicado por HEXtructure; medido en el plano del caso de referencia (≈ 7 cm y ≈ 1 cm) |
 | Separación entre bloques | Pasillo configurable, 2 m por defecto | Medido en el plano de San Pablo del Lago. La sombra de RF-02 se usa solo si es mayor |
 | Orientación | Filas norte-sur según `orientacion_norte` del terreno | Si no está definida se asume el norte arriba y se advierte |
 

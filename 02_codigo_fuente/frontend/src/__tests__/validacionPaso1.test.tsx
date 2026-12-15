@@ -109,10 +109,10 @@ describe("Paso 1: errores junto al campo", () => {
     expect(proyectos.actualizarProyecto).not.toHaveBeenCalled();
 
     vi.mocked(proyectos.actualizarProyecto).mockResolvedValue(PROYECTO as never);
-    escribir(campo(/^Nombre del proyecto/), "Envasur");
+    escribir(campo(/^Nombre del proyecto/), "Planta norte");
     await siguiente();
     expect(await screen.findByText("PASO 2")).toBeTruthy();
-    expect(proyectos.actualizarProyecto).toHaveBeenCalledWith(5, { nombre: "Envasur" });
+    expect(proyectos.actualizarProyecto).toHaveBeenCalledWith(5, { nombre: "Planta norte" });
   });
 
   it("los obligatorios llevan el asterisco rojo", async () => {

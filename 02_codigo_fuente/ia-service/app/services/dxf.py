@@ -7,7 +7,7 @@ basta con encontrar los paneles y agruparlos en bloques.
 1. Se recorren las entidades del espacio modelo, incluidos los bloques
    insertados (INSERT), y se toman los rectángulos: polilíneas cerradas de
    cuatro vértices con ángulos rectos. Las polilíneas 3D se proyectan al
-   plano: en los planos reales de HEXtructure (Incubandina, Ecuahielos) el
+   plano: en los planos reales de HEXtructure el
    panel está dibujado inclinado, con cada esquina a su altura.
 2. El panel es el rectángulo más repetido. Se descartan los que no tienen
    su tamaño (contorno del terreno, caminos, rótulos, marcos).
@@ -18,7 +18,7 @@ basta con encontrar los paneles y agruparlos en bloques.
    notación de HEXtructure (el panel va con su lado mayor en la dirección
    de L).
 5. Un bloque escalonado (columnas de distinto largo, como los que siguen
-   las curvas de nivel en Incubandina) se parte en bloques rectangulares:
+   las curvas de nivel) se parte en bloques rectangulares:
    las columnas seguidas con las mismas filas forman un bloque.
 6. Los bloques con el mismo L, A y orientación se agrupan como un tipo
    con su número de repeticiones (B).
@@ -328,7 +328,7 @@ def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado]
         ys = [girados[i][1] for i in grupo]
         cajas.append((min(xs), min(ys), max(xs), max(ys), len(grupo)))
         # Cada bloque se cuenta con su propio giro: en un mismo plano hay
-        # bloques girados apenas distinto (Ecuahielos: 63,8° a 65°), y un
+        # bloques girados apenas distinto (en un plano real, de 63,8° a 65°), y un
         # grado de diferencia en un bloque de 40 m corre las filas casi un
         # metro si se cuenta con el giro de otro.
         giro_grupo = sorted(paneles[i].angulo for i in grupo)[len(grupo) // 2]

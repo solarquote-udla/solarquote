@@ -1,5 +1,5 @@
 /**
- * Observaciones de las pruebas E2E con Envasur (13 de diciembre): montos y
+ * Observaciones de las pruebas E2E con el caso de referencia (13 de diciembre): montos y
  * cantidades con el formato de Ecuador, y la leyenda del plano fuera del
  * dibujo.
  */
@@ -26,7 +26,7 @@ describe("Formato de Ecuador", () => {
   });
 });
 
-describe("Plano de Envasur", () => {
+describe("Plano del caso de referencia", () => {
   it("la leyenda va debajo del dibujo, no encima", () => {
     const terreno: [number, number][] = [[0, 0], [29, -26], [122, 100], [92, 122]];
     render(<VistaLayout terreno={terreno} caminos={[]} bloques={[]} orientacionNorte={0} />);

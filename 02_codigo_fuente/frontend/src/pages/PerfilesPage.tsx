@@ -232,7 +232,7 @@ export function PerfilesPage() {
         <div>
           <h1 className="text-2xl font-bold text-acero-900">Perfiles</h1>
           <p className="mt-1 text-sm text-acero-500">
-            Cada perfil define qué opciones del menú ven sus usuarios — RF-11
+            Cada perfil define qué opciones del menú ven sus usuarios
           </p>
         </div>
         <button

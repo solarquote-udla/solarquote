@@ -47,6 +47,88 @@ calc-service):
 En la proforma real de referencia SOP_V y SOP_V_E van en 695 y 349: Santiago pasó un
 soporte de intermedio a extremo a mano. La suma (1.044) es la misma.
 
+## Corrida 4: 14 de diciembre de 2026, ambiente controlado
+
+Agrega el flujo de validación de materiales con el Personal de
+Producción, que pide SQ-137. La corrida 3 lo había hecho todo con el
+Gerente General.
+
+| Dato | Valor |
+|---|---|
+| Versión | Rama `test/SQ-137-flujo-validacion`: `develop` en `b82daf3` más los PR #162 y #163 |
+| Ambiente | El mismo de la corrida 3 |
+| Usuarios | Gerente General y Personal de Producción creados para la prueba |
+| Resultado | **3 de 3 pruebas aprobadas**, 30,1 s en total |
+
+| Prueba | Duración | Resultado |
+|---|---|---|
+| Del cliente a la proforma | 6,8 s | Aprobada |
+| Despacho, recepción y seguimiento (Gerente) | 8,2 s | Aprobada |
+| Personal de Producción: despacho completo y recepción con faltantes | 14,5 s | Aprobada |
+
+### Personal de Producción (14,5 s)
+
+| Paso | Qué se comprueba | Resultado | Captura |
+|---|---|---|---|
+| Cotización nueva | El Gerente emite otra cotización del caso de referencia y sale | Aprobado | |
+| Permisos | El menú solo tiene Dashboard, Despacho en planta y Recepción en terreno. Generar layout, la cotización y Usuarios llevan a "No tienes permisos" | Aprobado | 13-produccion-menu.png |
+| Despacho | Las cantidades vienen de la cotización; sale todo, sin diferencias ni justificación | Aprobado | |
+| Recepción | VAR1650 llega con 868 de 870: se marca Diferencia con su observación; el resto OK; foto de evidencia. El reporte dice 11 de 11 revisados y 1 con diferencia, con −2 en VAR1650 | Aprobado | 14-recepcion-con-faltantes.png |
+| Seguimiento | El Personal de Producción marca la propuesta como instalada | Aprobado | 15-produccion-instalada.png |
+
+### Observaciones
+
+| # | Pantalla | Observación | Severidad | Estado |
+|---|---|---|---|---|
+| 8 | Login después de "Salir" | El Gerente salía desde una cotización y, al entrar el Personal de Producción en el mismo navegador, el sistema lo llevaba a esa cotización y mostraba "No tienes permisos". Pasa en una computadora compartida en planta, también si el Gerente deja la pestaña abierta y el token vence | Media | Corregida en el PR #163: si el destino del login no es para el perfil que entra, va al inicio. Repetida tras la revisión del #163: 3 de 3 |
+| 9 | Recepción en terreno | Las cantidades salían sin separador de miles (12703 despachadas, 1740 por material) | Baja | Corregida en el PR #162 |
+| 5 | Recepción en terreno | La prueba marca LOG como un material recibido más, como en la corrida 1 | Media | Pendiente de la respuesta de Santiago: si la logística sale de la validación, hay que quitar ese paso de las pruebas 2 y 3 |
+
+## Corrida 3: 14 de diciembre de 2026, ambiente controlado
+
+Comprueba que las observaciones 1 a 4 de la corrida 1 quedaron corregidas
+en `develop`.
+
+| Dato | Valor |
+|---|---|
+| Versión | `develop` en `b82daf3` (tras los PR #157, #159 y #160) |
+| Ambiente | Local: frontend con Vite, backend, calc-service e ia-service con uvicorn, PostgreSQL 16 nueva con las migraciones al día |
+| Navegador | Chromium 1243 (Playwright 1.63.0), 1440 px de ancho, zona horaria America/Guayaquil |
+| Usuario | Gerente General creado para la prueba |
+| Resultado | **2 de 2 pruebas aprobadas**, 14,2 s en total |
+
+| Prueba | Duración | Resultado |
+|---|---|---|
+| Del cliente a la proforma | 6,9 s | Aprobada: 1.680 paneles, 1.209,6 kWp, las 10 cantidades de la tabla y la proforma en Word y Excel |
+| Despacho, recepción y seguimiento | 6,8 s | Aprobada: VAR1350 con 1.043 y diferencia −1, recepción con foto y la propuesta en "Instalada" |
+
+El primer intento falló en la cotización: la prueba esperaba "1044" y la
+pantalla ya muestra "1.044". Es la observación 3 corregida, así que se
+ajustó la prueba para comparar con el formato de Ecuador.
+
+Estado de las observaciones de la corrida 1:
+
+| # | Estado en la corrida 3 | Captura |
+|---|---|---|
+| 1 | Corregida: los 6 bloques se ven completos y la leyenda va debajo del dibujo | 03-layout-mapa.png, 04-layout-plano.png |
+| 2 | Corregida: "Tipo", "L × A", "Paneles por bloque", "Bloques iguales" y "Compacto" se leen separados | 04-layout-plano.png |
+| 3 | Corregida: precios como "$ 6.264,00" y cantidades como "1.044" en el detalle de la cotización | 06-cotizacion.png |
+| 4 | Corregida: "1.680 (1.209,6 kWp)" en la planta del proyecto | 06-cotizacion.png |
+| 5 | Sigue igual: LOG aparece en despacho y recepción. Pendiente con Santiago | 08-despacho.png, 10-recepcion.png |
+
+Observaciones nuevas:
+
+| # | Pantalla | Observación | Severidad | Estado |
+|---|---|---|---|---|
+| 6 | Seguimiento, reportes de despacho y de recepción | Las cantidades salen sin separador de miles (1740, 3240, 1044), mientras que el detalle de la cotización ya muestra 1.740 | Baja | Corregida en el PR #162 |
+| 7 | Detalle de la cotización, totales | Dice "IVA (15.00%)", con punto decimal | Baja | Corregida en el PR #162 |
+
+Las capturas de esta corrida están en
+[`05_evidencias/capturas/sprint-07/e2e/`](../../05_evidencias/capturas/sprint-07/e2e/).
+Las de la corrida 1, con las observaciones antes de corregirlas, quedan en
+[`e2e/corrida-1/`](../../05_evidencias/capturas/sprint-07/e2e/corrida-1/)
+para comparar el antes y el después.
+
 ## Corrida 2: 13 de diciembre de 2026, producción (excepción)
 
 Se corrió una sola vez contra producción para comprobar el sistema
@@ -114,7 +196,7 @@ por Wp en el de Ecuador ($ 0,0333). LOG sigue en despacho y recepción.
 | Seguimiento | La propuesta pasa por Cotizada, Despachada, Recibida e Instalada | Aprobado | 12-seguimiento-instalada.png |
 
 Capturas en
-[`05_evidencias/capturas/sprint-07/e2e/`](../../05_evidencias/capturas/sprint-07/e2e/).
+[`05_evidencias/capturas/sprint-07/e2e/corrida-1/`](../../05_evidencias/capturas/sprint-07/e2e/corrida-1/).
 Son de una repetición en el mismo ambiente, con los nombres del cliente ya
 anonimizados: 2 de 2 aprobadas, 15,5 s.
 
