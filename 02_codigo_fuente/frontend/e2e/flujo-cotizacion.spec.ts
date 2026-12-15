@@ -35,6 +35,11 @@ const PNG_DE_PRUEBA = Buffer.from(
   "base64",
 );
 
+/** Así se muestran las cantidades en pantalla: 1044 → 1.044. */
+function conMiles(cantidad: string) {
+  return cantidad.replace(/\B(?=(\d{3})+$)/g, ".");
+}
+
 function rucDePrueba() {
   const aleatorio = String(Math.floor(Math.random() * 1e7)).padStart(7, "0");
   return `179${aleatorio}001`;
@@ -132,7 +137,7 @@ test("Caso de referencia: del cliente a la proforma", async ({ page }, info) => 
     await expect(page.getByRole("row", { name: "10 28 6" })).toBeVisible();
     for (const [codigo, cantidad] of Object.entries(MATERIALES)) {
       const fila = page.getByRole("row").filter({ has: page.getByRole("cell", { name: codigo, exact: true }) });
-      await expect(fila.getByRole("cell").nth(2)).toHaveText(cantidad);
+      await expect(fila.getByRole("cell").nth(2)).toHaveText(conMiles(cantidad));
     }
     await expect(page.getByRole("img", { name: "Plano del layout solar" })).toBeVisible();
     await capturar(page, info, "06-cotizacion");
