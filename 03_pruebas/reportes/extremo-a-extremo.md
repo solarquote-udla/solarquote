@@ -47,6 +47,43 @@ calc-service):
 En la proforma real de referencia SOP_V y SOP_V_E van en 695 y 349: Santiago pasó un
 soporte de intermedio a extremo a mano. La suma (1.044) es la misma.
 
+## Corrida 4: 14 de diciembre de 2026, ambiente controlado
+
+Agrega el flujo de validación de materiales con el Personal de
+Producción, que pide SQ-137. La corrida 3 lo había hecho todo con el
+Gerente General.
+
+| Dato | Valor |
+|---|---|
+| Versión | Rama `test/SQ-137-flujo-validacion`: `develop` en `b82daf3` más los PR #162 y #163 |
+| Ambiente | El mismo de la corrida 3 |
+| Usuarios | Gerente General y Personal de Producción creados para la prueba |
+| Resultado | **3 de 3 pruebas aprobadas**, 30,1 s en total |
+
+| Prueba | Duración | Resultado |
+|---|---|---|
+| Del cliente a la proforma | 6,8 s | Aprobada |
+| Despacho, recepción y seguimiento (Gerente) | 8,2 s | Aprobada |
+| Personal de Producción: despacho completo y recepción con faltantes | 14,5 s | Aprobada |
+
+### Personal de Producción (14,5 s)
+
+| Paso | Qué se comprueba | Resultado | Captura |
+|---|---|---|---|
+| Cotización nueva | El Gerente emite otra cotización del caso de referencia y sale | Aprobado | |
+| Permisos | El menú solo tiene Dashboard, Despacho en planta y Recepción en terreno. Generar layout, la cotización y Usuarios llevan a "No tienes permisos" | Aprobado | 13-produccion-menu.png |
+| Despacho | Las cantidades vienen de la cotización; sale todo, sin diferencias ni justificación | Aprobado | |
+| Recepción | VAR1650 llega con 868 de 870: se marca Diferencia con su observación; el resto OK; foto de evidencia. El reporte dice 11 de 11 revisados y 1 con diferencia, con −2 en VAR1650 | Aprobado | 14-recepcion-con-faltantes.png |
+| Seguimiento | El Personal de Producción marca la propuesta como instalada | Aprobado | 15-produccion-instalada.png |
+
+### Observaciones
+
+| # | Pantalla | Observación | Severidad | Estado |
+|---|---|---|---|---|
+| 8 | Login después de "Salir" | El Gerente salía desde una cotización y, al entrar el Personal de Producción en el mismo navegador, el sistema lo llevaba a esa cotización y mostraba "No tienes permisos". Pasa en una computadora compartida en planta, también si el Gerente deja la pestaña abierta y el token vence | Media | Corregida en el PR #163: si el destino del login no es para el perfil que entra, va al inicio. Repetida tras la revisión del #163: 3 de 3 |
+| 9 | Recepción en terreno | Las cantidades salían sin separador de miles (12703 despachadas, 1740 por material) | Baja | Corregida en el PR #162 |
+| 5 | Recepción en terreno | La prueba marca LOG como un material recibido más, como en la corrida 1 | Media | Pendiente de la respuesta de Santiago: si la logística sale de la validación, hay que quitar ese paso de las pruebas 2 y 3 |
+
 ## Corrida 3: 14 de diciembre de 2026, ambiente controlado
 
 Comprueba que las observaciones 1 a 4 de la corrida 1 quedaron corregidas
