@@ -16,8 +16,6 @@ export interface EstadoAuth {
   autenticado: boolean;
   iniciarSesion: (email: string, password: string) => Promise<void>;
   cerrarSesion: () => void;
-  /** True si la sesión se cerró con "Salir": el login no vuelve a la última pantalla. */
-  salioConBoton: boolean;
   cambiarPassword: (datos: CambioPassword) => Promise<void>;
   /** Vuelve a leer el usuario (p. ej. tras editar los permisos de su propio perfil). */
   refrescarSesion: () => Promise<void>;

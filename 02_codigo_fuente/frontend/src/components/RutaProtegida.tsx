@@ -20,7 +20,7 @@ interface Props {
 }
 
 export function RutaProtegida({ permisos }: Props) {
-  const { usuario, cargando, tienePermiso, salioConBoton } = useAuth();
+  const { usuario, cargando, tienePermiso } = useAuth();
   const ubicacion = useLocation();
 
   if (cargando) {
@@ -35,9 +35,7 @@ export function RutaProtegida({ permisos }: Props) {
   }
 
   if (usuario === null) {
-    // `state` recuerda a dónde iba, para volver ahí tras iniciar sesión. Si
-    // salió con el botón no: quien entre después no debe caer en esa pantalla.
-    if (salioConBoton) return <Navigate to="/login" replace />;
+    // `state` recuerda a dónde iba, para volver ahí tras iniciar sesión
     return <Navigate to="/login" state={{ destino: ubicacion.pathname }} replace />;
   }
 
@@ -46,7 +44,10 @@ export function RutaProtegida({ permisos }: Props) {
   }
 
   if (permisos && !tienePermiso(...permisos)) {
-    return <Navigate to="/sin-permisos" replace />;
+    // Recién entrado, el destino puede ser la pantalla de otro usuario (una
+    // pestaña que quedó abierta): mejor al inicio que a "No tienes permisos"
+    const desdeLogin = (ubicacion.state as { desdeLogin?: boolean } | null)?.desdeLogin === true;
+    return <Navigate to={desdeLogin ? "/" : "/sin-permisos"} replace />;
   }
 
   return <Outlet />;
