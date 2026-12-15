@@ -14,7 +14,7 @@ PostgreSQL 16, igual que el job `backend` del CI.
 | Indicador | Valor |
 |---|---|
 | Pruebas automatizadas en el CI | **1.383**, todas aprobadas |
-| Pruebas de extremo a extremo (a mano, en el ambiente controlado) | 2 en `develop`; 3 con la prueba del Personal de Producción (corrida 4) |
+| Pruebas de extremo a extremo (automatizadas con Playwright, en el ambiente controlado) | 2 en `develop`; 3 con la prueba del Personal de Producción (corrida 4) |
 | Cobertura de líneas | Backend 96 %, calc-service 98 %, ia-service 96 % |
 | Crecimiento desde el corte del 17 de noviembre | 958 → 1.383 (+425) |
 | Pull requests integrados en `develop` del 7 de noviembre al 14 de diciembre | 87 |
@@ -46,7 +46,9 @@ suite sin base de pruebas: 354 pasan solas y 428 piden PostgreSQL.
 cada push a `develop`: `backend` (pytest, una sola head de migraciones y
 upgrade → downgrade → upgrade), `calc-service`, `ia-service` y `frontend`
 (lint, pruebas y build). Las dos ramas protegidas no aceptan un merge sin
-los cuatro en verde y sin la aprobación del otro integrante.
+los cuatro en verde y sin la aprobación del otro integrante. Evidencia:
+captura de la regla de protección en GitHub,
+[`proteccion-ramas.png`](../../05_evidencias/capturas/sprint-07/github/proteccion-ramas.png).
 
 | Periodo: 7 de noviembre a 14 de diciembre | Ejecuciones | Aprobadas | Fallidas | Canceladas |
 |---|---|---|---|---|
@@ -71,8 +73,9 @@ trabajos en verde:
 
 ## Pruebas de extremo a extremo
 
-No corren en el CI porque necesitan el sistema completo. Se corren a mano
-en el ambiente controlado (todo en local con una base propia) y cada
+Están automatizadas con Playwright; se lanzan a mano porque necesitan el
+sistema completo, así que no corren en el CI. Se lanzan en el ambiente
+controlado (todo en local con una base propia) y cada
 corrida se registra en [extremo-a-extremo.md](extremo-a-extremo.md).
 
 | Corrida | Fecha | Ambiente | Resultado |
@@ -87,7 +90,7 @@ corrida se registra en [extremo-a-extremo.md](extremo-a-extremo.md).
 | Requisito | Estado | Dónde |
 |---|---|---|
 | RNF-05 Navegadores y celular | Cumple en Chrome, Firefox y Edge (11/11); falta Safari en un Mac | [REGISTRO-RNF-05.md](../compatibilidad/REGISTRO-RNF-05.md) |
-| RNF-06 Disponibilidad | Medido al 13/12; la base de datos tuvo una caída de 45 h 56 min el 28 al 30 de noviembre | [REGISTRO-RNF-06.md](../fiabilidad/REGISTRO-RNF-06.md) |
+| RNF-06 Disponibilidad | No cumple (medido al 13/12). La base de datos estuvo caída 45 h 56 min, del 28 al 30 de noviembre. Causa probable: se agotó la cuota gratis de Neon porque el monitor de `/health/db`, cada 5 minutos, no deja que la base se apague | [REGISTRO-RNF-06.md](../fiabilidad/REGISTRO-RNF-06.md) |
 | RNF-01 y RNF-03 Lectura de bocetos | Pendiente con los 10 bocetos reales (SQ-195) | [Protocolo de aceptación](../aceptacion/PROTOCOLO-ACEPTACION.md) |
 | Conteo de varillas | Pendiente con 10 fotos reales (SQ-196) | [Protocolo de aceptación](../aceptacion/PROTOCOLO-ACEPTACION.md) |
 
