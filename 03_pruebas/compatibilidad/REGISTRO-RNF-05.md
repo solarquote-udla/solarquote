@@ -55,5 +55,5 @@ Queda pendiente:
 - Recorrer en el **celular** el flujo 5 (despacho con foto y recepción
   con su checklist), que es el que el Personal de Producción hace fuera
   de la oficina. Si algo no se alcanza a ver o no se puede tocar, se
-  registra aquí como defecto. Qué pasa cuando no hay señal en terreno no
-  se decide en este registro.
+  registra aquí como defecto. El modo sin conexión queda como trabajo
+  futuro (informe, capítulo 9, Trabajo futuro).
