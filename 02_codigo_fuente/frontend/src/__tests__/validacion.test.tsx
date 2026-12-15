@@ -357,6 +357,18 @@ describe("Recepción en terreno", () => {
     expect(within(diferencias).getByText("1")).toBeTruthy();
   });
 
+  it("las cantidades llevan punto de miles (corrida 3 de la E2E)", async () => {
+    const grande = { ...DESPACHO.items[1], cantidad_cotizada: 1044, cantidad_despachada: 1043 };
+    vi.mocked(servicio.obtenerValidacion).mockResolvedValue(
+      VALIDACION({ estado: "despachada", despacho: { ...DESPACHO, items: [grande] }, linea_tiempo: etapas(2) }),
+    );
+    montar(<RecepcionPage />, "/validacion/recepcion/1", ["/validacion/recepcion/:cotizacionId"]);
+    await screen.findByText("Checklist de materiales");
+    expect(screen.getAllByText("1.043").length).toBe(2);
+    expect(within(fila("VAR1350")).getByText("1.043")).toBeTruthy();
+    expect(screen.queryByText("1043")).toBeNull();
+  });
+
   it("una diferencia exige la cantidad recibida y la observación", async () => {
     await abrirRecepcion();
     fireEvent.change(screen.getByPlaceholderText(/Instalador u operario/), { target: { value: "Ing. Pérez" } });
@@ -437,6 +449,24 @@ describe("Seguimiento de la propuesta", () => {
     expect(screen.getByText("8 dobladas")).toBeTruthy();
     expect(screen.getByText(/2 de 3 materiales revisados · 1 con diferencia · 1 pendientes/)).toBeTruthy();
     await waitFor(() => expect(servicio.obtenerFoto).toHaveBeenCalledWith(1, 5));
+  });
+
+  it("las cantidades de los reportes llevan punto de miles (corrida 3 de la E2E)", async () => {
+    const grande = { ...DESPACHO.items[1], cantidad_cotizada: 1044, cantidad_despachada: 1043, diferencia: -1 };
+    const recibida = { ...RECEPCION.items[0], cantidad_esperada: 1043, cantidad_recibida: 1040, diferencia: -3 };
+    await abrirSeguimiento(
+      VALIDACION({
+        estado: "recibida",
+        despacho: { ...DESPACHO, items: [grande] },
+        recepcion: { ...RECEPCION, items: [recibida] },
+        linea_tiempo: etapas(3),
+      }),
+    );
+    const filaDespacho = screen.getAllByRole("row").find((f) => f.textContent?.includes("1.044"));
+    expect(filaDespacho?.textContent).toContain("1.043");
+    expect(screen.getAllByText("1.043").length).toBe(2);
+    expect(screen.getByText("1.040")).toBeTruthy();
+    expect(screen.queryByText("1044")).toBeNull();
   });
 
   it("marca la propuesta recibida como instalada tras confirmar", async () => {
