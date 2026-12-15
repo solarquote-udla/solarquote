@@ -33,7 +33,7 @@ from app.services.ia_service import IaServiceError, interpretar_boceto
 from app.services.panel_catalogo import obtener_panel as obtener_panel_catalogo
 from app.services.proyecto import avanzar_a_en_diseno
 
-# El plano real de Ecuahielos pasa los 10 MB (pedido de Joseph, 4 de diciembre).
+# Un plano real de HEXtructure pasa los 10 MB (pedido de Joseph, 4 de diciembre).
 TAMANO_MAXIMO_BYTES = 25 * 1024 * 1024
 
 # Panel de 2278 × 1134 mm: el primero del catálogo de referencia

@@ -209,10 +209,10 @@ class TestListarClientes:
         assert {c.nombre for c, _ in resultado} == {"Activo", "Inactivo"}
 
     def test_buscar_coincide_parcial_sin_mayusculas(self, db: Session) -> None:
-        db.add(Cliente(nombre="Energy Control", tipo_identificacion=TipoIdentificacion.RUC, identificacion=RUC_VALIDO))
+        db.add(Cliente(nombre="Cliente Ejemplo", tipo_identificacion=TipoIdentificacion.RUC, identificacion=RUC_VALIDO))
         db.flush()
 
-        resultado = listar_clientes(db, buscar="energy", incluir_inactivos=False)
+        resultado = listar_clientes(db, buscar="ejemplo", incluir_inactivos=False)
 
         assert len(resultado) == 1
 

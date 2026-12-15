@@ -12,7 +12,7 @@ const ruta = (proyectoId: number) => `/api/proyectos/${proyectoId}/boceto`;
 /** Leer un PDF grande con la IA puede tardar cerca de dos minutos */
 const TIMEOUT_CARGA_MS = 180_000;
 
-// El plano real de Ecuahielos pasa los 10 MB (pedido de Joseph, 4 de diciembre).
+// Un plano real de HEXtructure pasa los 10 MB (pedido de Joseph, 4 de diciembre).
 export const TAMANO_MAXIMO_BYTES = 25 * 1024 * 1024;
 export const EXTENSIONES_ADMITIDAS = [".pdf", ".jpg", ".jpeg", ".png", ".dxf", ".dwg"];
 

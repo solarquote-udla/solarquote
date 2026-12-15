@@ -70,11 +70,11 @@ aparte.
 ```json
 {
   "id": 7,
-  "nombre": "Energy Control Cía. Ltda.",
+  "nombre": "Cliente Ejemplo Cía. Ltda.",
   "tipo_identificacion": "ruc",
   "identificacion": "1790012345001",
-  "empresa": "Energy Control",
-  "email": "compras@energycontrol.ec",
+  "empresa": "Cliente Ejemplo",
+  "email": "compras@cliente-ejemplo.com",
   "telefono": "+593 99 123 4567",
   "direccion": "Av. Amazonas N34-120, Quito",
   "activo": true,
@@ -156,7 +156,7 @@ Casos típicos: `0991234567` (celular), `062 123 456` (fijo de Imbabura),
 | Código | Cuándo | `detail` |
 |---|---|---|
 | `404` | El `id` no existe | `"No existe el cliente 7"` |
-| `409` | La identificación ya está registrada | `"Ya existe un cliente con la identificación 1790012345001: Energy Control Cía. Ltda."` |
+| `409` | La identificación ya está registrada | `"Ya existe un cliente con la identificación 1790012345001: Cliente Ejemplo Cía. Ltda."` |
 | `422` | Falla de validación | El mensaje del validador, en español |
 
 El `409` debe nombrar al cliente existente: lo más probable es que el

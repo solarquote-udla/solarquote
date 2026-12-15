@@ -1,8 +1,8 @@
 """
 Documentos de la proforma en Word y Excel (RF-07).
 
-Con el formato de las proformas de HEXtructure (CT519-HEXS-2026 y
-CT521A-HEXS-2026, revisión del 23 de noviembre): logo, datos del
+Con el formato de las proformas de HEXtructure (revisión del 23 de
+noviembre): logo, datos del
 oferente y del cliente en recuadros, la franja con potencia, paneles,
 plazo y garantía, la tabla de materiales con los códigos y las
 descripciones de HEXtructure en el orden de su proforma (no alfabético),
@@ -50,7 +50,7 @@ from app.core.fechas import ZONA_ECUADOR
 from app.models.cotizacion import Cotizacion, MaterialCotizado
 from app.services.cotizacion import CODIGO_LOGISTICA, tramos_pago_por_defecto
 
-# Orden de la proforma real (CT-129-2025), no alfabético. Un material que
+# Orden de la proforma real de referencia, no alfabético. Un material que
 # no esté aquí (fuera del catálogo de las fórmulas f(L,A,B) y de LOG) cae
 # al final, ordenado por código, para no romper si el catálogo crece.
 ORDEN_MATERIALES_PROFORMA = (
@@ -160,7 +160,7 @@ def nombre_archivo(cotizacion: Cotizacion, extension: str) -> str:
 
 # Formato de la proforma de HEXtructure
 # Revisión del 23 de noviembre: la proforma debe verse como las que
-# emite HEXtructure (CT519-HEXS-2026, CT521A-HEXS-2026): una hoja con el
+# emite HEXtructure: una hoja con el
 # logo, los datos del oferente y del cliente en recuadros, una franja con
 # potencia, paneles, plazo y garantía, la tabla de materiales con sus
 # códigos y descripciones, el resumen con el precio por Wp, las notas con
@@ -245,7 +245,7 @@ def _linea_forma_de_pago(pagos: list[tuple[str, Decimal, Decimal | None]]) -> st
 
 
 def _distribucion(cotizacion: Cotizacion) -> str:
-    """"L=10 PANELES; A=28 PANELES; 6 BLOQUES / L=18 PANELES; ..." (notas de CT521A)."""
+    """"L=10 PANELES; A=28 PANELES; 6 BLOQUES / L=18 PANELES; ..." (notas de una proforma real)."""
     return " / ".join(
         f"L={i.paneles_largo} PANELES; A={i.paneles_ancho} PANELES; {_pluralizar(i.bloques, 'BLOQUE', 'BLOQUES')}"
         for i in cotizacion.items
