@@ -248,6 +248,9 @@ test("Personal de Producción: despacho completo y recepción con faltantes", as
 
   await test.step("Producción solo ve la validación de materiales", async () => {
     await iniciarSesion(page, produccion!);
+    // El Gerente salió desde la cotización: Producción no debe caer ahí (PR #163)
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { name: /^Hola/ })).toBeVisible();
     const menu = page.getByRole("navigation", { name: "Menú principal" });
     await expect(menu.getByRole("link", { name: "Despacho en planta" })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Recepción en terreno" })).toBeVisible();

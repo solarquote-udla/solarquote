@@ -82,6 +82,7 @@ Gerente General.
 |---|---|---|---|---|
 | 8 | Login después de "Salir" | El Gerente salía desde una cotización y, al entrar el Personal de Producción en el mismo navegador, el sistema lo llevaba a esa cotización y mostraba "No tienes permisos". Pasa en una computadora compartida en planta, también si el Gerente deja la pestaña abierta y el token vence | Media | Corregida en el PR #163: si el destino del login no es para el perfil que entra, va al inicio. Repetida tras la revisión del #163: 3 de 3 |
 | 9 | Recepción en terreno | Las cantidades salían sin separador de miles (12703 despachadas, 1740 por material) | Baja | Corregida en el PR #162 |
+| 5 | Recepción en terreno | La prueba marca LOG como un material recibido más, como en la corrida 1 | Media | Pendiente de la respuesta de Santiago: si la logística sale de la validación, hay que quitar ese paso de las pruebas 2 y 3 |
 
 ## Corrida 3: 14 de diciembre de 2026, ambiente controlado
 
