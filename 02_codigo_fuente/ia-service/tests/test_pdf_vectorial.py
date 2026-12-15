@@ -104,7 +104,7 @@ def test_plano_girado_se_lee_por_geometria(grados, orientacion, como):
 
 
 def test_bloques_con_giros_un_poco_distintos():
-    """Como Ecuahielos: unos bloques a 63,8° y otros a 65°. Se cuentan todos."""
+    """Como en un plano real: unos bloques a 63,8° y otros a 65°. Se cuentan todos."""
     r = interpretar_pdf_vectorial(crear_pdf(pagina_girada(_bloques_girados(63.8, segundo_giro=65))))
     assert _tipos(r) == [(4, 28, 2, "horizontal"), (6, 28, 4, "horizontal")]
 
@@ -123,9 +123,9 @@ def test_paneles_grandes_con_giro_que_no_cae_en_una_decima(grados, como):
     assert [(b.paneles_largo, b.paneles_ancho, b.repeticiones) for b in r.bloques] == [(4, 6, 4)]
 
 
-def test_plano_girado_con_vertices_redondeados_como_envasur():
+def test_plano_girado_con_vertices_redondeados_como_el_caso_de_referencia():
     """
-    El PDF real de Envasur (girado 53°) redondea cada vértice a 0,12 puntos
+    El PDF real del caso de referencia (girado 53°) redondea cada vértice a 0,12 puntos
     y dibuja cada panel dos veces. Los lados quedan con casi un grado de
     diferencia entre sí y antes salían cientos de bloques de 1 × 2.
     """

@@ -126,12 +126,12 @@ describe("Dashboard", () => {
   it("un boceto se abre en su confirmación y uno cotizado en su cotización", async () => {
     permisos = ["generar_layout", "cargar_boceto"];
     vi.mocked(proyectosServicio.listarProyectos).mockResolvedValue([
-      proyecto(7, "Boceto Envasur", 12, { tiene_boceto: true }),
+      proyecto(7, "Boceto planta norte", 12, { tiene_boceto: true }),
       proyecto(8, "Cotizado", 11, { estado: "cotizado", cotizacion_id: 3 } as Partial<Proyecto>),
     ]);
     abrir();
 
-    expect((await screen.findByRole("link", { name: "Boceto Envasur" })).getAttribute("href")).toBe(
+    expect((await screen.findByRole("link", { name: "Boceto planta norte" })).getAttribute("href")).toBe(
       "/bocetos/7/confirmacion",
     );
     expect(screen.getByRole("link", { name: "Cotizado" }).getAttribute("href")).toBe("/cotizaciones/3");

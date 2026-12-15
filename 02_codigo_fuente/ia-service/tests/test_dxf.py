@@ -89,7 +89,7 @@ LARGO_REAL, CORTO_REAL = 2.348, 1.303
 
 
 def _dxf(paneles: list[tuple[float, float, float]], *, en_3d: bool = False) -> bytes:
-    """Paneles (x, y, giro en grados) como rectángulos; en 3D, inclinados como en Incubandina."""
+    """Paneles (x, y, giro en grados) como rectángulos; en 3D, inclinados como en los planos reales."""
     doc = ezdxf.new("R2010")
     msp = doc.modelspace()
     for x, y, giro in paneles:
@@ -116,12 +116,12 @@ def _bloque(x0: float, y0: float, L: int, A: int, giro: float = 0.0, filas: dict
 
 
 def test_paneles_dibujados_en_3d_se_proyectan_al_plano():
-    """Incubandina y Ecuahielos dibujan cada panel inclinado (polilínea 3D): antes se ignoraban y salían 0 paneles."""
+    """Los planos reales dibujan cada panel inclinado (polilínea 3D): antes se ignoraban y salían 0 paneles."""
     r = interpretar_dxf(_dxf(list(_bloque(0, 0, 10, 28)) + list(_bloque(40, 0, 10, 28)), en_3d=True))
     assert [(b.paneles_largo, b.paneles_ancho, b.repeticiones) for b in r.bloques] == [(10, 28, 2)]
 
 
-def test_bloque_escalonado_como_en_incubandina():
+def test_bloque_escalonado_como_en_un_plano_real():
     """Columnas de a dos con distinto largo, siguiendo las curvas de nivel: 2 × 12, 2 × 16 y 4 × 25."""
     filas = {0: range(13, 25), 1: range(13, 25), 2: range(9, 25), 3: range(9, 25)}
     r = interpretar_dxf(_dxf(list(_bloque(0, 0, 8, 25, filas=filas))))
@@ -130,7 +130,7 @@ def test_bloque_escalonado_como_en_incubandina():
 
 
 def test_cada_bloque_se_cuenta_con_su_propio_giro():
-    """Ecuahielos tiene bloques girados entre 63,8° y 65°: contarlos con un solo giro los partía en pedazos."""
+    """Un plano real tiene bloques girados entre 63,8° y 65°: contarlos con un solo giro los partía en pedazos."""
     paneles = list(_bloque(0, 0, 18, 26, giro=64.0)) + list(_bloque(60, 0, 18, 26, giro=65.0))
     r = interpretar_dxf(_dxf(paneles))
     assert [(b.paneles_largo, b.paneles_ancho, b.repeticiones) for b in r.bloques] == [(18, 26, 2)]

@@ -1,7 +1,7 @@
 """
 Documentos de la proforma en Word y Excel (RF-07).
 
-Formato de la proforma de HEXtructure (CT519 y CT521A): logo, recuadros
+Formato de la proforma de HEXtructure (dos proformas reales): logo, recuadros
 del oferente y del cliente, franja con potencia, paneles, plazo y
 garantía, materiales con los códigos y descripciones de HEXtructure en el
 orden de esa proforma, resumen, notas con la distribución de bloques,
@@ -245,7 +245,7 @@ def test_material_fuera_del_orden_conocido_cae_al_final(db: Session) -> None:
 
 
 def test_codigos_y_descripciones_de_la_proforma_de_hextructure() -> None:
-    """En el documento salen VARL1/VARL2/HEX1_B, como en CT519, no los códigos internos."""
+    """En el documento salen VARL1/VARL2/HEX1_B, como en la proforma real, no los códigos internos."""
     var1650 = MaterialCotizado(material=Material(codigo="VAR1650", nombre="Varilla 1650", unidad="unidad"), cantidad=1)
     nuevo = MaterialCotizado(material=Material(codigo="ZZZ_NUEVO", nombre="Material nuevo", unidad="kg"), cantidad=1)
 
@@ -258,7 +258,7 @@ def test_codigos_y_descripciones_de_la_proforma_de_hextructure() -> None:
 
 @pytest.mark.parametrize("unidad, esperada", [("unidad", "u"), ("Unidades", "u"), ("kg", "kg"), ("m²", "m²")])
 def test_la_unidad_sale_del_material(unidad, esperada) -> None:
-    """La columna "Uni" lee la unidad configurada del material; "unidad" se abrevia como en CT519."""
+    """La columna "Uni" lee la unidad configurada del material; "unidad" se abrevia como en la proforma real."""
     material = MaterialCotizado(material=Material(codigo="X", nombre="X", unidad=unidad), cantidad=1)
     assert documentos._unidad(material) == esperada
 
@@ -481,7 +481,7 @@ def test_excel_sin_potencia_no_rompe_el_precio_por_wp(db: Session, datos_oferent
 
 
 def test_excel_total_sin_iva_suma_los_tramos_de_pago(db: Session, datos_oferente) -> None:
-    """Fila final de la tabla de pagos, como en CT519 y CT521A: suma de los tramos, también en fórmula."""
+    """Fila final de la tabla de pagos, como en las proformas reales: suma de los tramos, también en fórmula."""
     cotizacion = _cotizacion_con_materiales(db)
 
     hoja = load_workbook(io.BytesIO(documentos.generar_excel(cotizacion)), data_only=False).active
