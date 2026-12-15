@@ -19,12 +19,13 @@ import { useAuth } from "@/hooks/useAuth";
 import { mensajeDeError } from "@/services/api";
 import { marcarInstalada, obtenerValidacion } from "@/services/validacion";
 import { ETIQUETAS_ESTADO_ITEM, EstadoCotizacion, Permiso, type Validacion } from "@/types/api";
+import { formatoCantidad } from "@/utils/dinero";
 import { fechaHora } from "@/utils/fechas";
 
 const TARJETA = "rounded-xl border border-acero-200 bg-superficie p-5 print:break-inside-avoid";
 const TITULO_TARJETA = "text-xs font-semibold tracking-wider text-acero-400";
 
-const firmado = (n: number) => (n > 0 ? `+${n}` : String(n));
+const firmado = (n: number) => (n > 0 ? `+${formatoCantidad(n)}` : formatoCantidad(n));
 
 export function SeguimientoPage() {
   const { cotizacionId } = useParams();
@@ -176,9 +177,9 @@ export function SeguimientoPage() {
                     <span className="font-mono text-xs text-acero-500">{i.codigo}</span>
                     <span className="ml-2 text-acero-700">{i.nombre}</span>
                   </td>
-                  <td className="py-1.5 text-right text-acero-700">{i.cantidad_cotizada}</td>
-                  <td className="py-1.5 text-right text-acero-500">{i.conteo_ia ?? "—"}</td>
-                  <td className="py-1.5 text-right text-acero-800">{i.cantidad_despachada}</td>
+                  <td className="py-1.5 text-right text-acero-700">{formatoCantidad(i.cantidad_cotizada)}</td>
+                  <td className="py-1.5 text-right text-acero-500">{i.conteo_ia === null ? "—" : formatoCantidad(i.conteo_ia)}</td>
+                  <td className="py-1.5 text-right text-acero-800">{formatoCantidad(i.cantidad_despachada)}</td>
                   <td className={`py-1.5 text-right font-medium ${i.diferencia ? "text-amber-700" : "text-acero-400"}`}>
                     {firmado(i.diferencia)}
                   </td>
@@ -241,8 +242,8 @@ export function SeguimientoPage() {
                     <span className="ml-2 text-acero-700">{i.nombre}</span>
                     {i.observacion && <p className="text-xs text-amber-800">{i.observacion}</p>}
                   </td>
-                  <td className="py-1.5 text-right text-acero-700">{i.cantidad_esperada}</td>
-                  <td className="py-1.5 text-right text-acero-800">{i.cantidad_recibida ?? "—"}</td>
+                  <td className="py-1.5 text-right text-acero-700">{formatoCantidad(i.cantidad_esperada)}</td>
+                  <td className="py-1.5 text-right text-acero-800">{i.cantidad_recibida === null ? "—" : formatoCantidad(i.cantidad_recibida)}</td>
                   <td className={`py-1.5 text-right font-medium ${i.diferencia ? "text-amber-700" : "text-acero-400"}`}>
                     {i.diferencia === null ? "—" : firmado(i.diferencia)}
                   </td>
