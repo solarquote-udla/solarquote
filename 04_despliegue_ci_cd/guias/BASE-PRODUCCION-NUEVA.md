@@ -31,8 +31,12 @@ referencia.
 1. Copiar `scripts/datos_produccion.ejemplo.json` a
    `datos_produccion.json` (está en `.gitignore`, no se sube).
 2. Llenar con lo que mande Santiago todo lo que dice `COMPLETAR`: paneles
-   e inversores que usa HEXtructure, precio de cada material y los
-   usuarios (nombre, correo y perfil `gerente` o `produccion`). Con
+   e inversores que usa HEXtructure y los usuarios (nombre, correo y
+   perfil `gerente` o `produccion`). Los materiales ya traen los nombres y
+   precios de la proforma real de referencia (revisión de Joseph del
+   14/12): Santiago confirma que siguen vigentes. Así las pantallas ya no
+   dicen "Antena base" ni "Antena varilla", que vienen de la migración
+   inicial. Con
    `"desactivar_otros": true`, los paneles e inversores de referencia que
    no estén en el archivo quedan inactivos (no se borran).
 3. Revisar qué haría el script y luego aplicarlo:
@@ -61,6 +65,9 @@ base anterior se deja como respaldo, sin borrarla.
 ## Pendiente de Santiago
 
 - Catálogo de paneles e inversores que usa HEXtructure.
-- Precios vigentes de los materiales.
+- Que los precios del ejemplo (los de la proforma real de referencia)
+  siguen vigentes. Se asignaron por código en el orden de la migración
+  inicial: VAR1650 7,60; VAR1350 6,60; HEX_V18MM 2,50; SOP_A 4,75; SOP_V
+  4,75; SOP_V_E 3,40; ANT_B 2,20; ANT_VAR 3,40; CLAMP_F 1,05; CLAMP_I 1,05.
 - Usuarios reales: nombre, correo y perfil.
 - Razón social, RUC y datos de la proforma (SQ-199).
