@@ -83,12 +83,14 @@ Observaciones nuevas:
 
 | # | Pantalla | Observación | Severidad | Estado |
 |---|---|---|---|---|
-| 6 | Seguimiento, reportes de despacho y de recepción | Las cantidades salen sin separador de miles (1740, 3240, 1044), mientras que el detalle de la cotización ya muestra 1.740 | Baja | Corregida en la rama `fix/SQ-138-formato-seguimiento` |
-| 7 | Detalle de la cotización, totales | Dice "IVA (15.00%)", con punto decimal | Baja | Corregida en la rama `fix/SQ-138-formato-seguimiento` |
+| 6 | Seguimiento, reportes de despacho y de recepción | Las cantidades salen sin separador de miles (1740, 3240, 1044), mientras que el detalle de la cotización ya muestra 1.740 | Baja | Corregida en el PR #162 |
+| 7 | Detalle de la cotización, totales | Dice "IVA (15.00%)", con punto decimal | Baja | Corregida en el PR #162 |
 
-Las capturas de
-[`05_evidencias/capturas/sprint-07/e2e/`](../../05_evidencias/capturas/sprint-07/e2e/)
-son ahora las de esta corrida.
+Las capturas de esta corrida están en
+[`05_evidencias/capturas/sprint-07/e2e/`](../../05_evidencias/capturas/sprint-07/e2e/).
+Las de la corrida 1, con las observaciones antes de corregirlas, quedan en
+[`e2e/corrida-1/`](../../05_evidencias/capturas/sprint-07/e2e/corrida-1/)
+para comparar el antes y el después.
 
 ## Corrida 2: 13 de diciembre de 2026, producción (excepción)
 
@@ -156,7 +158,10 @@ por Wp en el de Ecuador ($ 0,0333). LOG sigue en despacho y recepción.
 | Recepción | Los 11 materiales marcados como recibidos, quién recibe y una foto de evidencia | Aprobado | 10-recepcion.png, 11-reporte-recepcion.png |
 | Seguimiento | La propuesta pasa por Cotizada, Despachada, Recibida e Instalada | Aprobado | 12-seguimiento-instalada.png |
 
-Las capturas de esta corrida se reemplazaron por las de la corrida 3.
+Capturas en
+[`05_evidencias/capturas/sprint-07/e2e/corrida-1/`](../../05_evidencias/capturas/sprint-07/e2e/corrida-1/).
+Son de una repetición en el mismo ambiente, con los nombres del cliente ya
+anonimizados: 2 de 2 aprobadas, 15,5 s.
 
 ### Observaciones
 
