@@ -29,17 +29,20 @@ eso es lo que define este procedimiento.
 
 ### 1. UptimeRobot (monitor externo, gratuito)
 
-Un monitor HTTP(S) contra cada endpoint. API y servicios internos, cada 5
-minutos. Base de datos, cada 30 a 60 minutos: Neon apaga la base después
-de 5 minutos sin consultas, y un chequeo cada 5 minutos la mantenía
-encendida todo el día hasta gastar la cuota mensual del plan gratuito (ver
-el [informe de disponibilidad](../reportes/disponibilidad-rnf-06.md)).
+Un monitor HTTP(S) cada 5 minutos contra:
 
 | Monitor | URL | Qué confirma |
 |---|---|---|
 | Backend — API | `GET /health` del backend, dominio público | La API responde |
 | Backend — base de datos | `GET /health/db` del backend, dominio público | La conexión a Neon funciona |
 | Backend — calc-service e ia-service | `GET /health/servicios` del backend, dominio público | Ver sección 2 |
+
+El monitor de `/health/db` consulta la base cada 5 minutos y Neon la apaga
+recién a los 5 minutos sin uso, así que la base queda encendida todo el
+día. En el plan gratuito de Neon eso agotó la cuota del mes y tumbó la base
+en noviembre (ver el [informe de disponibilidad](../reportes/disponibilidad-rnf-06.md)).
+Desde el 14 de diciembre la base está en un plan de pago por uso, sin una
+cuota fija al mes.
 
 Los tres endpoints aceptan `GET` y `HEAD`: el plan gratuito de
 UptimeRobot consulta con `HEAD`, y FastAPI no lo agrega solo a las rutas
@@ -59,8 +62,8 @@ para que una revisión manual vea el detalle.
 
 **Configuración** (una cuenta free de [uptimerobot.com](https://uptimerobot.com)):
 
-1. Crear un monitor tipo "HTTP(s)" por cada URL de la tabla: 5 minutos
-   para API y servicios internos, 30 a 60 minutos para base de datos.
+1. Crear un monitor tipo "HTTP(s)" por cada URL de la tabla, intervalo de
+   5 minutos.
 2. Alertas por correo al equipo cuando un monitor caiga y cuando se
    recupere (de ahí sale la hora exacta de cada evento).
 3. El dashboard público de cada monitor (o un export) es lo que se

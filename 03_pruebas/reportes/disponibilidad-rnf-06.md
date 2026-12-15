@@ -41,14 +41,14 @@ Vista general de los tres monitores:
 | Fin | Lunes 30 de noviembre de 2026, 19:06 aprox. (inicio más la duración) |
 | Duración | 1 día, 21 horas, 56 minutos |
 | Respuesta de `/health/db` | 503 Service Unavailable |
-| Causa | Sin confirmar (ver abajo) |
+| Causa | Cuota del plan gratuito de Neon agotada (ver abajo) |
 
 Durante esas horas `/health` siguió en 200, porque ese endpoint no toca la
 base. Para quien usara el sistema, en la práctica no funcionaba: sin base
 no hay inicio de sesión ni datos. Por eso el monitor de la API solo no
 basta para decir que el sistema está disponible.
 
-**Causa probable: el propio monitor gastó la cuota de Neon.** La base
+**Causa: el propio monitor gastó la cuota de Neon.** La base
 está en el plan gratuito de Neon, que da 100 horas de cómputo (CU-hours)
 por proyecto al mes. Con el tamaño mínimo de 0,25 CU eso alcanza para unas
 400 horas de base encendida. Neon apaga la base sola después de 5 minutos
@@ -64,10 +64,18 @@ a las 00:06 UTC, cuando Neon reinicia la cuota, sin que hubiera ningún
 despliegue en ese momento (el último commit en develop antes de eso es del
 30 de noviembre a las 09:32).
 
-Lo encontró Joseph el 14 de diciembre. Todavía falta verlo en la consola de
-Neon, que no muestra el uso de noviembre. Si nada cambia, en diciembre la
-cuota se acabaría entre el 17 y el 19 de diciembre, y la base no volvería
-hasta el 1 de enero, en plena preparación de la entrega.
+**Confirmado el 14 de diciembre.** La consola de Neon mostró que en
+diciembre ya se llevaban 86 de las 100 CU-hours del plan gratuito, con el
+monitor consultando cada 5 minutos. A ese ritmo la base se iba a apagar
+hacia el 16 de diciembre, igual que en noviembre.
+
+**Qué se hizo.** El mismo 14 de diciembre Neon pasó al plan Launch, que
+cobra por uso en lugar de tener una cuota fija al mes. El cómputo quedó
+fijo en 0,25 CU, sin autoescalado, con el apagado a los 5 minutos sin uso
+y alertas de gasto por correo. El monitor de Base de datos sigue cada 5
+minutos para que el corte final de RNF-06 se mida igual que este. Mientras
+se hacía el cambio el monitor estuvo pausado un rato, así que el 14 de
+diciembre aparece un hueco en su historial: es una pausa, no una caída.
 
 ## Lectura frente a RNF-06
 
@@ -110,21 +118,14 @@ La API y los servicios internos sí cumplen las dos metas en el período.
 
 ## Qué hacer
 
-1. Subir el intervalo del monitor de Base de datos a 30 o 60 minutos, para
-   que Neon pueda apagar la base entre chequeos. Los monitores de API y
-   Servicios internos se quedan en 5 minutos porque no tocan la base
-   (Joseph, 14/12).
-2. Revisar en la consola de Neon cuánto se lleva gastado en diciembre. Si
-   ya está muy arriba, pausar el monitor de Base de datos hasta después de
-   la entrega o pasar Neon a un plan pagado (Joseph).
-3. Tener esto en cuenta al crear la base de producción limpia (SQ-198): la
-   cuota es por proyecto, y las pruebas de extremo a extremo contra
-   producción también la gastan.
-4. Agregar a Esteban a las alertas de UptimeRobot, para que una caída no
+1. Agregar a Esteban a las alertas de UptimeRobot, para que una caída no
    dependa de que una sola persona vea el correo.
-5. Prueba controlada de recuperación: reiniciar el backend desde Railway
+2. Prueba controlada de recuperación: reiniciar el backend desde Railway
    en un horario sin uso, consultar `/health/db` cada 10 segundos hasta
    que vuelva a responder 200 y anotar el tiempo. Se hace con la
    aprobación de los dos, porque toca producción.
-6. Repetir el corte antes de la entrega final, ya con la base nueva, y
-   actualizar este informe y las cifras del documento.
+3. Al crear la base de producción limpia (SQ-198), dejarla en el mismo plan
+   y con la misma configuración de cómputo.
+4. Repetir el corte antes de la entrega final, ya con la base nueva, y
+   actualizar este informe y las cifras del documento. En ese corte, no
+   contar el hueco del 14 de diciembre como caída.
