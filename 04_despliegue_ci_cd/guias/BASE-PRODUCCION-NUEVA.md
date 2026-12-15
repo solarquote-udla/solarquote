@@ -39,7 +39,11 @@ referencia.
    inicial. Con
    `"desactivar_otros": true`, los paneles e inversores de referencia que
    no estén en el archivo quedan inactivos (no se borran).
-3. Revisar qué haría el script y luego aplicarlo:
+3. Antes de correrlo, confirmar con la ficha técnica o con Lenin los datos
+   eléctricos de cada equipo. Los del ejemplo todavía no están revisados:
+   Trina 720 Wp (Voc 49,4 V, Vmp 41,3 V) y Huawei SUN2000-330KTL-H1
+   (6 MPPT, 4 strings por MPPT, 500 a 1500 V).
+4. Revisar qué haría el script y luego aplicarlo:
 
 ```bash
 DATABASE_URL='<cadena de la base nueva>' python -m scripts.cargar_datos_produccion datos_produccion.json
@@ -47,8 +51,9 @@ DATABASE_URL='<cadena de la base nueva>' python -m scripts.cargar_datos_producci
 ```
 
 El script muestra la contraseña temporal de cada usuario nuevo una sola
-vez. Se entrega a cada persona por un canal privado y la cambian en el
-primer acceso. Correrlo otra vez no duplica nada.
+vez. Se entrega a cada persona en privado (mensaje directo, nunca en un
+grupo, en Jira ni en el repositorio) y la cambian en el primer acceso.
+Correrlo otra vez no duplica nada.
 
 ## 4. Datos de la empresa para la proforma
 
@@ -64,7 +69,8 @@ base anterior se deja como respaldo, sin borrarla.
 
 ## Pendiente de Santiago
 
-- Catálogo de paneles e inversores que usa HEXtructure.
+- Catálogo de paneles e inversores que usa HEXtructure, con los datos
+  eléctricos confirmados (ficha técnica o Lenin).
 - Que los precios del ejemplo (los de la proforma real de referencia)
   siguen vigentes. Se asignaron por código en el orden de la migración
   inicial: VAR1650 7,60; VAR1350 6,60; HEX_V18MM 2,50; SOP_A 4,75; SOP_V
