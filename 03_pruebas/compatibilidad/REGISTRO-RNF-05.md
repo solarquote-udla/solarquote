@@ -32,10 +32,13 @@ Versiones de los navegadores:
 | 5. Validación de materiales (RF-14 a RF-16) | ✅ | ✅ | ✅ | ⚠️ | Despacho y recepción registrados; la propuesta pasa a Despachada y Recibida. Se registró sin foto, así que no se ejercitó el conteo por IA (queda para SQ-201, con fotos reales) |
 
 **Celular.** La aplicación funciona, pero las pantallas se ven
-apretadas y algunos elementos no se alcanzan a ver. SolarQuote está
-pensado para usarse en computador: el diseño de layouts, la
-confirmación de bocetos y las tablas de materiales necesitan una
-pantalla de escritorio. El uso en celular queda fuera del alcance.
+apretadas y algunos elementos no se alcanzan a ver. El diseño de
+layouts, la confirmación de bocetos y las tablas de materiales están
+pensados para computador. El despacho y la recepción (RF-14 y RF-15) son
+otra cosa: el Personal de Producción los registra en planta y en
+terreno, y ahí lo normal es el celular. Esas dos pantallas sí tienen que
+funcionar bien en el navegador del celular, y en esta revisión no se
+miraron por separado.
 
 **Safari.** No se probó: el equipo no tiene un Mac ni un iPhone a mano. El
 celular se usó en su lugar, como prevé la checklist.
@@ -45,7 +48,12 @@ celular se usó en su lugar, como prevé la checklist.
 RNF-05 **cumple en Chrome, Firefox y Edge de escritorio**: los cinco
 flujos se completaron igual en los tres.
 
-Queda pendiente probar **Safari en un Mac**, por ejemplo en un equipo de
-la UDLA o de un compañero, con el mismo recorrido. En celular la
-aplicación funciona con limitaciones de espacio y no es un caso de uso
-del sistema.
+Queda pendiente:
+
+- Probar **Safari en un Mac**, por ejemplo en un equipo de la UDLA o de
+  un compañero, con el mismo recorrido.
+- Recorrer en el **celular** el flujo 5 (despacho con foto y recepción
+  con su checklist), que es el que el Personal de Producción hace fuera
+  de la oficina. Si algo no se alcanza a ver o no se puede tocar, se
+  registra aquí como defecto. Qué pasa cuando no hay señal en terreno no
+  se decide en este registro.
