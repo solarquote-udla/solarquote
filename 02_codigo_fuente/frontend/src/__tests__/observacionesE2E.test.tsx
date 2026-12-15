@@ -31,7 +31,7 @@ describe("Plano de Envasur", () => {
     const terreno: [number, number][] = [[0, 0], [29, -26], [122, 100], [92, 122]];
     render(<VistaLayout terreno={terreno} caminos={[]} bloques={[]} orientacionNorte={0} />);
     const dibujo = screen.getByRole("img", { name: "Plano del layout solar" });
-    const leyenda = screen.getByText("No compacto").closest("div") as HTMLElement;
+    const leyenda = screen.getByText("Bloque").closest("div") as HTMLElement;
     expect(dibujo.parentElement?.contains(leyenda)).toBe(false);
     expect(leyenda.className).not.toContain("absolute");
   });
