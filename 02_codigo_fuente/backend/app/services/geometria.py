@@ -30,8 +30,8 @@ TOLERANCIA_AREA = 0.01
 # Mínimo de vértices para que una figura cerrada encierre superficie.
 MIN_VERTICES = 3
 
-# Cota práctica de tamaño: la finca más grande de referencia (Envasur)
-# tiene 0,59 ha; Ecuahielos, unas pocas. 100 ha ya es muchísimo más que
+# Cota práctica de tamaño: la finca del caso de referencia tiene 0,59 ha
+# y las de los otros planos reales, unas pocas. 100 ha ya es muchísimo más que
 # cualquier proyecto real. Sin este tope, un cuadrado de 40 × 40 km
 # (centrado en el origen, así que cada coordenada por separado sigue
 # dentro de rangos razonables) pasaba la validación igual y el Paso 3

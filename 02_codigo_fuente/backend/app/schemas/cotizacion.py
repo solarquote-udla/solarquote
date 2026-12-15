@@ -114,7 +114,7 @@ class CondicionesProforma(BaseModel):
         min_length=1,
         description=(
             "Tramos de la forma de pago (nombre y porcentaje), deben sumar 100. Las proformas reales "
-            "varían: CT519 es Anticipo 40 / Entrega 60; CT521A es Anticipo 30 / tres entregas de 25/25/20."
+            "varían: unas usan Anticipo 40 / Entrega 60 y otras Anticipo 30 / tres entregas de 25/25/20."
         ),
     )
 
@@ -176,7 +176,7 @@ class MaterialCotizadoCantidadEditar(BaseModel):
     """
     Corrige la cantidad de un material que ya está en la cotización (de la
     fórmula o agregado a mano), por ejemplo SOP_V_E en 349 en vez de los 348 que
-    dio la fórmula, por el redondeo real del empaque (caso Envasur). No
+    dio la fórmula, por el redondeo real del empaque (caso de referencia). No
     cambia `cantidad_calculada`: esa sigue siendo la de la fórmula, para
     poder mostrar "349 (fórmula: 348)".
     """

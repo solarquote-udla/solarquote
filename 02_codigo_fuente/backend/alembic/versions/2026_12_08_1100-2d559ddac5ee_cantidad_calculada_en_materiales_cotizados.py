@@ -3,7 +3,7 @@
 Segundo paso de "editar la cotización emitida" (pedido de Joseph, 8 de
 diciembre): poder corregir la cantidad de un material ya puesto (ej.
 SOP_V_E en 349 en vez de los 348 que dio la fórmula, caso real de la
-proforma de Envasur) y quitar uno agregado a mano por error.
+proforma del caso de referencia) y quitar uno agregado a mano por error.
 
 `cantidad_calculada` guarda la cantidad original de la fórmula (o del
 cargo fijo, como LOG) aparte de `cantidad`, para poder seguir mostrando

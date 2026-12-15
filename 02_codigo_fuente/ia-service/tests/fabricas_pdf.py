@@ -70,7 +70,7 @@ def pagina_girada(
     su esquina. Las coordenadas van redondeadas a dos decimales, como en el
     PDF que exporta AutoCAD. Con `paso`, cada vértice se redondea a un
     múltiplo de ese valor y con `veces` cada panel se dibuja varias veces,
-    como en el plano real de Envasur (paso 0,12 y cada panel dos veces).
+    como en el plano del caso de referencia (paso 0,12 y cada panel dos veces).
     """
     trazos = ["0.58 0.58 0.6 RG 0.72 w\n", "1 0 0 RG 50 50 700 1000 re S 0.58 0.58 0.6 RG\n"]
     for x0, y0, L, A, grados in bloques:
