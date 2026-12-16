@@ -1,7 +1,7 @@
 """
 Endpoints de la validación de materiales (RF-14, RF-15 y RF-16).
 
-  GET  /api/validacion/despachos/pendientes          → por despachar (y despachadas recientes)
+  GET  /api/validacion/despachos/pendientes          → por despachar y despachadas (pide buscar o fechas)
   GET  /api/validacion/recepciones/pendientes        → por recibir (y recibidas recientes)
   GET  /api/validacion/cotizaciones/{id}             → materiales, despacho, recepción y línea de tiempo
   POST /api/validacion/cotizaciones/{id}/conteo      → la IA cuenta las varillas de una foto
@@ -9,6 +9,7 @@ Endpoints de la validación de materiales (RF-14, RF-15 y RF-16).
   POST /api/validacion/cotizaciones/{id}/recepcion   → confirmar la recepción (multipart)
   POST /api/validacion/cotizaciones/{id}/instalacion → marcar la propuesta como instalada
   GET  /api/validacion/cotizaciones/{id}/fotos/{foto_id} → la foto original
+  GET  /api/validacion/personal                      → usuarios activos, para fabricó/soldó/contó
 
 Opciones de menú "Despacho en planta" (permiso despacho) y "Recepción en
 terreno" (permiso recepcion). El seguimiento también lo consulta quien
@@ -18,6 +19,7 @@ El despacho y la recepción llegan como multipart: el campo `datos` lleva
 el JSON y `fotos` los archivos, en el mismo orden que `datos.fotos`.
 """
 
+from datetime import date
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
@@ -34,6 +36,7 @@ from app.schemas.validacion import (
     ConteoVarillasLeer,
     CotizacionAValidarLeer,
     DespachoCrear,
+    PersonaLeer,
     RecepcionCrear,
     ValidacionLeer,
 )
@@ -83,15 +86,33 @@ def _leer_fotos(fotos: list[UploadFile]) -> list[servicio.Foto]:
 
 
 @router.get("/despachos/pendientes", response_model=list[CotizacionAValidarLeer], dependencies=[Depends(puede_despachar)])
-def por_despachar(buscar: str | None = Query(default=None, max_length=100), db: Session = Depends(get_db)):
-    """Cotizadas (por despachar) y despachadas (para consultar su reporte)."""
-    return servicio.listar(db, [EstadoCotizacion.COTIZADA, EstadoCotizacion.DESPACHADA], buscar)
+def por_despachar(
+    buscar: str | None = Query(default=None, max_length=100),
+    desde: date | None = Query(default=None, description="Emitidas desde este día (hora de Ecuador)"),
+    hasta: date | None = Query(default=None, description="Emitidas hasta este día, incluido"),
+    db: Session = Depends(get_db),
+):
+    """
+    Cotizadas (por despachar) y despachadas (para consultar su reporte).
+    Lista vacía hasta que se busque una cotización o se elijan fechas.
+    """
+    if desde and hasta and desde > hasta:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "La fecha inicial es posterior a la final.")
+    return servicio.listar(
+        db, [EstadoCotizacion.COTIZADA, EstadoCotizacion.DESPACHADA], buscar, desde, hasta, exigir_filtro=True
+    )
 
 
 @router.get("/recepciones/pendientes", response_model=list[CotizacionAValidarLeer], dependencies=[Depends(puede_recibir)])
 def por_recibir(buscar: str | None = Query(default=None, max_length=100), db: Session = Depends(get_db)):
     """Despachadas (por recibir) y recibidas (para consultar su reporte o marcarlas instaladas)."""
     return servicio.listar(db, [EstadoCotizacion.DESPACHADA, EstadoCotizacion.RECIBIDA], buscar)
+
+
+@router.get("/personal", response_model=list[PersonaLeer], dependencies=[Depends(puede_despachar)])
+def personal(db: Session = Depends(get_db)) -> list[PersonaLeer]:
+    """Usuarios activos, para elegir quién fabricó, soldó o contó el lote."""
+    return servicio.listar_personal(db)
 
 
 @router.get("/cotizaciones/{cotizacion_id}", response_model=ValidacionLeer, dependencies=[Depends(puede_consultar)])

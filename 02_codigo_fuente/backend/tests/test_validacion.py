@@ -21,6 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.fechas import ZONA_ECUADOR
 from app.core.permisos import Permiso
 from app.models.cotizacion import Cotizacion, EstadoCotizacion, MaterialCotizado
 from app.models.material import Material
@@ -40,7 +41,6 @@ TRAZABILIDAD = {
     "fabricado_por": "Carlos Pozo",
     "soldado_por": "Luis Andrade",
     "contado_por": "María Tapia",
-    "despachado_por": "Jorge Vela",
     "destino": "Hacienda San José, Cayambe",
 }
 
@@ -131,8 +131,69 @@ def test_despacho_sin_diferencias_pasa_a_despachada(api, db, h):
     assert all(i["cantidad_despachada"] == i["cantidad_cotizada"] and i["diferencia"] == 0 for i in d["items"])
     etapas = {e["estado"]: e for e in cuerpo["linea_tiempo"]}
     assert etapas["cotizada"]["alcanzado"] and etapas["cotizada"]["responsable"] == "Santiago Guagalango"
-    assert etapas["despachada"]["alcanzado"] and etapas["despachada"]["responsable"] == "Jorge Vela"
+    assert etapas["despachada"]["alcanzado"] and etapas["despachada"]["responsable"] == d["registrado_por"]
     assert not etapas["recibida"]["alcanzado"] and not etapas["instalada"]["alcanzado"]
+
+
+def test_despacho_lo_firma_el_usuario_conectado(api, db, h):
+    """Anita (16/12): quién despachó no se escribe, es quien está conectado; aunque el cliente mande otro nombre."""
+    c = _cotizacion(db)
+    datos = {**TRAZABILIDAD, "despachado_por": "Otra persona", "items": _items_despacho(db, c)}
+    d = _despacho(api, h, c.id, datos).json()["despacho"]
+    assert d["despachado_por"] == d["registrado_por"] != "Otra persona"
+
+
+def test_quien_conto_por_defecto_es_el_usuario_conectado(api, db, h):
+    c = _cotizacion(db)
+    sin_conteo = {k: v for k, v in TRAZABILIDAD.items() if k != "contado_por"}
+    d = _despacho(api, h, c.id, {**sin_conteo, "items": _items_despacho(db, c)}).json()["despacho"]
+    assert d["contado_por"] == d["registrado_por"]
+
+
+def test_destino_por_defecto_es_la_direccion_del_proyecto(api, db, h):
+    from app.models.cliente import Cliente, TipoIdentificacion
+    from app.models.proyecto import Proyecto
+
+    cliente = Cliente(
+        nombre="Agrícola San José",
+        tipo_identificacion=TipoIdentificacion.RUC,
+        identificacion="1710034065001",
+        direccion="Av. Natalia Jarrín, Cayambe",
+    )
+    db.add(cliente)
+    db.flush()
+    proyecto = Proyecto(
+        nombre="Hacienda", cliente_id=cliente.id, usuario_id=crear_usuario(db).id, ubicacion="Vía a Olmedo km 3, Cayambe"
+    )
+    db.add(proyecto)
+    db.flush()
+    c = _cotizacion(db)
+    c.proyecto_id = proyecto.id
+    db.flush()
+    sin_destino = {k: v for k, v in TRAZABILIDAD.items() if k != "destino"}
+
+    assert api.get(f"/api/validacion/cotizaciones/{c.id}", headers=h).json()["destino_sugerido"] == "Vía a Olmedo km 3, Cayambe"
+    d = _despacho(api, h, c.id, {**sin_destino, "items": _items_despacho(db, c)}).json()["despacho"]
+    assert d["destino"] == "Vía a Olmedo km 3, Cayambe"
+
+    otra = _cotizacion(db, numero="CT-903-2026")
+    proyecto_sin_direccion = Proyecto(nombre="Sin dirección", cliente_id=cliente.id, usuario_id=proyecto.usuario_id)
+    db.add(proyecto_sin_direccion)
+    db.flush()
+    otra.proyecto_id = proyecto_sin_direccion.id
+    db.flush()
+    db.expire(otra)
+    assert api.get(f"/api/validacion/cotizaciones/{otra.id}", headers=h).json()["destino_sugerido"] == "Av. Natalia Jarrín, Cayambe"
+
+
+def test_lista_de_personal_para_fabrico_soldo_y_conto(api, db, h):
+    activo = crear_usuario(db, nombre="Carlos Pozo")
+    crear_usuario(db, nombre="Inactivo Pérez", activo=False)
+    r = api.get("/api/validacion/personal", headers=h)
+    assert r.status_code == 200
+    nombres = [p["nombre"] for p in r.json()]
+    assert "Carlos Pozo" in nombres and "Inactivo Pérez" not in nombres
+    assert {"id": activo.id, "nombre": "Carlos Pozo"} in r.json()
 
 
 def test_diferencia_en_el_despacho_exige_justificacion(api, db, h):
@@ -178,7 +239,8 @@ def test_trazabilidad_obligatoria_y_cantidades_no_negativas(api, db, h):
     items = _items_despacho(db, c)
     assert _despacho(api, h, c.id, {**TRAZABILIDAD, "soldado_por": " ", "items": items}).status_code == 422
     sin_destino = {k: v for k, v in TRAZABILIDAD.items() if k != "destino"}
-    assert _despacho(api, h, c.id, {**sin_destino, "items": items}).status_code == 422
+    r = _despacho(api, h, c.id, {**sin_destino, "items": items})
+    assert r.status_code == 422 and "no tiene dirección" in r.json()["detail"], "sin proyecto no hay dirección que sugerir"
     items[0]["cantidad_despachada"] = -1
     assert _despacho(api, h, c.id, {**TRAZABILIDAD, "items": items}).status_code == 422
     assert _despacho(api, h, c.id, {**TRAZABILIDAD, "items": []}).status_code == 422
@@ -240,6 +302,47 @@ def test_fotos_invalidas_se_rechazan_sin_despachar(api, db, h):
     assert db.get(Cotizacion, c.id).estado == EstadoCotizacion.COTIZADA
 
 
+def test_la_misma_foto_dos_veces_en_un_despacho(api, db, h):
+    c = _cotizacion(db)
+    ids = _ids(db, c)
+    datos = {**TRAZABILIDAD, "items": _items_despacho(db, c), "fotos": [{"material_id": ids["VAR1650"]}] * 2}
+    r = _despacho(api, h, c.id, datos, [("a.png", PNG), ("b.png", PNG)])
+    assert r.status_code == 422 and r.json()["detail"] == "Subiste la misma foto dos veces (a.png y b.png)."
+    assert db.get(Cotizacion, c.id).estado == EstadoCotizacion.COTIZADA
+
+
+def test_foto_ya_usada_en_otro_despacho(api, db, h, monkeypatch):
+    """Anita (16/12): una foto vieja no prueba nada del lote de hoy."""
+    primera = _cotizacion(db, numero="CT-921-2026")
+    ids = _ids(db, primera)
+    datos = {**TRAZABILIDAD, "items": _items_despacho(db, primera), "fotos": [{"material_id": ids["VAR1650"]}]}
+    assert _despacho(api, h, primera.id, datos, [("lote.jpg", JPG)]).status_code == 201
+
+    segunda = _cotizacion(db, numero="CT-922-2026")
+    datos = {**TRAZABILIDAD, "items": _items_despacho(db, segunda), "fotos": [{"material_id": ids["VAR1650"]}]}
+    r = _despacho(api, h, segunda.id, datos, [("otra.jpg", JPG)])
+    assert r.status_code == 422
+    assert r.json()["detail"].startswith("otra.jpg: Esta foto ya se subió en el despacho de CT-921-2026 el ")
+    assert r.json()["detail"].endswith(". Toma una foto nueva.")
+
+    # El conteo con IA avisa antes, sin bloquear
+    monkeypatch.setattr(
+        "app.services.ia_service.httpx.post",
+        lambda *a, **k: httpx.Response(200, json={"cantidad": 1, "confianza": 0.5, "advertencias": []}),
+    )
+    conteo = api.post(f"/api/validacion/cotizaciones/{segunda.id}/conteo", headers=h, files={"foto": ("otra.jpg", JPG)})
+    assert "ya se subió en el despacho de CT-921-2026" in conteo.json()["foto_repetida"]
+
+
+def test_foto_de_recepcion_ya_usada(api, db, h):
+    c = _cotizacion(db)
+    ids = _ids(db, c)
+    datos = {**TRAZABILIDAD, "items": _items_despacho(db, c), "fotos": [{"material_id": ids["VAR1650"]}]}
+    assert _despacho(api, h, c.id, datos, [("lote.png", PNG)]).status_code == 201
+    r = _recepcion(api, h, c.id, {"recibido_por": "Ing. Pérez", "items": _checklist_ok(c)}, [("llegada.png", PNG)])
+    assert r.status_code == 422 and "ya se subió en el despacho" in r.json()["detail"]
+
+
 def test_foto_de_mas_de_10_mb(api, db, h):
     c = _cotizacion(db)
     datos = {**TRAZABILIDAD, "items": _items_despacho(db, c), "fotos": [{"material_id": _ids(db, c)["LOG"]}]}
@@ -261,7 +364,12 @@ def test_conteo_de_varillas_reenvia_la_foto_a_ia_service(api, db, h, monkeypatch
     monkeypatch.setattr("app.services.ia_service.httpx.post", falso_post)
     r = api.post(f"/api/validacion/cotizaciones/{c.id}/conteo", headers=h, files={"foto": ("lote.jpg", JPG, "image/jpeg")})
     assert r.status_code == 200, r.text
-    assert r.json() == {"cantidad": 348, "confianza": 0.8, "advertencias": ["Borde izquierdo con sombra."]}
+    assert r.json() == {
+        "cantidad": 348,
+        "confianza": 0.8,
+        "advertencias": ["Borde izquierdo con sombra."],
+        "foto_repetida": None,
+    }
     assert enviado["url"].endswith("/api/varillas/contar") and enviado["secreto"] == "secreto-de-prueba"
     assert enviado["contenido"] == JPG
     assert db.get(Cotizacion, c.id).estado == EstadoCotizacion.COTIZADA, "contar no despacha"
@@ -423,7 +531,13 @@ def test_listas_de_despacho_y_recepcion(api, db, h):
         _recepcion(api, h, c.id, {"recibido_por": "Ing. Pérez", "items": _checklist_ok(c)})
     api.post(f"/api/validacion/cotizaciones/{instalada.id}/instalacion", headers=h)
 
-    despacho = {f["numero_proforma"]: f for f in api.get("/api/validacion/despachos/pendientes", headers=h).json()}
+    # Sin buscar ni elegir fechas, el despacho no lista nada (Anita, 16/12)
+    assert api.get("/api/validacion/despachos/pendientes", headers=h).json() == []
+    hoy = datetime.now(timezone.utc).astimezone(ZONA_ECUADOR).date().isoformat()
+    despacho = {
+        f["numero_proforma"]: f
+        for f in api.get("/api/validacion/despachos/pendientes", headers=h, params={"desde": hoy, "hasta": hoy}).json()
+    }
     assert {"CT-911-2026", "CT-912-2026"} <= set(despacho) and not {"CT-913-2026", "CT-914-2026"} & set(despacho)
     assert despacho["CT-911-2026"]["fecha_despacho"] is None and despacho["CT-912-2026"]["fecha_despacho"]
 
@@ -434,6 +548,26 @@ def test_listas_de_despacho_y_recepcion(api, db, h):
     assert [f["numero_proforma"] for f in buscados] == ["CT-911-2026"]
     assert api.get("/api/validacion/despachos/pendientes", headers=h, params={"buscar": "100%_"}).json() == []
     assert por_despachar.id in {f["cotizacion_id"] for f in despacho.values()}
+
+
+def test_despacho_filtra_por_fechas_de_emision(api, db, h):
+    vieja = _cotizacion(db, numero="CT-931-2026")
+    vieja.created_at = datetime(2026, 11, 3, 15, tzinfo=timezone.utc)
+    nueva = _cotizacion(db, numero="CT-932-2026")
+    nueva.created_at = datetime(2026, 12, 10, 4, 30, tzinfo=timezone.utc)  # 9/12 en Ecuador
+    db.flush()
+
+    def numeros(**params):
+        r = api.get("/api/validacion/despachos/pendientes", headers=h, params=params)
+        assert r.status_code == 200, r.text
+        return {f["numero_proforma"] for f in r.json()} & {"CT-931-2026", "CT-932-2026"}
+
+    assert numeros(desde="2026-11-01", hasta="2026-11-30") == {"CT-931-2026"}
+    assert numeros(desde="2026-12-09", hasta="2026-12-09") == {"CT-932-2026"}
+    assert numeros(desde="2026-12-10") == set()
+    assert numeros(hasta="2026-12-31") == {"CT-931-2026", "CT-932-2026"}
+    r = api.get("/api/validacion/despachos/pendientes", headers=h, params={"desde": "2026-12-10", "hasta": "2026-12-01"})
+    assert r.status_code == 422
 
 
 # Permisos
