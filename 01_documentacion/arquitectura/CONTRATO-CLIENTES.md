@@ -36,7 +36,7 @@ respuesta sigue siendo un arreglo y conserva `id`, `nombre`,
 | `GET` | `/api/clientes/{id}` | `200` `ClienteLeer` | Detalle |
 | `POST` | `/api/clientes` | `201` `ClienteLeer` | Alta |
 | `PATCH` | `/api/clientes/{id}` | `200` `ClienteLeer` | Corrección parcial y reactivación |
-| `DELETE` | `/api/clientes/{id}` | `204` sin cuerpo | Baja lógica |
+| `DELETE` | `/api/clientes/{id}` | `204` sin cuerpo | Baja lógica; `409` si tiene proyectos o cotizaciones |
 
 ### `GET /api/clientes`
 
@@ -52,9 +52,12 @@ Orden: `nombre` ascendente.
 ### `DELETE /api/clientes/{id}`
 
 Pone `activo = false`. Es idempotente: dar de baja a un cliente ya dado de
-baja también responde `204`. Sus proyectos y cotizaciones no cambian. Desde
-ese momento no se le pueden crear proyectos nuevos (ya validado en
-`services/proyecto.py`).
+baja también responde `204`. Desde ese momento no se le pueden crear
+proyectos nuevos (ya validado en `services/proyecto.py`).
+
+Solo se da de baja a un cliente sin proyectos ni cotizaciones (revisión con
+la tutora del 16/12/2026). Si tiene alguno, responde `409` con un mensaje
+que dice cuántos tiene, y el cliente sigue activo por su historial.
 
 ### Reactivar
 
