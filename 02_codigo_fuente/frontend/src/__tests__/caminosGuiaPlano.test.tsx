@@ -33,8 +33,19 @@ describe("Plano: caminos guía", () => {
   it("sin caminos la leyenda solo muestra los bloques", () => {
     render(<VistaLayout terreno={TERRENO} caminos={[]} bloques={[]} orientacionNorte={0} />);
     expect(screen.getByText("Bloque")).toBeTruthy();
-    expect(screen.getByText("No compacto")).toBeTruthy();
     expect(screen.queryByText("Camino")).toBeNull();
     expect(screen.queryByText(/Inversor/)).toBeNull();
+  });
+
+  it("No compacto sale en la leyenda solo si algún bloque no lo es (revisión de Joseph del #164)", () => {
+    const bloque = (clave: number, en_proporcion: boolean) => ({
+      clave, tipo: "A", paneles_largo: 4, paneles_ancho: 12, en_proporcion,
+      vertices: [[clave * 10, 0], [clave * 10 + 9, 0], [clave * 10 + 9, 14], [clave * 10, 14]] as [number, number][],
+    });
+    const { rerender } = render(<VistaLayout terreno={TERRENO} caminos={[]} bloques={[bloque(0, true), bloque(1, true)]} orientacionNorte={0} />);
+    expect(screen.queryByText("No compacto")).toBeNull();
+
+    rerender(<VistaLayout terreno={TERRENO} caminos={[]} bloques={[bloque(0, true), bloque(1, false)]} orientacionNorte={0} />);
+    expect(screen.getByText("No compacto")).toBeTruthy();
   });
 });
