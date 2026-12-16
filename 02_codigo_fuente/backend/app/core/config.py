@@ -118,7 +118,7 @@ class Settings(BaseSettings):
     # después si cambian (los de la proforma real de referencia).
     PROFORMA_CONCEPTO: str = "Estructura de soporte reusable para la instalación en piso de módulos fotovoltaicos"
     PROFORMA_PLAZO_DIAS: int = Field(default=20, ge=1)
-    PROFORMA_VALIDEZ_DIAS: int = Field(default=90, ge=1)
+    PROFORMA_VALIDEZ_DIAS: int = Field(default=15, ge=1)
     PROFORMA_GARANTIA_ANIOS: int = Field(default=10, ge=1)
 
     # Logística, cuando la cotización no edita la suya (acuerdo con Santi,

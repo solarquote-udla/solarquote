@@ -102,13 +102,13 @@ def test_edita_plazo_validez_garantia(db: Session) -> None:
 
 @pytest.mark.parametrize(
     "campos",
-    [{"plazo_dias": 450}, {"validez_dias": 181}, {"garantia_anios": 26}, {"plazo_dias": -1}],
+    [{"plazo_dias": 450}, {"validez_dias": 31}, {"garantia_anios": 26}, {"plazo_dias": -1}],
 )
 def test_condiciones_fuera_de_rango_se_rechazan_al_editar(campos: dict) -> None:
     # Revisión del 9 de diciembre: se aceptaba un plazo de 450 días
     with pytest.raises(ValidationError):
         CotizacionCondicionesEditar(**campos)
-    CotizacionCondicionesEditar(plazo_dias=365, validez_dias=180, garantia_anios=25)
+    CotizacionCondicionesEditar(plazo_dias=365, validez_dias=30, garantia_anios=25)
 
 
 def test_un_campo_no_enviado_queda_igual(db: Session) -> None:
