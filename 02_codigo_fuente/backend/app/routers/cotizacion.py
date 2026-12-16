@@ -6,6 +6,7 @@ Endpoints de cotización.
   GET  /api/cotizaciones          → historial, con filtros y paginación (RF-10)
   GET  /api/cotizaciones/{id}     → detalle completo de una cotización (RF-10)
   POST /api/cotizaciones/{id}/enviar-correo → proforma en PDF al correo del cliente
+  POST /api/cotizaciones/{id}/enlace-whatsapp → enlace de descarga y mensaje para WhatsApp
 
 Crear exige poder cotizar (lo mismo que generar un layout o cargar un
 boceto); el historial exige el permiso del menú CÁLCULO > Historial, o
@@ -18,9 +19,10 @@ es la misma información, solo que en Word, Excel o PDF.
 from datetime import date
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import requiere_permiso
 from app.core.permisos import Permiso
@@ -33,6 +35,7 @@ from app.schemas.cotizacion import (
     CotizacionesPaginaLeer,
     CotizacionLeer,
     CotizacionResumenLeer,
+    EnlaceWhatsappLeer,
     EnvioCorreoProforma,
     ItemCotizacionLeer,
     MaterialCotizadoAgregar,
@@ -42,7 +45,7 @@ from app.schemas.cotizacion import (
     TramoPagoLeer,
 )
 from app.services import cotizacion as servicio
-from app.services import documentos, documentos_pdf, envio_proforma
+from app.services import documentos, documentos_pdf, enlace_proforma, envio_proforma
 from app.services.calc_service import CalcServiceError
 from app.services.correo import CorreoNoConfigurado, CorreoNoEnviado
 from app.services.cotizacion import (
@@ -368,3 +371,24 @@ def enviar_correo(
     except CorreoNoEnviado as error:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(error)) from error
     return _detalle(cotizacion)
+
+
+@router.post(
+    "/{cotizacion_id}/enlace-whatsapp", response_model=EnlaceWhatsappLeer, dependencies=[Depends(puede_ver_historial)]
+)
+def enlace_whatsapp(cotizacion_id: int, request: Request, db: Session = Depends(get_db)) -> EnlaceWhatsappLeer:
+    """
+    Enlace privado de descarga del PDF, el mensaje para el cliente y el
+    enlace de wa.me con ese mensaje. Marca la cotización como enviada.
+    Sirve también para reenviarla desde el historial. 404 si no existe,
+    409 si la proforma ya venció.
+    """
+    try:
+        envio = enlace_proforma.preparar_envio_whatsapp(
+            db, cotizacion_id, settings.BACKEND_URL_PUBLICA or str(request.base_url)
+        )
+    except CotizacionNoEncontrada as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except enlace_proforma.ProformaVencida as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    return EnlaceWhatsappLeer(**{**envio, "cotizacion": _detalle(envio["cotizacion"])})

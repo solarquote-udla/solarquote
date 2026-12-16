@@ -332,6 +332,18 @@ class EnvioCorreoProforma(BaseModel):
     mensaje: str | None = Field(default=None, max_length=5000)
 
 
+class EnlaceWhatsappLeer(BaseModel):
+    """Lo que la pantalla necesita para abrir WhatsApp con el mensaje listo."""
+
+    enlace: str
+    vence: datetime
+    mensaje: str
+    # Solo dígitos, con el código de país; null si no se reconoce el país.
+    telefono: str | None
+    whatsapp_url: str
+    cotizacion: CotizacionDetalleLeer
+
+
 class CotizacionesPaginaLeer(BaseModel):
     resultados: list[CotizacionResumenLeer]
     total: int
