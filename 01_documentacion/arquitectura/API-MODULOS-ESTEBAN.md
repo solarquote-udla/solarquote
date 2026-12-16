@@ -240,8 +240,8 @@ calcular (`calculo`), además de los datos ya persistidos:
   "numero_proforma": null,
   "estado": "cotizada",
   "cliente_id": 7,
-  "cliente_nombre": "Energy Control Cía. Ltda.",
-  "cliente_email": "compras@energycontrol.ec",
+  "cliente_nombre": "Cliente Ejemplo Cía. Ltda.",
+  "cliente_email": "compras@cliente-ejemplo.com",
   "cliente_telefono": "+593 99 123 4567",
   "proyecto_id": 15,
   "proyecto_nombre": "Planta Yaruquí",
@@ -284,7 +284,7 @@ Respuesta — `CotizacionesPaginaLeer`:
       "id": 42,
       "numero_proforma": "SQ-0042",
       "estado": "cotizada",
-      "cliente_nombre": "Energy Control Cía. Ltda.",
+      "cliente_nombre": "Cliente Ejemplo Cía. Ltda.",
       "proyecto_id": 15,
       "proyecto_nombre": "Planta Yaruquí",
       "total": "1863.00",
@@ -332,7 +332,7 @@ No se recalcula nada, igual que el detalle.
 | `GET` | `/api/cotizaciones/{id}/proforma.xlsx` | igual | `200`, hoja de cálculo Excel | Descargar la proforma en Excel |
 
 Formato institucional, calcado de la proforma real de HEXtructure
-(CT-129-2025, proyecto EMIHANA): encabezado con los datos del oferente
+de referencia: encabezado con los datos del oferente
 (razón social, RUC, teléfono, correo, dirección), el concepto, la
 potencia en kWp si la cotización la tiene, los datos del cliente (y del
 proyecto, si lo hay), la tabla de materiales en el orden de esa proforma
@@ -431,7 +431,7 @@ no un módulo nuevo.
     { "estado": "cotizada", "cantidad": 20 }
   ],
   "clientes_frecuentes": [
-    { "cliente_nombre": "Energy Control Cía. Ltda.", "cantidad": 6 }
+    { "cliente_nombre": "Cliente Ejemplo Cía. Ltda.", "cantidad": 6 }
   ],
   "materiales_mas_consumidos": [
     { "material_id": 12, "codigo": "HEX_V18MM", "nombre": "Varilla HEX 18mm", "cantidad": 980 }

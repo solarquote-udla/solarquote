@@ -1,0 +1,56 @@
+{
+  "paneles": [
+    {
+      "marca": "Trina Solar",
+      "modelo": "Vertex N TSM-NEG21C.20-720",
+      "potencia_wp": 720,
+      "largo_mm": 2384,
+      "ancho_mm": 1303,
+      "voc_v": 49.4,
+      "vmp_v": 41.3
+    },
+    {
+      "marca": "COMPLETAR",
+      "modelo": "COMPLETAR",
+      "potencia_wp": 0,
+      "largo_mm": 0,
+      "ancho_mm": 0,
+      "voc_v": 0,
+      "vmp_v": 0
+    }
+  ],
+  "inversores": [
+    {
+      "marca": "Huawei",
+      "modelo": "SUN2000-330KTL-H1",
+      "potencia_kw": 300,
+      "vmax_v": 1500,
+      "vmin_v": 500,
+      "mppts": 6,
+      "strings_por_mppt": 4
+    },
+    {
+      "marca": "COMPLETAR",
+      "modelo": "COMPLETAR",
+      "potencia_kw": 0
+    }
+  ],
+  "desactivar_otros": false,
+  "materiales": [
+    { "codigo": "VAR1650", "nombre": "Varilla corrugada con punta y cabeza roscada 18 mm × 1650 mm", "unidad": "unidad", "precio": "7.60" },
+    { "codigo": "VAR1350", "nombre": "Varilla corrugada con punta y cabeza roscada 18 mm × 1350 mm", "unidad": "unidad", "precio": "6.60" },
+    { "codigo": "HEX_V18MM", "nombre": "Base hexagonal 1\"", "unidad": "unidad", "precio": "2.50" },
+    { "codigo": "SOP_A", "nombre": "Soporte en A", "unidad": "unidad", "precio": "4.75" },
+    { "codigo": "SOP_V", "nombre": "Soporte en V intermedio", "unidad": "unidad", "precio": "4.75" },
+    { "codigo": "SOP_V_E", "nombre": "Soporte en V extremo", "unidad": "unidad", "precio": "3.40" },
+    { "codigo": "ANT_B", "nombre": "Base antiflexión 3/4\"", "unidad": "unidad", "precio": "2.20" },
+    { "codigo": "ANT_VAR", "nombre": "Varilla antiflexión 12 mm × 1200 mm", "unidad": "unidad", "precio": "3.40" },
+    { "codigo": "CLAMP_F", "nombre": "Clamp final", "unidad": "unidad", "precio": "1.05" },
+    { "codigo": "CLAMP_I", "nombre": "Clamp intermedio", "unidad": "unidad", "precio": "1.05" },
+    { "codigo": "LOG", "nombre": "Logística", "unidad": "unidad", "precio": "0.00" }
+  ],
+  "usuarios": [
+    { "nombre": "COMPLETAR", "email": "gerencia@COMPLETAR.com", "perfil": "gerente" },
+    { "nombre": "COMPLETAR", "email": "planta@COMPLETAR.com", "perfil": "produccion" }
+  ]
+}

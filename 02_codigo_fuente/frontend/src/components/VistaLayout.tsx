@@ -17,7 +17,7 @@
  * lejos de 3 × L) llevan además un borde ámbar punteado. Los caminos solo
  * aparecen en proyectos que los tenían antes de la revisión.
  *
- * La leyenda va debajo del dibujo y no encima: en Envasur tapaba el
+ * La leyenda va debajo del dibujo y no encima: en el caso de referencia tapaba el
  * bloque de abajo (pruebas E2E del 13 de diciembre).
  */
 

@@ -11,7 +11,7 @@
  *     casi rectas se enderezan a 90°.
  *   - Un rectángulo de ancho por largo, cuando todavía no hay contorno.
  *   - Coordenadas de un plano topográfico, en metros desde la primera
- *     esquina (x al este, y al norte), como el de Envasur.
+ *     esquina (x al este, y al norte), como el del caso de referencia.
  * Con el contorno definido se corrigen sus lados. El plano solo muestra el
  * contorno con sus medidas. El norte está siempre arriba (0°).
  *
@@ -677,7 +677,7 @@ export function TerrenoPage() {
                     className={CAMPO}
                     value={datos.ubicacion}
                     maxLength={255}
-                    placeholder="Ej. Ibarra, Imbabura o -1.0657, -80.6528"
+                    placeholder="Ej. Ibarra, Imbabura o 0.3517, -78.1223"
                     onChange={(e) => setDatos((d) => ({ ...d, ubicacion: e.target.value }))}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {

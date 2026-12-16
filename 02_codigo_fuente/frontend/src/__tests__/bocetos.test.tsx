@@ -108,7 +108,7 @@ describe("Cargar boceto", () => {
     await abrirCarga();
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     expect(input.accept).toContain(".dwg");
-    elegirArchivo(archivo("IMPLANTACION INCUBANDINA.dwg"));
+    elegirArchivo(archivo("IMPLANTACION PLANTA.dwg"));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText(/se cuentan los paneles dibujados, sin IA/)).toBeTruthy();
   });

@@ -5,6 +5,10 @@ de recuperación ante fallos no mayor a 5 minutos. Este documento define
 cómo se mide, con qué señales, cada cuánto se revisa y dónde queda el
 registro.
 
+**Horario laboral.** Para este requisito es de lunes a viernes, de 08:00 a
+17:00, hora de Ecuador. Es el que se usa para pasar el porcentaje de
+UptimeRobot, que mide las 24 horas, a la meta del 99 %.
+
 ## Por qué no basta con Railway
 
 El `railway.json` de cada servicio configura `healthcheckPath: "/health"`
@@ -32,6 +36,13 @@ Un monitor HTTP(S) cada 5 minutos contra:
 | Backend — API | `GET /health` del backend, dominio público | La API responde |
 | Backend — base de datos | `GET /health/db` del backend, dominio público | La conexión a Neon funciona |
 | Backend — calc-service e ia-service | `GET /health/servicios` del backend, dominio público | Ver sección 2 |
+
+El monitor de `/health/db` consulta la base cada 5 minutos y Neon la apaga
+recién a los 5 minutos sin uso, así que la base queda encendida todo el
+día. En el plan gratuito de Neon eso agotó la cuota del mes y tumbó la base
+en noviembre (ver el [informe de disponibilidad](../reportes/disponibilidad-rnf-06.md)).
+Desde el 14 de diciembre la base está en un plan de pago por uso, sin una
+cuota fija al mes.
 
 Los tres endpoints aceptan `GET` y `HEAD`: el plan gratuito de
 UptimeRobot consulta con `HEAD`, y FastAPI no lo agrega solo a las rutas

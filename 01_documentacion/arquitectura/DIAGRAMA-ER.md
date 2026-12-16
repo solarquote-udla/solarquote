@@ -4,10 +4,24 @@
 `alembic upgrade head`), no una propuesta.
 
 Reemplaza el diagrama ASCII informal que había al final de
-[MODELOS-COMPARTIDOS.md](MODELOS-COMPARTIDOS.md): este cubre las 25 tablas
-del sistema completo (Módulo 1 y 2 de Joseph + Cotización/Materiales/
-Inversores/Paneles/Clientes/Proforma de Esteban + Validación de
+[MODELOS-COMPARTIDOS.md](MODELOS-COMPARTIDOS.md): este cubre las 26 tablas
+(corte del 14 de diciembre de 2026) del sistema completo (Módulo 1 y 2 de
+Joseph + Cotización/Materiales/Inversores/Paneles/Clientes/Proforma de Esteban + Validación de
 materiales), no solo los modelos compartidos.
+
+Con `alembic upgrade head` sobre una base vacía salen 27 tablas: estas 26
+más `alembic_version`, que es de Alembic y no va en el diagrama. Las 26:
+`bloques_boceto`, `bloques_layout`, `bocetos`, `caminos`, `clientes`,
+`configuraciones_equipo`, `cotizaciones`, `despachos`, `fotos_validacion`,
+`inversores`, `inversores_equipo`, `items_cotizacion`, `items_despacho`,
+`items_recepcion`, `layouts`, `materiales`, `materiales_cotizados`,
+`paneles`, `perfil_permisos`, `perfiles`, `precios_material`, `proyectos`,
+`recepciones`, `terrenos`, `tramos_pago_cotizacion` y `usuarios`.
+
+`caminos` sigue en la base aunque la pantalla ya no la usa: el Paso 1
+guarda el terreno con `caminos: []` y los pasillos entre bloques los pone
+el layout. El endpoint `/caminos` y el dibujo de caminos en el plano
+siguen en el código.
 
 **El bloque `erDiagram` de abajo se genera, no se escribe a mano.**
 Un diagrama hecho a mano se desactualiza en silencio — llegó a decir 17
@@ -59,6 +73,7 @@ erDiagram
         int id PK
         int proyecto_id FK, UK
         int usuario_id FK
+        int panel_id FK "nullable"
         string nombre_archivo
         string formato
         int tamano_bytes
@@ -128,6 +143,7 @@ erDiagram
         int validez_dias "nullable"
         int garantia_anios "nullable"
         decimal precio_wp "nullable"
+        datetime enviada_at "nullable"
         string estado
         datetime instalada_at "nullable"
         int instalada_por_id FK "nullable"
@@ -257,6 +273,7 @@ erDiagram
         int cotizacion_id FK
         int material_id FK
         int cantidad
+        int cantidad_calculada "nullable"
         decimal precio_unitario
         datetime created_at
     }
@@ -373,6 +390,7 @@ erDiagram
     MATERIALES ||--o{ ITEMS_RECEPCION : material
     MATERIALES ||--o{ MATERIALES_COTIZADOS : material
     MATERIALES ||--o{ PRECIOS_MATERIAL : material
+    PANELES o|--o{ BOCETOS : panel
     PERFILES ||--o{ PERFIL_PERMISOS : perfil
     PERFILES ||--o{ USUARIOS : perfil
     PROYECTOS o|--o{ COTIZACIONES : proyecto
