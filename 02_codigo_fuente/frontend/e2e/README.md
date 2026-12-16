@@ -32,7 +32,8 @@ porque necesita fotos reales (SQ-196 y SQ-201) y la clave de Anthropic.
 El job `e2e` de `.github/workflows/ci.yml` las corre en cada PR y en cada
 push a develop y main. Levanta en el runner un PostgreSQL desechable, corre
 las migraciones, crea los dos usuarios con `scripts/crear_usuarios_e2e.py`
-(backend) y levanta calc-service, el backend y el frontend. El ia-service no
+(backend) y levanta calc-service, el backend y el frontend compilado
+(`npm run build` y `vite preview`, lo mismo que se publica). El ia-service no
 se levanta porque estas pruebas no usan la IA. El reporte y las capturas
 quedan como artefacto `e2e-resultados` de la corrida, por 14 días.
 

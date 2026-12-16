@@ -7,7 +7,10 @@ local. Lee los correos y claves de las mismas variables que Playwright:
     E2E_EMAIL, E2E_PASSWORD                         Gerente General
     E2E_PRODUCCION_EMAIL, E2E_PRODUCCION_PASSWORD   Personal de Producción (opcional)
 
-Si el usuario ya existe no lo toca. No corre con ENVIRONMENT=production.
+Si el usuario ya existe no lo toca. Solo corre contra una base en esta
+misma máquina (localhost), que es como la levantan el CI y el ambiente
+local, y nunca con ENVIRONMENT=production: así no quedan usuarios con clave
+conocida en Neon.
 
 Uso (desde la carpeta backend/, después de `alembic upgrade head`):
     python -m scripts.crear_usuarios_e2e
@@ -19,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from sqlalchemy.engine import make_url  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.core.config import settings  # noqa: E402
@@ -28,6 +32,18 @@ from app.core.security import hash_password  # noqa: E402
 from app.models.perfil import Perfil  # noqa: E402
 from app.models.usuario import Usuario  # noqa: E402
 from app.services.auth import obtener_usuario_por_email  # noqa: E402
+
+
+HOSTS_LOCALES = {"localhost", "127.0.0.1", "::1"}
+
+
+def motivo_para_no_correr(entorno: str, database_url: str) -> str | None:
+    if entorno == "production":
+        return "no se crean usuarios de prueba en producción."
+    host = make_url(database_url).host or ""
+    if host not in HOSTS_LOCALES:
+        return f"la base está en {host or 'un host desconocido'}; los usuarios de prueba solo se crean en una base local."
+    return None
 
 
 def usuarios_desde_entorno(entorno: dict[str, str]) -> list[tuple[str, str, str, str]]:
@@ -63,8 +79,9 @@ def crear_usuarios(db: Session, usuarios: list[tuple[str, str, str, str]]) -> li
 
 
 def main() -> int:
-    if settings.ENVIRONMENT == "production":
-        print("Error: no se crean usuarios de prueba en producción.")
+    motivo = motivo_para_no_correr(settings.ENVIRONMENT, settings.DATABASE_URL)
+    if motivo:
+        print(f"Error: {motivo}")
         return 1
     try:
         usuarios = usuarios_desde_entorno(dict(os.environ))

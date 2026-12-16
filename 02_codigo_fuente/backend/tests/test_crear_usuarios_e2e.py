@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.permisos import CLAVE_GERENTE_GENERAL, CLAVE_PERSONAL_PRODUCCION
 from app.core.security import verificar_password
 from app.models.usuario import Usuario
-from scripts.crear_usuarios_e2e import crear_usuarios, usuarios_desde_entorno
+from scripts.crear_usuarios_e2e import crear_usuarios, motivo_para_no_correr, usuarios_desde_entorno
 from tests.fabricas import crear_usuario, perfil_gerente, perfil_produccion
 
 ENTORNO = {
@@ -51,3 +51,23 @@ def test_no_toca_un_usuario_que_ya_existe(db: Session):
 def test_sin_el_perfil_avisa(db: Session):
     with pytest.raises(ValueError, match=CLAVE_PERSONAL_PRODUCCION):
         crear_usuarios(db, [(CLAVE_PERSONAL_PRODUCCION, "P", "p@example.com", "x")])
+
+
+@pytest.mark.parametrize("url", [
+    "postgresql://ci:ci@localhost:5432/solarquote_e2e",
+    "postgresql://ci:ci@127.0.0.1/solarquote_e2e",
+])
+def test_corre_con_una_base_local(url):
+    assert motivo_para_no_correr("development", url) is None
+
+
+@pytest.mark.parametrize("url", [
+    "postgresql://usuario:clave@ep-algo-123.us-east-2.aws.neon.tech/neondb?sslmode=require",
+    "postgresql://usuario:clave@db.ejemplo.com:5432/solarquote",
+])
+def test_no_corre_contra_una_base_remota(url):
+    assert "solo se crean en una base local" in motivo_para_no_correr("development", url)
+
+
+def test_no_corre_en_produccion_aunque_la_base_sea_local():
+    assert "producción" in motivo_para_no_correr("production", "postgresql://ci:ci@localhost/solarquote_e2e")

@@ -248,11 +248,17 @@ jobs:
           alembic upgrade head
           python -m scripts.crear_usuarios_e2e
 
+      # El frontend se compila y se sirve con vite preview, igual que lo que se
+      # publica; preview reenvía /api y /health al backend como el modo dev.
+      - name: Compilar el frontend
+        working-directory: 02_codigo_fuente/frontend
+        run: npm run build
+
       - name: Levantar calc-service, backend y frontend
         run: |
           (cd 02_codigo_fuente/calc-service && nohup uvicorn app.main:app --port 8002 > /tmp/calc.log 2>&1 &)
           (cd 02_codigo_fuente/backend && nohup uvicorn app.main:app --port 8000 > /tmp/backend.log 2>&1 &)
-          (cd 02_codigo_fuente/frontend && nohup npm run dev -- --port 5173 --strictPort > /tmp/frontend.log 2>&1 &)
+          (cd 02_codigo_fuente/frontend && nohup npx vite preview --port 5173 --strictPort > /tmp/frontend.log 2>&1 &)
           for url in http://localhost:8002/health http://localhost:8000/health http://localhost:5173/; do
             for i in $(seq 1 60); do curl -sf "$url" > /dev/null && break; sleep 1; done
             curl -sf "$url" > /dev/null || { echo "No respondió $url"; exit 1; }
