@@ -315,9 +315,9 @@ def registrar_despacho(
     if len(fotos) > MAXIMO_FOTOS:
         raise DatosNoValidos(f"Se admiten hasta {MAXIMO_FOTOS} fotos por despacho.")
     formatos = [validar_foto(f) for f in fotos]
-    _revisar_fotos_repetidas(db, fotos)
 
     cotizacion = _bloquear(db, cotizacion_id, EstadoCotizacion.COTIZADA, "registrar el despacho")
+    _revisar_fotos_repetidas(db, fotos)
     destino = datos.destino or destino_sugerido(cotizacion)
     if not destino:
         raise DatosNoValidos("El proyecto no tiene dirección: escribe a dónde va el material.")
@@ -379,9 +379,9 @@ def registrar_recepcion(
     if len(fotos) > MAXIMO_FOTOS:
         raise DatosNoValidos(f"Se admiten hasta {MAXIMO_FOTOS} fotos por recepción.")
     formatos = [validar_foto(f) for f in fotos]
-    _revisar_fotos_repetidas(db, fotos)
 
     cotizacion = _bloquear(db, cotizacion_id, EstadoCotizacion.DESPACHADA, "registrar la recepción")
+    _revisar_fotos_repetidas(db, fotos)
     despacho = db.scalar(select(Despacho).where(Despacho.cotizacion_id == cotizacion_id).options(selectinload(Despacho.items)))
     if despacho is None:  # el CHECK de estados lo impide; se cubre igual
         raise EstadoNoPermitido("La propuesta no tiene un despacho registrado.")
