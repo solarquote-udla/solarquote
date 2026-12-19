@@ -11,7 +11,7 @@ boceto); el historial exige el permiso del menú CÁLCULO > Historial, o
 GENERAR_LAYOUT (quien genera layouts retoma sus propios proyectos desde
 ahí), la misma regla que la ruta /historial del frontend. Los documentos
 de la proforma (RF-07) se descargan con el mismo permiso que el detalle:
-es la misma información, solo que en Word o Excel.
+es la misma información, solo que en Word, Excel o PDF.
 """
 
 from datetime import date
@@ -40,7 +40,7 @@ from app.schemas.cotizacion import (
     TramoPagoLeer,
 )
 from app.services import cotizacion as servicio
-from app.services import documentos
+from app.services import documentos, documentos_pdf
 from app.services.calc_service import CalcServiceError
 from app.services.cotizacion import (
     CotizacionNoEditable,
@@ -62,6 +62,7 @@ puede_ver_historial = requiere_permiso(Permiso.HISTORIAL, Permiso.GENERAR_LAYOUT
 TIPOS_MEDIO_PROFORMA = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "pdf": "application/pdf",
 }
 
 router = APIRouter(prefix="/api/cotizaciones", tags=["Cotización"])
@@ -214,6 +215,13 @@ def proforma_excel(cotizacion_id: int, db: Session = Depends(get_db)) -> Respons
     """Proforma en Excel: mismas cantidades que el Word, en hoja de cálculo."""
     cotizacion = _obtener_o_404(db, cotizacion_id)
     return _respuesta_proforma(cotizacion, "xlsx", documentos.generar_excel(cotizacion))
+
+
+@router.get("/{cotizacion_id}/proforma.pdf", dependencies=[Depends(puede_ver_historial)])
+def proforma_pdf(cotizacion_id: int, db: Session = Depends(get_db)) -> Response:
+    """Proforma en PDF: la misma hoja del Word, la que se envía al cliente por correo o WhatsApp."""
+    cotizacion = _obtener_o_404(db, cotizacion_id)
+    return _respuesta_proforma(cotizacion, "pdf", documentos_pdf.generar_pdf(cotizacion))
 
 
 # Edición mientras no se haya enviado
