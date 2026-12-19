@@ -19,7 +19,9 @@ from app.schemas.cotizacion import (
     MAXIMO_CANTIDAD_MATERIAL,
     CotizacionCondicionesEditar,
     MaterialCotizadoAgregar,
+    PRECIO_UNITARIO_MAXIMO,
     MaterialCotizadoCantidadEditar,
+    MaterialCotizadoPrecioEditar,
     TramoPago,
 )
 from app.services.cotizacion import (
@@ -31,13 +33,18 @@ from app.services.cotizacion import (
     MaterialNoEstaEnCotizacion,
     MaterialSinPrecioVigente,
     MaterialYaAgregado,
+    PrecioLogisticaEnCondiciones,
+    TotalFueraDeRango,
     agregar_material,
     editar_cantidad_material,
+    editar_precio_material,
     editar_condiciones,
     marcar_enviada,
     quitar_material,
 )
-from tests.fabricas import crear_usuario
+from app.core.permisos import Permiso
+from tests.fabricas import crear_usuario, perfil_personalizado
+from tests.test_varios_inversores import _cabecera, api  # noqa: F401
 
 AYER = datetime.now(timezone.utc) - timedelta(days=1)
 
@@ -102,13 +109,13 @@ def test_edita_plazo_validez_garantia(db: Session) -> None:
 
 @pytest.mark.parametrize(
     "campos",
-    [{"plazo_dias": 450}, {"validez_dias": 181}, {"garantia_anios": 26}, {"plazo_dias": -1}],
+    [{"plazo_dias": 450}, {"validez_dias": 31}, {"garantia_anios": 26}, {"plazo_dias": -1}],
 )
 def test_condiciones_fuera_de_rango_se_rechazan_al_editar(campos: dict) -> None:
     # Revisión del 9 de diciembre: se aceptaba un plazo de 450 días
     with pytest.raises(ValidationError):
         CotizacionCondicionesEditar(**campos)
-    CotizacionCondicionesEditar(plazo_dias=365, validez_dias=180, garantia_anios=25)
+    CotizacionCondicionesEditar(plazo_dias=365, validez_dias=30, garantia_anios=25)
 
 
 def test_un_campo_no_enviado_queda_igual(db: Session) -> None:
@@ -280,6 +287,145 @@ def test_no_se_puede_editar_cantidad_de_una_que_ya_avanzo(db: Session, preparar)
     db.commit()
     with pytest.raises(CotizacionNoEditable):
         editar_cantidad_material(db, cotizacion.id, var1650_id, MaterialCotizadoCantidadEditar(cantidad=1))
+
+
+# Editar precio unitario (revisión con Santi del 15 de diciembre)
+
+
+def _precio(valor: str) -> MaterialCotizadoPrecioEditar:
+    return MaterialCotizadoPrecioEditar(precio_unitario=Decimal(valor))
+
+
+def test_edita_el_precio_de_una_linea_y_recalcula(db: Session) -> None:
+    cotizacion = _cotizacion(db)  # VAR1650: 8 × 7.20; LOG: 35.00
+    var1650_id = cotizacion.materiales[0].material_id
+
+    editada = editar_precio_material(db, cotizacion.id, var1650_id, _precio("8.50"))
+
+    linea = next(m for m in editada.materiales if m.material_id == var1650_id)
+    assert linea.precio_unitario == Decimal("8.50")
+    assert linea.cantidad == 8
+    assert editada.subtotal == Decimal("103.00")  # 8×8.50 + 35.00
+    assert editada.iva_monto == Decimal("15.45")
+    assert editada.total == Decimal("118.45")
+
+
+def test_editar_precio_no_cambia_el_catalogo(db: Session) -> None:
+    cotizacion = _cotizacion(db)
+    var1650_id = cotizacion.materiales[0].material_id
+
+    editar_precio_material(db, cotizacion.id, var1650_id, _precio("9.99"))
+
+    vigente = db.query(PrecioMaterial).filter_by(material_id=var1650_id, vigente_hasta=None).one()
+    assert vigente.precio == Decimal("7.20")
+
+
+def test_editar_precio_recalcula_el_precio_por_wp(db: Session) -> None:
+    cotizacion = _cotizacion(db)
+    cotizacion.potencia_kwp = Decimal("1.00")
+    db.commit()
+    var1650_id = cotizacion.materiales[0].material_id
+
+    editada = editar_precio_material(db, cotizacion.id, var1650_id, _precio("10.00"))
+
+    assert editada.precio_wp == Decimal("0.1150")  # (8×10 + 35) / 1000 Wp
+
+
+def test_editar_precio_de_un_material_agregado_a_mano(db: Session) -> None:
+    cotizacion = _cotizacion(db)
+    extra = _material(db, "REPUESTO", Decimal("10.00"))
+    agregar_material(db, cotizacion.id, MaterialCotizadoAgregar(material_id=extra.id, cantidad=2))
+
+    editada = editar_precio_material(db, cotizacion.id, extra.id, _precio("12.25"))
+
+    assert editada.subtotal == Decimal("117.10")  # 57.60 + 35.00 + 2×12.25
+
+
+def test_el_precio_de_la_logistica_va_en_las_condiciones(db: Session) -> None:
+    cotizacion = _cotizacion(db)
+    log_id = next(m.material_id for m in cotizacion.materiales if m.material.codigo == "LOG")
+    with pytest.raises(PrecioLogisticaEnCondiciones):
+        editar_precio_material(db, cotizacion.id, log_id, _precio("50.00"))
+
+
+@pytest.mark.parametrize("valor", ["0", "-1", "7.255", str(PRECIO_UNITARIO_MAXIMO + 1)])
+def test_precio_no_valido_se_rechaza(valor: str) -> None:
+    with pytest.raises(ValidationError):
+        _precio(valor)
+
+
+def test_precio_en_el_limite_se_acepta() -> None:
+    assert _precio(str(PRECIO_UNITARIO_MAXIMO)).precio_unitario == PRECIO_UNITARIO_MAXIMO
+    assert _precio("0.01").precio_unitario == Decimal("0.01")
+
+
+def test_precio_que_deja_el_total_fuera_de_rango(db: Session) -> None:
+    cotizacion = _cotizacion(db)
+    var1650_id = cotizacion.materiales[0].material_id
+    editar_cantidad_material(
+        db, cotizacion.id, var1650_id, MaterialCotizadoCantidadEditar(cantidad=MAXIMO_CANTIDAD_MATERIAL)
+    )
+
+    with pytest.raises(TotalFueraDeRango):
+        editar_precio_material(db, cotizacion.id, var1650_id, _precio(str(PRECIO_UNITARIO_MAXIMO)))
+
+    linea = next(m for m in db.get(Cotizacion, cotizacion.id).materiales if m.material_id == var1650_id)
+    assert linea.precio_unitario == Decimal("7.20")
+
+
+def test_editar_precio_de_un_material_que_no_esta_en_la_cotizacion(db: Session) -> None:
+    cotizacion = _cotizacion(db)
+    otro = _material(db, "NO_PUESTO", Decimal("1.00"))
+    with pytest.raises(MaterialNoEstaEnCotizacion):
+        editar_precio_material(db, cotizacion.id, otro.id, _precio("1.00"))
+
+
+def test_editar_precio_cotizacion_inexistente(db: Session) -> None:
+    with pytest.raises(CotizacionNoEncontrada):
+        editar_precio_material(db, 999_999, 1, _precio("1.00"))
+
+
+@pytest.mark.parametrize(
+    "preparar",
+    [
+        lambda db, c: setattr(c, "estado", EstadoCotizacion.DESPACHADA),
+        lambda db, c: setattr(c, "enviada_at", datetime.now(timezone.utc)),
+    ],
+    ids=["despachada", "enviada"],
+)
+def test_no_se_puede_editar_precio_de_una_que_ya_avanzo(db: Session, preparar) -> None:
+    cotizacion = _cotizacion(db)
+    var1650_id = cotizacion.materiales[0].material_id
+    preparar(db, cotizacion)
+    db.commit()
+    with pytest.raises(CotizacionNoEditable):
+        editar_precio_material(db, cotizacion.id, var1650_id, _precio("1.00"))
+
+
+def test_endpoint_de_precio_traduce_cada_error(api, db: Session) -> None:  # noqa: F811
+    h = _cabecera(crear_usuario(db))
+    cotizacion = _cotizacion(db)
+    var1650_id = cotizacion.materiales[0].material_id
+    log_id = next(m.material_id for m in cotizacion.materiales if m.material.codigo == "LOG")
+    ruta = f"/api/cotizaciones/{cotizacion.id}/materiales"
+
+    r = api.patch(f"{ruta}/{var1650_id}/precio", headers=h, json={"precio_unitario": "8.50"})
+    assert r.status_code == 200, r.text
+    assert r.json()["total"] == "118.45"
+    linea = next(m for m in r.json()["materiales"] if m["material_id"] == var1650_id)
+    assert linea["precio_unitario"] == "8.50"
+
+    assert api.patch(f"{ruta}/{var1650_id}/precio", headers=h, json={"precio_unitario": "0"}).status_code == 422
+    assert api.patch(f"{ruta}/{var1650_id}/precio", headers=h, json={}).status_code == 422
+    assert api.patch(f"{ruta}/{log_id}/precio", headers=h, json={"precio_unitario": "50"}).status_code == 409
+    assert api.patch(f"{ruta}/999999/precio", headers=h, json={"precio_unitario": "1"}).status_code == 404
+    assert (
+        api.patch(f"/api/cotizaciones/999999/materiales/{var1650_id}/precio", headers=h, json={"precio_unitario": "1"})
+        .status_code
+        == 404
+    )
+    solo_historial = _cabecera(crear_usuario(db, perfil=perfil_personalizado(db, Permiso.HISTORIAL)))
+    assert api.patch(f"{ruta}/{var1650_id}/precio", headers=solo_historial, json={"precio_unitario": "1"}).status_code == 403
 
 
 # Quitar material

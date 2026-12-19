@@ -253,11 +253,21 @@ describe("Paso 2: varios inversores", () => {
     expect(await screen.findByText("No sirve para este panel. Se necesitan al menos 3 paneles.")).toBeTruthy();
   });
 
-  it("sin inversores con potencia no hay texto de ayuda, y antes de guardar se invita a guardar para ver los strings", async () => {
+  it("sin inversores con potencia no hay texto de ayuda, y antes de guardar se invita a guardar arriba del botón, dentro de Inversores", async () => {
     paso2();
     await screen.findByText("Panel solar");
     expect(screen.queryByText(/se revisa si los inversores alcanzan/)).toBeNull();
-    expect(screen.getByText("Guarda los datos para ver cuántos paneles se conectan en cada string del inversor.")).toBeTruthy();
+    const aviso = screen.getByText("Guarda los datos para ver cuántos paneles se conectan en cada string del inversor.");
+    const boton = screen.getByText("Guardar y calcular");
+    expect(aviso.closest("section")).toBe(boton.closest("section"));
+    expect(aviso.compareDocumentPosition(boton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("después de guardar, el aviso de los strings ya no aparece", async () => {
+    vi.mocked(equipo.obtenerEquipo).mockResolvedValueOnce(CONFIG(1) as never);
+    paso2();
+    await screen.findByLabelText("Inversor 1");
+    expect(screen.queryByText(/Guarda los datos para ver cuántos paneles/)).toBeNull();
   });
 
   it("los datos eléctricos van sin título ni ayuda: salen de la ficha del inversor", async () => {
