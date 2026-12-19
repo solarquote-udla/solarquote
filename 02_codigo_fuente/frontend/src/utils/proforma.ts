@@ -10,11 +10,9 @@ function numeroProforma(cotizacion: CotizacionDetalle): string {
   return cotizacion.numero_proforma ?? `#${cotizacion.id}`;
 }
 
-function mensajeEnvio(cotizacion: CotizacionDetalle): string {
-  return (
-    `Buen día, ${cotizacion.cliente_nombre}. Le envío la proforma ${numeroProforma(cotizacion)} de HEXtructure, ` +
-    "que va adjunta a este mensaje."
-  );
+/** Trato de usted, como lo escribe Santi (revisión del 15 de diciembre). */
+export function mensajeEnvio(cotizacion: CotizacionDetalle): string {
+  return `Estimado/a ${cotizacion.cliente_nombre}: adjunto la proforma ${numeroProforma(cotizacion)} solicitada.`;
 }
 
 /**
