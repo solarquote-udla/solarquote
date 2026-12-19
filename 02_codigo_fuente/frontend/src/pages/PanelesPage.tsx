@@ -245,16 +245,16 @@ export function PanelesPage() {
   const visibles = filtrarPaneles(paneles, buscar);
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <nav className="text-sm text-acero-500">
+    <div className="w-full">
+      <nav className="text-xs text-acero-500">
         <span>Configuración</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span className="text-acero-700">Paneles</span>
       </nav>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-acero-900">Paneles</h1>
+          <h1 className="text-lg font-semibold text-acero-900">Paneles</h1>
           <p className="mt-1 text-sm text-acero-500">Catálogo de referencia para el Paso 2 de cada proyecto</p>
         </div>
         <button
@@ -267,7 +267,7 @@ export function PanelesPage() {
             setFormNuevo(FORM_VACIO);
             setIntentoCrear(false);
           }}
-          className="rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600"
+          className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600"
         >
           {mostrarForm ? "Cancelar" : "+ Nuevo panel"}
         </button>
@@ -277,7 +277,7 @@ export function PanelesPage() {
         <div
           role={error ? "alert" : "status"}
           className={[
-            "mt-4 rounded-lg border px-4 py-3 text-sm",
+            "mt-4 rounded-md border px-3 py-2 text-sm",
             error ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-800",
           ].join(" ")}
         >
@@ -286,7 +286,7 @@ export function PanelesPage() {
       )}
 
       {mostrarForm && (
-        <div className="mt-4 rounded-xl border border-acero-200 bg-superficie p-5">
+        <div className="mt-4 rounded-md border border-acero-200 bg-superficie p-4">
           <CamposPanel form={formNuevo} errores={erroresNuevo} onChange={setFormNuevo} />
           <div className="mt-3 flex justify-end">
             <button
@@ -307,7 +307,7 @@ export function PanelesPage() {
         onChange={(e) => setBuscar(e.target.value)}
         placeholder="Buscar por marca, modelo o potencia"
         aria-label="Buscar paneles"
-        className="mt-4 w-full max-w-sm rounded-lg border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500"
+        className="mt-4 w-full max-w-sm rounded-md border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500"
       />
 
       <label className="mt-3 flex items-center gap-2 text-sm text-acero-600">
@@ -323,9 +323,9 @@ export function PanelesPage() {
         Mostrar paneles desactivados
       </label>
 
-      <div className="mt-2 overflow-hidden rounded-xl border border-acero-200 bg-superficie">
+      <div className="mt-2 overflow-hidden rounded-md border border-acero-200 bg-superficie">
         {cargando ? (
-          <p className="p-6 text-sm text-acero-500">Cargando paneles…</p>
+          <p className="p-4 text-sm text-acero-500">Cargando paneles…</p>
         ) : paneles.length === 0 ? (
           <p className="p-10 text-center text-sm text-acero-500">Todavía no hay paneles en el catálogo.</p>
         ) : visibles.length === 0 ? (
@@ -334,34 +334,34 @@ export function PanelesPage() {
           <table className="w-full text-sm">
             <thead className="bg-acero-50 text-left text-xs uppercase tracking-wide text-acero-500">
               <tr>
-                <th className="px-4 py-3 font-medium">Marca</th>
-                <th className="px-4 py-3 font-medium">Modelo</th>
-                <th className="px-4 py-3 text-right font-medium">Potencia</th>
-                <th className="px-4 py-3 text-right font-medium">Medidas</th>
-                <th className="px-4 py-3 font-medium">Estado</th>
-                <th className="px-4 py-3" />
+                <th className="px-3 py-2 font-medium">Marca</th>
+                <th className="px-3 py-2 font-medium">Modelo</th>
+                <th className="px-3 py-2 text-right font-medium">Potencia</th>
+                <th className="px-3 py-2 text-right font-medium">Medidas</th>
+                <th className="px-3 py-2 font-medium">Estado</th>
+                <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y divide-acero-100">
               {visibles.map((panel) => (
                 <Fragment key={panel.id}>
                   <tr className={panel.activo ? "hover:bg-acero-50" : "bg-acero-50/40"}>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2">
                       <span className={panel.activo ? "font-medium text-acero-800" : "text-acero-400"}>{panel.marca}</span>
                     </td>
-                    <td className="px-4 py-3 text-acero-600">{panel.modelo}</td>
-                    <td className="px-4 py-3 text-right text-acero-600">{panel.potencia_wp} Wp</td>
-                    <td className="px-4 py-3 text-right text-acero-600">
+                    <td className="px-3 py-2 text-acero-600">{panel.modelo}</td>
+                    <td className="px-3 py-2 text-right text-acero-600">{panel.potencia_wp} Wp</td>
+                    <td className="px-3 py-2 text-right text-acero-600">
                       {panel.largo_mm} × {panel.ancho_mm} mm
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2">
                       {panel.activo ? (
-                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">Activo</span>
+                        <span className="rounded-sm bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">Activo</span>
                       ) : (
-                        <span className="rounded-full bg-acero-200 px-2 py-0.5 text-xs font-medium text-acero-600">Inactivo</span>
+                        <span className="rounded-sm bg-acero-200 px-2 py-0.5 text-xs font-medium text-acero-600">Inactivo</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-3 py-2 text-right">
                       <div className="flex justify-end gap-3 text-sm">
                         <button
                           type="button"
