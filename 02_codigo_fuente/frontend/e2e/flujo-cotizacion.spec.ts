@@ -35,6 +35,16 @@ const PNG_DE_PRUEBA = Buffer.from(
   "base64",
 );
 
+/**
+ * Cada envío necesita una foto distinta: el backend rechaza una foto que ya
+ * se subió en otro despacho o recepción. Los bytes de más van después del
+ * final del PNG, así la imagen sigue siendo la misma.
+ */
+function fotoNueva(nombre: string) {
+  const marca = Buffer.from(`${nombre}-${Date.now()}-${Math.random()}`);
+  return { name: nombre, mimeType: "image/png", buffer: Buffer.concat([PNG_DE_PRUEBA, marca]) };
+}
+
 /** Así se muestran las cantidades en pantalla: 1044 → 1.044. */
 function conMiles(cantidad: string) {
   return cantidad.replace(/\B(?=(\d{3})+$)/g, ".");
@@ -211,7 +221,7 @@ test("Caso de referencia: despacho en planta y recepción en terreno", async ({ 
     }
     await page.getByRole("group", { name: "Estado de LOG", exact: true }).getByRole("button", { name: "OK", exact: true }).click();
     await page.getByLabel(/^Recibido por/).fill("Instalador de obra");
-    await page.getByTestId("foto-recepcion").setInputFiles({ name: "lote-en-obra.png", mimeType: "image/png", buffer: PNG_DE_PRUEBA });
+    await page.getByTestId("foto-recepcion").setInputFiles(fotoNueva("lote-en-obra.png"));
     await capturar(page, info, "10-recepcion");
     await page.getByRole("button", { name: "Generar reporte de recepción" }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/seguimiento/${cotizacionId}$`));
@@ -294,7 +304,7 @@ test("Personal de Producción: despacho completo y recepción con faltantes", as
     await page.getByLabel("Recibidas VAR1650", { exact: true }).fill("868");
     await page.getByLabel("Observación VAR1650", { exact: true }).fill("Llegaron 2 varillas dobladas por el transporte.");
     await page.getByLabel(/^Recibido por/).fill("Instalador de obra");
-    await page.getByTestId("foto-recepcion").setInputFiles({ name: "lote-en-obra.png", mimeType: "image/png", buffer: PNG_DE_PRUEBA });
+    await page.getByTestId("foto-recepcion").setInputFiles(fotoNueva("lote-en-obra.png"));
     await capturar(page, info, "14-recepcion-con-faltantes");
     await page.getByRole("button", { name: "Generar reporte de recepción" }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/seguimiento/${id}$`));
