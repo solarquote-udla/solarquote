@@ -79,7 +79,7 @@ def test_resumen_notas_pagos_vigencia_banco_y_firma(db: Session, datos_oferente)
     assert "FORMA DE PAGO Y VALORES SIN IVA" in texto
     assert "Anticipo" in texto and "$ 132,00" in texto and "$ 176,00" in texto
     assert "Total sin I.V.A." in texto
-    assert "VIGENCIA DE LA OFERTA: 90 DÍAS." in texto
+    assert f"VIGENCIA DE LA OFERTA: {settings.PROFORMA_VALIDEZ_DIAS} DÍAS." in texto
     assert "Banco: Banco de Prueba" in texto
     assert "FIG. REFERENCIAL ELEMENTOS" in texto
     assert "L=4 ; A=28 : 12 BLOQUES" in texto
