@@ -5,7 +5,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { telefonoWhatsapp } from "@/utils/proforma";
+import { mensajeEnvio, telefonoWhatsapp } from "@/utils/proforma";
 import { CotizacionDetallePage } from "@/pages/CotizacionDetallePage";
 
 import { montar } from "./utilidades";
@@ -182,6 +182,22 @@ describe('Botón "Enviar cotización" (idea de Anita, 25 de noviembre)', () => {
     const enlace = screen.getByText("Enviar por correo") as HTMLAnchorElement;
     expect(enlace.href).toMatch(/^mailto:proyectos@solarandes\.ec\?/);
     expect(decodeURIComponent(enlace.href)).toContain("subject=Cotización CT-130-2026 - HEXtructure");
+  });
+
+  it("el mensaje al cliente va de usted, como lo escribe Santi", async () => {
+    montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
+    await screen.findByText("SolarAndes Instalaciones");
+
+    const mensaje = "Estimado/a SolarAndes Instalaciones: adjunto la proforma CT-130-2026 solicitada.";
+    const correo = screen.getByText("Enviar por correo") as HTMLAnchorElement;
+    const whatsapp = screen.getByText("Enviar por WhatsApp") as HTMLAnchorElement;
+    expect(decodeURIComponent(correo.href)).toContain(`body=${mensaje}`);
+    expect(decodeURIComponent(whatsapp.href)).toContain(`text=${mensaje}`);
+  });
+
+  it("sin número de proforma, el mensaje usa el número de la cotización", () => {
+    const sinNumero = { id: 8, numero_proforma: null, cliente_nombre: "Cliente Ejemplo" } as Parameters<typeof mensajeEnvio>[0];
+    expect(mensajeEnvio(sinNumero)).toBe("Estimado/a Cliente Ejemplo: adjunto la proforma #8 solicitada.");
   });
 
   it("el enlace de WhatsApp antepone el código de país al celular ecuatoriano", async () => {

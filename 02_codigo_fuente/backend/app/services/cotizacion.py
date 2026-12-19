@@ -29,6 +29,7 @@ from app.schemas.cotizacion import (
     ItemCalculoEntrada,
     MaterialCotizadoAgregar,
     MaterialCotizadoCantidadEditar,
+    MaterialCotizadoPrecioEditar,
     ResultadoCalculoCotizacion,
 )
 from app.services.calc_service import calcular_via_calc_service
@@ -79,6 +80,18 @@ class MaterialNoEstaEnCotizacion(ValueError):
 
 class MaterialNoEliminable(ValueError):
     """La línea es la logística (su monto va en las condiciones) o es el único material que queda."""
+
+
+class PrecioLogisticaEnCondiciones(ValueError):
+    """Se quiso cambiar el precio de la línea LOG por la tabla; su monto va en las condiciones."""
+
+
+class TotalFueraDeRango(ValueError):
+    """Con el precio nuevo, el total ya no cabe en la columna (Numeric(12,2))."""
+
+
+# Numeric(12,2) de subtotal, iva_monto y total.
+TOTAL_MAXIMO = Decimal("9999999999.99")
 
 
 def tramos_pago_por_defecto() -> list[tuple[str, Decimal]]:
@@ -377,6 +390,34 @@ def editar_cantidad_material(
     linea.cantidad = datos.cantidad
     db.flush()
     _recalcular_montos(cotizacion)
+
+    db.commit()
+    db.refresh(cotizacion)
+    return cotizacion
+
+
+def editar_precio_material(
+    db: Session, cotizacion_id: int, material_id: int, datos: MaterialCotizadoPrecioEditar
+) -> Cotizacion:
+    """
+    Cambia el precio unitario de una línea solo en esta cotización y
+    recalcula subtotal, IVA, total y precio por Wp. El precio del catálogo
+    queda igual.
+    """
+    cotizacion = _bloquear_cotizacion(db, cotizacion_id)
+    _verificar_editable(cotizacion)
+    linea = _linea_material(cotizacion, material_id)
+
+    if linea.material.codigo == CODIGO_LOGISTICA:
+        raise PrecioLogisticaEnCondiciones("El monto de la logística se cambia en las condiciones, no en la tabla.")
+
+    linea.precio_unitario = datos.precio_unitario
+    _recalcular_montos(cotizacion)
+    if cotizacion.total > TOTAL_MAXIMO:
+        db.rollback()
+        raise TotalFueraDeRango(
+            f"Con un precio de {datos.precio_unitario} el total de la propuesta pasa del máximo. Revisa el precio."
+        )
 
     db.commit()
     db.refresh(cotizacion)
