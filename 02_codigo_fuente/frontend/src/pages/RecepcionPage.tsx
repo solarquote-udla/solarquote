@@ -12,7 +12,7 @@
  * justificó una diferencia, en terreno se espera lo que realmente salió.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { EstadoCotizacionBadge } from "@/components/EstadoCotizacionBadge";
@@ -57,9 +57,31 @@ interface FilaChecklist {
 
 const esCantidad = (texto: string) => /^\d+$/.test(texto.trim());
 
+interface MaterialPorRecibir {
+  material_id: number;
+  codigo: string;
+  nombre: string;
+  /** Las varillas, lo despachado; lo demás (soportes, clamps), lo cotizado */
+  esperada: number;
+}
+
+/** Todo lo cotizado menos la logística, aunque en planta solo se despachen las varillas */
+function materialesPorRecibir(v: Validacion | null): MaterialPorRecibir[] {
+  if (!v) return [];
+  const despachadas = new Map((v.despacho?.items ?? []).map((i) => [i.material_id, i.cantidad_despachada]));
+  return v.materiales
+    .filter((m) => m.se_recibe)
+    .map((m) => ({
+      material_id: m.material_id,
+      codigo: m.codigo,
+      nombre: m.nombre,
+      esperada: despachadas.get(m.material_id) ?? m.cantidad,
+    }));
+}
+
 function checklistInicial(v: Validacion): Record<number, FilaChecklist> {
   return Object.fromEntries(
-    (v.despacho?.items ?? []).map((i) => [i.material_id, { estado: "pendiente", recibida: "", observacion: "" }]),
+    materialesPorRecibir(v).map((i) => [i.material_id, { estado: "pendiente", recibida: "", observacion: "" }]),
   );
 }
 
@@ -139,11 +161,11 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
     };
   }, [cotizacionId]);
 
-  const items = validacion?.despacho?.items ?? [];
+  const items = useMemo(() => materialesPorRecibir(validacion), [validacion]);
   const porRecibir = validacion?.estado === EstadoCotizacion.DESPACHADA;
 
   const conteo = {
-    despachadas: items.reduce((s, i) => s + i.cantidad_despachada, 0),
+    esperadas: items.reduce((s, i) => s + i.esperada, 0),
     revisados: items.filter((i) => filas[i.material_id]?.estado !== "pendiente").length,
     diferencias: items.filter((i) => filas[i.material_id]?.estado === "diferencia").length,
     pendientes: items.filter((i) => filas[i.material_id]?.estado === "pendiente").length,
@@ -159,7 +181,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
     return null;
   }
 
-  const filasConProblema = items.filter((i) => problemaDeFila(i.material_id, i.cantidad_despachada) !== null);
+  const filasConProblema = items.filter((i) => problemaDeFila(i.material_id, i.esperada) !== null);
   const hayCambios =
     porRecibir &&
     !enviando &&
@@ -287,7 +309,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
 
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              { titulo: "Despachadas", valor: formatoCantidad(conteo.despachadas), color: "text-sky-700" },
+              { titulo: "Esperadas", valor: formatoCantidad(conteo.esperadas), color: "text-sky-700" },
               { titulo: "Revisados", valor: `${conteo.revisados}/${items.length}`, color: "text-green-700" },
               { titulo: "Diferencias", valor: conteo.diferencias, color: "text-amber-700" },
               { titulo: "Pendientes", valor: conteo.pendientes, color: "text-acero-700" },
@@ -304,10 +326,10 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
             <ul className="mt-3 space-y-3">
               {items.map((i) => {
                 const fila = filas[i.material_id] ?? { estado: "pendiente", recibida: "", observacion: "" };
-                const problema = problemaDeFila(i.material_id, i.cantidad_despachada);
+                const problema = problemaDeFila(i.material_id, i.esperada);
                 const diferencia =
                   fila.estado === "diferencia" && esCantidad(fila.recibida)
-                    ? Number(fila.recibida) - i.cantidad_despachada
+                    ? Number(fila.recibida) - i.esperada
                     : null;
                 return (
                   <li
@@ -325,8 +347,8 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                     </div>
                     <div className="mt-2 flex flex-wrap items-end gap-6 text-sm">
                       <div>
-                        <p className="text-xs text-acero-500">Despachadas</p>
-                        <p className="font-semibold text-acero-800">{formatoCantidad(i.cantidad_despachada)}</p>
+                        <p className="text-xs text-acero-500">Esperadas</p>
+                        <p className="font-semibold text-acero-800">{formatoCantidad(i.esperada)}</p>
                       </div>
                       {fila.estado === "diferencia" ? (
                         <>
@@ -351,7 +373,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                         <div>
                           <p className="text-xs text-acero-500">Recibidas</p>
                           <p className="font-semibold text-acero-800">
-                            {fila.estado === "ok" ? formatoCantidad(i.cantidad_despachada) : "—"}
+                            {fila.estado === "ok" ? formatoCantidad(i.esperada) : "—"}
                           </p>
                         </div>
                       )}
