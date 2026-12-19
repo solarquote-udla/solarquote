@@ -15,8 +15,8 @@ Las condiciones (plazo, validez, garantía, forma de pago) son editables
 por cotización (SQ-213, acuerdo de la reunión con Santi): lo que no se
 edita al confirmar usa el valor de `settings`, igual que antes. La
 forma de pago es una lista de tramos (nombre y porcentaje) sobre el
-subtotal; las proformas dicen "FORMA DE PAGO Y VALORES SIN IVA". El
-precio por Wp se calcula (subtotal ÷ potencia en Wp), no se edita.
+subtotal, como en las proformas de HEXtructure; la tabla cierra con el
+IVA y el total con IVA. El precio por Wp se calcula (subtotal ÷ potencia en Wp), no se edita.
 
 El Word es un documento fijo. El Excel es editable: los subtotales por
 material, el subtotal general, el IVA, el total, el precio por Wp y la
@@ -139,8 +139,8 @@ def _pagos(cotizacion: Cotizacion) -> list[tuple[str, Decimal, Decimal | None]]:
     """
     (etiqueta, porcentaje, monto) para cada tramo de la forma de pago, con
     los tramos de esta cotización (editables por cotización, SQ-213) sobre
-    el **subtotal**, no el total: las proformas dicen "FORMA DE PAGO Y
-    VALORES SIN IVA". Una cotización de antes de este campo no tiene
+    el **subtotal**, no el total, como en las proformas de HEXtructure.
+    Una cotización de antes de este campo no tiene
     tramos propios: usa los de la configuración, como al confirmarla.
     """
     subtotal = cotizacion.subtotal
@@ -478,7 +478,7 @@ def generar_word(cotizacion: Cotizacion) -> bytes:
         _texto(resumen, f"PRECIO: {_precio_wp(cotizacion.precio_wp)} USD/Wp", tamano=11, negrita=True, alineacion=centro)
 
     # Forma de pago y valores sin IVA
-    _titulo_seccion(documento, "FORMA DE PAGO Y VALORES SIN IVA")
+    _titulo_seccion(documento, "FORMA DE PAGO")
     tabla_pagos = documento.add_table(rows=1, cols=3)
     _bordes(tabla_pagos, None)
     for celda, texto in zip(tabla_pagos.rows[0].cells, ["Porcentaje", "Etapa", "Valor"]):
@@ -716,7 +716,7 @@ def generar_excel(cotizacion: Cotizacion) -> bytes:
 
     # Forma de pago y valores sin IVA (A:D), con la vigencia al lado (E:G)
     fila += 2
-    _escribir(hoja, f"A{fila}", "FORMA DE PAGO Y VALORES SIN IVA", tamano=9, negrita=True, color=NARANJA)
+    _escribir(hoja, f"A{fila}", "FORMA DE PAGO", tamano=9, negrita=True, color=NARANJA)
     fila += 1
     for columna, texto in (("A", "Porcentaje"), ("B", "Etapa"), ("D", "Valor")):
         _escribir(hoja, f"{columna}{fila}", texto, alineacion="center", tamano=8, negrita=True)
