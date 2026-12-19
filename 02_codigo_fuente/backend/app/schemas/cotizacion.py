@@ -326,6 +326,13 @@ class CotizacionDetalleLeer(BaseModel):
     materiales: list[MaterialCotizadoLeer]
 
 
+class EnvioCorreoProforma(BaseModel):
+    """Los dos campos son opcionales: sin ellos va al correo del cliente con el texto de siempre."""
+
+    destinatario: EmailStr | None = None
+    mensaje: str | None = Field(default=None, max_length=5000)
+
+
 class CotizacionesPaginaLeer(BaseModel):
     resultados: list[CotizacionResumenLeer]
     total: int

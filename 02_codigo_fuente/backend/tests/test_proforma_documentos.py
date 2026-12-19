@@ -597,10 +597,11 @@ def test_nombre_archivo_usa_la_proforma_o_el_id_si_es_borrador(db: Session) -> N
 TIPOS_MEDIO = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "pdf": "application/pdf",
 }
 
 
-@pytest.mark.parametrize("extension", ["docx", "xlsx"])
+@pytest.mark.parametrize("extension", ["docx", "xlsx", "pdf"])
 def test_descarga_responde_el_archivo_con_su_tipo_y_nombre(api, db, h, extension) -> None:  # noqa: F811
     cotizacion = _cotizacion_con_materiales(db)
 
@@ -613,12 +614,12 @@ def test_descarga_responde_el_archivo_con_su_tipo_y_nombre(api, db, h, extension
     assert len(r.content) > 0
 
 
-@pytest.mark.parametrize("extension", ["docx", "xlsx"])
+@pytest.mark.parametrize("extension", ["docx", "xlsx", "pdf"])
 def test_descarga_404_si_no_existe_la_cotizacion(api, h, extension) -> None:  # noqa: F811
     assert api.get(f"/api/cotizaciones/999999/proforma.{extension}", headers=h).status_code == 404
 
 
-@pytest.mark.parametrize("extension", ["docx", "xlsx"])
+@pytest.mark.parametrize("extension", ["docx", "xlsx", "pdf"])
 def test_descarga_exige_el_mismo_permiso_que_el_detalle(api, db, extension) -> None:  # noqa: F811
     cotizacion = _cotizacion_con_materiales(db)
 
