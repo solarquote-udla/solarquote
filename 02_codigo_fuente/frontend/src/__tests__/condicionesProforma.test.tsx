@@ -33,7 +33,7 @@ vi.mock("@/services/layout", () => ({ obtenerLayout: vi.fn(), confirmarYCotizar:
 
 const DEFECTO = {
   plazo_dias: 20,
-  validez_dias: 90,
+  validez_dias: 15,
   garantia_anios: 10,
   logistica_monto: "2000.00",
   pagos: [
@@ -60,7 +60,7 @@ describe("reglas del formulario de condiciones", () => {
     expect(erroresCondiciones(f)).toEqual({});
     expect(aCondiciones(f)).toEqual({
       plazo_dias: 20,
-      validez_dias: 90,
+      validez_dias: 15,
       garantia_anios: 10,
       logistica_monto: 2000,
       pagos: [
@@ -88,16 +88,16 @@ describe("reglas del formulario de condiciones", () => {
   it("plazo, validez y garantía son enteros mayores que cero", () => {
     const errores = erroresCondiciones(formulario({ plazo: "", validez: "2.5", garantia: "0" }));
     expect(errores.plazo).toBe("Ingresa el plazo en días.");
-    expect(errores.validez).toBe("Debe ser un número entero entre 1 y 180.");
+    expect(errores.validez).toBe("Debe ser un número entero entre 1 y 30.");
     expect(errores.garantia).toBe("Debe ser un número entero entre 1 y 25.");
   });
 
   it("plazo, validez y garantía tienen máximo y no aceptan negativos (revisión del 9 de diciembre)", () => {
     const fuera = erroresCondiciones(formulario({ plazo: "450", validez: "-5", garantia: "26" }));
     expect(fuera.plazo).toBe("Debe ser un número entero entre 1 y 365.");
-    expect(fuera.validez).toBe("Debe ser un número entero entre 1 y 180.");
+    expect(fuera.validez).toBe("Debe ser un número entero entre 1 y 30.");
     expect(fuera.garantia).toBe("Debe ser un número entero entre 1 y 25.");
-    const limite = erroresCondiciones(formulario({ plazo: "365", validez: "180", garantia: "25" }));
+    const limite = erroresCondiciones(formulario({ plazo: "365", validez: "30", garantia: "25" }));
     expect([limite.plazo, limite.validez, limite.garantia]).toEqual([undefined, undefined, undefined]);
   });
 
