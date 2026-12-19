@@ -68,6 +68,20 @@ def test_cliente_errores_traducidos(api, h):
     assert api.delete(f"/api/clientes/{INEXISTENTE}", headers=h).status_code == 404
 
 
+def test_cliente_con_proyectos_no_se_da_de_baja(api, db, h):
+    from app.models.proyecto import Proyecto
+    from tests.fabricas import crear_usuario
+
+    cid = api.post("/api/clientes", headers=h, json=CLIENTE).json()["id"]
+    db.add(Proyecto(nombre="Planta", cliente_id=cid, usuario_id=crear_usuario(db).id))
+    db.flush()
+
+    r = api.delete(f"/api/clientes/{cid}", headers=h)
+    assert r.status_code == 409
+    assert "tiene 1 proyecto" in r.json()["detail"]
+    assert api.get(f"/api/clientes/{cid}", headers=h).json()["activo"] is True
+
+
 def test_clientes_lectura_y_administracion_por_permiso(api, db, h):
     cid = api.post("/api/clientes", headers=h, json=CLIENTE).json()["id"]
 
