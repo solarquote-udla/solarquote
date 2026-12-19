@@ -16,6 +16,7 @@ const {
   obtenerProformaExcel,
   editarCondicionesCotizacion,
   editarCantidadMaterial,
+  editarPrecioMaterial,
   agregarMaterialCotizacion,
   quitarMaterialCotizacion,
   marcarCotizacionEnviada,
@@ -55,6 +56,7 @@ const {
     obtenerProformaExcel: vi.fn(async () => new Blob(["excel"])),
     editarCondicionesCotizacion: vi.fn(),
     editarCantidadMaterial: vi.fn(),
+    editarPrecioMaterial: vi.fn(),
     agregarMaterialCotizacion: vi.fn(),
     quitarMaterialCotizacion: vi.fn(),
     marcarCotizacionEnviada: vi.fn(),
@@ -83,6 +85,7 @@ vi.mock("@/services/cotizaciones", async () => {
     obtenerProformaExcel,
     editarCondicionesCotizacion,
     editarCantidadMaterial,
+    editarPrecioMaterial,
     agregarMaterialCotizacion,
     quitarMaterialCotizacion,
     marcarCotizacionEnviada,
@@ -260,7 +263,7 @@ describe("Corregir la cotización antes de enviarla (pedido de Joseph del 7 de d
     pagos: [{ nombre: "Anticipo", porcentaje: "100" }],
   });
 
-  it("corrige una cantidad y muestra la de la fórmula", async () => {
+  it("corrige una cantidad y muestra la que calculó el sistema", async () => {
     const base = await obtenerCotizacion();
     editarCantidadMaterial.mockResolvedValueOnce({
       ...base,
@@ -269,14 +272,14 @@ describe("Corregir la cotización antes de enviarla (pedido de Joseph del 7 de d
     await abrir();
     fireEvent.click(screen.getByText("Editar cotización"));
     fireEvent.change(screen.getByLabelText("Cantidad de TORNILLO_M8"), { target: { value: "349" } });
-    expect(screen.getByText("fórmula: 400")).toBeTruthy();
+    expect(screen.getByText("El sistema calculó 400")).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
     expect(editarCantidadMaterial).toHaveBeenCalledWith(7, 1, 349);
     expect(editarCondicionesCotizacion).not.toHaveBeenCalled();
     expect(await screen.findByText(/Cotización corregida/)).toBeTruthy();
     // Ya fuera de la edición, la tabla dice de dónde se apartó
     expect(screen.getByText("349")).toBeTruthy();
-    expect(screen.getByText("fórmula: 400")).toBeTruthy();
+    expect(screen.getByText("El sistema calculó 400")).toBeTruthy();
   });
 
   it("manda solo las condiciones que cambiaron", async () => {
@@ -442,5 +445,99 @@ describe("Corregir la cotización antes de enviarla (pedido de Joseph del 7 de d
     fireEvent.click(within(screen.getByRole("alertdialog")).getByText("Cancelar"));
     expect(marcarCotizacionEnviada).not.toHaveBeenCalled();
     expect(screen.getByText("Editar cotización")).toBeTruthy();
+  });
+});
+
+describe("Precio unitario y textos de la edición (revisión con Anita del 16 de diciembre)", () => {
+  const abrir = async () => {
+    montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
+    await screen.findByText("SolarAndes Instalaciones");
+  };
+
+  it("el botón Editar cotización está junto a los materiales", async () => {
+    await abrir();
+    const materiales = screen.getByRole("heading", { name: "Materiales" }).parentElement as HTMLElement;
+    expect(within(materiales).getByText("Editar cotización")).toBeTruthy();
+  });
+
+  it("corrige el precio unitario con coma, muestra el anterior y el subtotal, y lo manda al guardar", async () => {
+    const base = await obtenerCotizacion();
+    editarPrecioMaterial.mockResolvedValueOnce({
+      ...base,
+      materiales: [{ ...base.materiales[0], precio_unitario: "0.40" }],
+    } as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    fireEvent.change(screen.getByLabelText("Precio unitario de TORNILLO_M8"), { target: { value: "0,40" } });
+    expect(screen.getByText("Antes $ 0,35")).toBeTruthy();
+    // 400 x 0,40
+    expect(screen.getByText("$ 160,00")).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
+    expect(editarPrecioMaterial).toHaveBeenCalledWith(7, 1, 0.4);
+    expect(editarCantidadMaterial).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Cotización corregida/)).toBeTruthy();
+  });
+
+  it.each([
+    ["0", "Mayor que 0."],
+    ["abc", "Mayor que 0."],
+    ["0,355", "Dos decimales como máximo."],
+    ["10000,01", "Máximo $ 10.000,00."],
+  ])("un precio de %s no se puede guardar", async (valor, mensaje) => {
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    fireEvent.change(screen.getByLabelText("Precio unitario de TORNILLO_M8"), { target: { value: valor } });
+    expect(screen.getByText(mensaje)).toBeTruthy();
+    expect((screen.getByText("Guardar cambios") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("la logística no tiene precio editable y dice dónde se cambia", async () => {
+    const base = await obtenerCotizacion();
+    obtenerCotizacion.mockResolvedValueOnce({
+      ...base,
+      plazo_dias: 30,
+      validez_dias: 15,
+      garantia_anios: 10,
+      pagos: [{ nombre: "Anticipo", porcentaje: "100" }],
+      materiales: [
+        ...base.materiales,
+        { material_id: 20, codigo: "LOG", nombre: "Logística", unidad: "u", cantidad: 1, cantidad_calculada: 1, precio_unitario: "2000.00" },
+      ],
+    } as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    expect(screen.queryByLabelText("Precio unitario de LOG")).toBeNull();
+    expect(screen.getByText("Se cambia en Condiciones, campo Logística")).toBeTruthy();
+    expect(screen.queryByText("Arriba, en Logística")).toBeNull();
+    // El subtotal de la logística sigue al monto de las condiciones
+    fireEvent.change(screen.getByLabelText(/^Logística/), { target: { value: "2500" } });
+    expect(screen.getByText("$ 2.500,00")).toBeTruthy();
+  });
+
+  it("un material nuevo con otro precio se agrega y después se le corrige el precio", async () => {
+    const base = await obtenerCotizacion();
+    agregarMaterialCotizacion.mockResolvedValueOnce(base as never);
+    editarPrecioMaterial.mockResolvedValueOnce(base as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    fireEvent.change(await screen.findByLabelText("Agregar material"), { target: { value: "9" } });
+    fireEvent.change(screen.getByLabelText("Cantidad"), { target: { value: "10" } });
+    fireEvent.click(screen.getByText("+ Agregar"));
+    fireEvent.change(screen.getByLabelText("Precio unitario de PERNO"), { target: { value: "0.75" } });
+    await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
+    expect(agregarMaterialCotizacion).toHaveBeenCalledWith(7, 9, 10);
+    expect(editarPrecioMaterial).toHaveBeenCalledWith(7, 9, 0.75);
+    expect(agregarMaterialCotizacion.mock.invocationCallOrder[0]).toBeLessThan(editarPrecioMaterial.mock.invocationCallOrder[0]);
+  });
+
+  it("un material nuevo al precio del catálogo no llama a cambiar el precio", async () => {
+    agregarMaterialCotizacion.mockResolvedValueOnce((await obtenerCotizacion()) as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    fireEvent.change(await screen.findByLabelText("Agregar material"), { target: { value: "9" } });
+    fireEvent.click(screen.getByText("+ Agregar"));
+    await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
+    expect(agregarMaterialCotizacion).toHaveBeenCalledWith(7, 9, 1);
+    expect(editarPrecioMaterial).not.toHaveBeenCalled();
   });
 });
