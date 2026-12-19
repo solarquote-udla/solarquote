@@ -34,10 +34,11 @@ export interface CondicionesPorDefecto {
 /**
  * Máximos de plazo, validez y garantía, iguales que en el backend
  * (schemas/cotizacion.py). Revisión del 9 de diciembre: se aceptaba un
- * plazo de 450 días.
+ * plazo de 450 días. Validez: Santi, 15 de diciembre (15 días lo normal,
+ * 30 como máximo).
  */
 export const PLAZO_MAXIMO_DIAS = 365;
-export const VALIDEZ_MAXIMA_DIAS = 180;
+export const VALIDEZ_MAXIMA_DIAS = 30;
 export const GARANTIA_MAXIMA_ANIOS = 25;
 
 const texto = (n: number | string) => String(Number(n));
