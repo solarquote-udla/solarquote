@@ -7,7 +7,7 @@
  * no lo tiene (p. ej. personal de producción) simplemente no la ve.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { GraficoBarras } from "@/components/graficos/GraficoBarras";
 import { useAuth } from "@/hooks/useAuth";
@@ -44,7 +44,12 @@ function etiquetaPeriodo(periodo: string): string {
   return new Date(anio, mes - 1, 1).toLocaleDateString("es-EC", { month: "short", year: "2-digit" });
 }
 
-export function TableroIndicadores() {
+interface Props {
+  /** Va entre la tira de indicadores y los gráficos (en el Dashboard, los proyectos recientes) */
+  children?: ReactNode;
+}
+
+export function TableroIndicadores({ children }: Props) {
   const { tienePermiso } = useAuth();
   const puedeVer = tienePermiso(Permiso.HISTORIAL, Permiso.GENERAR_LAYOUT);
 
@@ -81,109 +86,100 @@ export function TableroIndicadores() {
   }, [meses, puedeVer]);
 
   if (!puedeVer) {
-    return null;
+    return <>{children}</>;
   }
 
   const hayCotizaciones = (tablero?.resumen.total_cotizaciones ?? 0) > 0;
+  const panel = "rounded-md border border-acero-200 bg-superficie p-4";
+  const celdaIndicador = "min-w-[8.5rem] flex-1 border-r border-acero-200 px-4 py-2 last:border-r-0";
 
   return (
-    <section className="mt-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-acero-900">Indicadores</h2>
-        <div
-          className="flex gap-1 rounded-lg border border-acero-200 bg-superficie p-1"
-          role="group"
-          aria-label="Periodo del tablero"
-        >
-          {OPCIONES_PERIODO.map((opcion) => (
-            <button
-              key={opcion}
-              type="button"
-              aria-pressed={meses === opcion}
-              onClick={() => setMeses(opcion)}
-              className={`rounded-md px-3 py-1 text-sm transition-colors ${
-                meses === opcion
-                  ? "bg-solar-500 text-acero-50"
-                  : "text-acero-500 hover:bg-acero-100 hover:text-acero-700"
-              }`}
-            >
-              {opcion} meses
-            </button>
-          ))}
-        </div>
-      </div>
-
-
-      {/* "Cargando…" solo en la primera carga; con datos previos, se ven
-          atenuados mientras llega el nuevo periodo, en vez de desaparecer. */}
-      {cargando && tablero === null ? (
-        <p className="mt-4 text-sm text-acero-500">Cargando indicadores…</p>
-      ) : error ? (
-        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
-      ) : tablero ? (
-        <div className={`mt-4 transition-opacity ${cargando ? "opacity-50" : ""}`}>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="rounded-xl border border-acero-200 bg-superficie p-4">
-              <p className="text-xs text-acero-500">Cotizaciones</p>
-              <p className="mt-1 text-2xl font-bold text-acero-900">
-                {formatoEntero.format(tablero.resumen.total_cotizaciones)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-acero-200 bg-superficie p-4">
-              <p className="text-xs text-acero-500">Monto cotizado</p>
-              <p className="mt-1 text-2xl font-bold text-acero-900">
-                {formatoMoneda(Number(tablero.resumen.monto_total))}
-              </p>
-            </div>
-            <div className="rounded-xl border border-acero-200 bg-superficie p-4">
-              <p className="text-xs text-acero-500">Paneles cotizados</p>
-              <p className="mt-1 text-2xl font-bold text-acero-900">
-                {formatoEntero.format(tablero.resumen.paneles_cotizados)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-acero-200 bg-superficie p-4">
-              <p className="text-xs text-acero-500">Potencia cotizada</p>
-              <p className="mt-1 text-2xl font-bold text-acero-900">
-                {formatoKwp(Number(tablero.resumen.potencia_total_kwp))}
-              </p>
-            </div>
-            <div className="rounded-xl border border-acero-200 bg-superficie p-4">
-              <p className="text-xs text-acero-500">Bocetos procesados</p>
-              <p className="mt-1 text-2xl font-bold text-acero-900">
-                {formatoEntero.format(tablero.resumen.bocetos_procesados)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-acero-200 bg-superficie p-4">
-              <p className="text-xs text-acero-500">Lotes despachados</p>
-              <p className="mt-1 text-2xl font-bold text-acero-900">
-                {formatoEntero.format(tablero.resumen.lotes_despachados)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-acero-200 bg-superficie p-4">
-              <p className="text-xs text-acero-500">Lotes recibidos</p>
-              <p className="mt-1 text-2xl font-bold text-acero-900">
-                {formatoEntero.format(tablero.resumen.lotes_recibidos)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-acero-200 bg-superficie p-4">
-              <p className="text-xs text-acero-500">Tiempo ahorrado</p>
-              <p className="mt-1 text-2xl font-bold text-acero-900">
-                {formatoTiempoAhorrado(tablero.resumen.total_cotizaciones * MINUTOS_AHORRADOS_POR_COTIZACION)}
-              </p>
-            </div>
+    <>
+      <section className="mt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-acero-800">
+            Indicadores <span className="font-normal text-acero-500">· Últimos {meses} meses</span>
+          </h2>
+          <div className="flex rounded-md border border-acero-200" role="group" aria-label="Periodo del tablero">
+            {OPCIONES_PERIODO.map((opcion) => (
+              <button
+                key={opcion}
+                type="button"
+                aria-pressed={meses === opcion}
+                onClick={() => setMeses(opcion)}
+                className={`border-r border-acero-200 px-2.5 py-0.5 text-xs transition-colors last:border-r-0 ${
+                  meses === opcion
+                    ? "bg-acero-100 font-semibold text-solar-700"
+                    : "text-acero-500 hover:bg-acero-100 hover:text-acero-700"
+                }`}
+              >
+                {opcion} meses
+              </button>
+            ))}
           </div>
+        </div>
 
-          <div className="mt-6 grid gap-6 sm:grid-cols-2">
+        {/* "Cargando…" solo en la primera carga; con datos previos, se ven
+            atenuados mientras llega el nuevo periodo, en vez de desaparecer. */}
+        {cargando && tablero === null ? (
+          <p className="mt-2 text-sm text-acero-500">Cargando indicadores…</p>
+        ) : error ? (
+          <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
+        ) : tablero ? (
+          <div
+            className={`mt-2 flex flex-wrap rounded-md border border-acero-200 bg-superficie transition-opacity ${cargando ? "opacity-50" : ""}`}
+          >
+              <div className={celdaIndicador}>
+                <p className="text-xs text-acero-500">Cotizaciones</p>
+                <p className="text-base font-semibold tabular-nums text-acero-900">{formatoEntero.format(tablero.resumen.total_cotizaciones)}</p>
+              </div>
+              <div className={celdaIndicador}>
+                <p className="text-xs text-acero-500">Monto cotizado</p>
+                <p className="text-base font-semibold tabular-nums text-acero-900">{formatoMoneda(Number(tablero.resumen.monto_total))}</p>
+              </div>
+              <div className={celdaIndicador}>
+                <p className="text-xs text-acero-500">Paneles cotizados</p>
+                <p className="text-base font-semibold tabular-nums text-acero-900">{formatoEntero.format(tablero.resumen.paneles_cotizados)}</p>
+              </div>
+              <div className={celdaIndicador}>
+                <p className="text-xs text-acero-500">Potencia cotizada</p>
+                <p className="text-base font-semibold tabular-nums text-acero-900">{formatoKwp(Number(tablero.resumen.potencia_total_kwp))}</p>
+              </div>
+              <div className={celdaIndicador}>
+                <p className="text-xs text-acero-500">Bocetos procesados</p>
+                <p className="text-base font-semibold tabular-nums text-acero-900">{formatoEntero.format(tablero.resumen.bocetos_procesados)}</p>
+              </div>
+              <div className={celdaIndicador}>
+                <p className="text-xs text-acero-500">Lotes despachados</p>
+                <p className="text-base font-semibold tabular-nums text-acero-900">{formatoEntero.format(tablero.resumen.lotes_despachados)}</p>
+              </div>
+              <div className={celdaIndicador}>
+                <p className="text-xs text-acero-500">Lotes recibidos</p>
+                <p className="text-base font-semibold tabular-nums text-acero-900">{formatoEntero.format(tablero.resumen.lotes_recibidos)}</p>
+              </div>
+              <div className={celdaIndicador}>
+                <p className="text-xs text-acero-500">Tiempo ahorrado</p>
+                <p className="text-base font-semibold tabular-nums text-acero-900">{formatoTiempoAhorrado(tablero.resumen.total_cotizaciones * MINUTOS_AHORRADOS_POR_COTIZACION)}</p>
+              </div>
+          </div>
+        ) : null}
+      </section>
+
+      {children}
+
+      {tablero && !error && (
+        <section className={`mt-5 transition-opacity ${cargando ? "opacity-50" : ""}`} aria-label="Gráficos del periodo">
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
             {!hayCotizaciones ? (
-              <div className="rounded-xl border border-acero-200 bg-superficie p-10 text-center sm:col-span-2">
+              <div className={`${panel} md:col-span-2`}>
                 <p className="text-sm font-medium text-acero-700">No hay cotizaciones registradas en este rango</p>
                 <p className="mt-1 text-sm text-acero-500">Prueba con un periodo más amplio.</p>
               </div>
             ) : (
               <>
-                <article className="rounded-xl border border-acero-200 bg-superficie p-5">
+                <article className={panel}>
                   <h3 className="text-sm font-semibold text-acero-900">Cotizaciones por periodo</h3>
-                  <div className="mt-4">
+                  <div className="mt-3">
                     <GraficoBarras
                       descripcion="Cotizaciones emitidas por mes"
                       datos={tablero.cotizaciones_por_periodo.map((p) => ({
@@ -194,9 +190,9 @@ export function TableroIndicadores() {
                   </div>
                 </article>
 
-                <article className="rounded-xl border border-acero-200 bg-superficie p-5">
+                <article className={panel}>
                   <h3 className="text-sm font-semibold text-acero-900">Distribución por estado</h3>
-                  <div className="mt-4">
+                  <div className="mt-3">
                     <GraficoBarras
                       descripcion="Cotizaciones por estado"
                       datos={tablero.cotizaciones_por_estado.map((e) => ({
@@ -209,9 +205,9 @@ export function TableroIndicadores() {
               </>
             )}
 
-            <article className="rounded-xl border border-acero-200 bg-superficie p-5">
+            <article className={panel}>
               <h3 className="text-sm font-semibold text-acero-900">Clientes más frecuentes</h3>
-              <div className="mt-4">
+              <div className="mt-3">
                 <GraficoBarras
                   descripcion="Clientes con más cotizaciones"
                   orientacion="horizontal"
@@ -220,9 +216,9 @@ export function TableroIndicadores() {
               </div>
             </article>
 
-            <article className="rounded-xl border border-acero-200 bg-superficie p-5">
+            <article className={panel}>
               <h3 className="text-sm font-semibold text-acero-900">Materiales de mayor consumo</h3>
-              <div className="mt-4">
+              <div className="mt-3">
                 <GraficoBarras
                   descripcion="Materiales más consumidos"
                   orientacion="horizontal"
@@ -231,8 +227,8 @@ export function TableroIndicadores() {
               </div>
             </article>
           </div>
-        </div>
-      ) : null}
-    </section>
+        </section>
+      )}
+    </>
   );
 }
