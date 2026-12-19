@@ -22,7 +22,7 @@ export function ContenedorAvisos() {
           key={a.id}
           role={a.tipo === "error" ? "alert" : "status"}
           data-tipo={a.tipo}
-          className={`pointer-events-auto flex w-full items-start gap-3 rounded-lg border-l-4 px-4 py-3 text-sm shadow-lg ${ESTILO[a.tipo]}`}
+          className={`pointer-events-auto flex w-full items-start gap-3 rounded-md border-l-4 px-3 py-2 text-sm shadow-lg ${ESTILO[a.tipo]}`}
         >
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold">{TITULO[a.tipo]}</p>
