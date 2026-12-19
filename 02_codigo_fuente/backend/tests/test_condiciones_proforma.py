@@ -26,6 +26,15 @@ def test_valores_por_defecto_de_la_configuracion(api, h):  # noqa: F811
     assert sum(float(t["porcentaje"]) for t in datos["pagos"]) == 100
 
 
+def test_la_validez_por_defecto_es_la_de_santi_y_no_pasa_del_maximo():
+    # Santi, 15 de diciembre: 15 días lo normal, 30 como máximo
+    from app.core.config import Settings
+    from app.schemas.cotizacion import VALIDEZ_MAXIMA_DIAS
+
+    assert VALIDEZ_MAXIMA_DIAS == 30
+    assert Settings.model_fields["PROFORMA_VALIDEZ_DIAS"].default == 15
+
+
 def test_los_lee_quien_puede_cotizar_y_nadie_mas(api, db):  # noqa: F811
     boceto = _cabecera(crear_usuario(db, perfil_personalizado(db, Permiso.CARGAR_BOCETO)))
     produccion = _cabecera(crear_usuario(db, perfil_personalizado(db, Permiso.DESPACHO)))
