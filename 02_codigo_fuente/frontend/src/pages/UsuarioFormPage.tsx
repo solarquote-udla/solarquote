@@ -24,7 +24,7 @@ import type { Perfil, Usuario } from "@/types/api";
 import { generarPasswordTemporal, problemaDePassword } from "@/utils/password";
 
 const claseCampo =
-  "mt-1.5 w-full rounded-lg border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 disabled:opacity-60";
+  "mt-1.5 w-full rounded-md border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 disabled:opacity-60";
 
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -166,18 +166,18 @@ function FormularioUsuario({ usuarioId }: { usuarioId: string | undefined }) {
   if (cargando) return <p className="text-sm text-acero-500">Cargando…</p>;
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <nav className="text-sm text-acero-500">
+    <div className="max-w-3xl">
+      <nav className="text-xs text-acero-500">
         <span>Configuración</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <Link to="/seguridad/usuarios" className="hover:text-solar-700 hover:underline">
           Usuarios
         </Link>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span className="text-acero-700">{esNuevo ? "Nuevo usuario" : "Editar usuario"}</span>
       </nav>
 
-      <h1 className="mt-2 text-2xl font-bold text-acero-900">{esNuevo ? "Nuevo usuario" : original?.nombre}</h1>
+      <h1 className="mt-2 text-lg font-semibold text-acero-900">{esNuevo ? "Nuevo usuario" : original?.nombre}</h1>
       <p className="mt-1 text-sm text-acero-500">
         {esNuevo
           ? "El usuario ingresará con la contraseña temporal y deberá cambiarla en su primer acceso."
@@ -185,7 +185,7 @@ function FormularioUsuario({ usuarioId }: { usuarioId: string | undefined }) {
       </p>
 
       {error && (
-        <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
         </div>
       )}
@@ -196,9 +196,9 @@ function FormularioUsuario({ usuarioId }: { usuarioId: string | undefined }) {
           void unaVez("enviar", () => manejarEnvio(e));
         }}
         noValidate
-        className="mt-6 space-y-6"
+        className="mt-4 space-y-4"
       >
-        <section className="rounded-xl border border-acero-200 bg-superficie p-6">
+        <section className="rounded-md border border-acero-200 bg-superficie p-4">
           <h2 className="text-sm font-semibold text-acero-800">Datos de la cuenta</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-medium text-acero-700">
@@ -242,7 +242,7 @@ function FormularioUsuario({ usuarioId }: { usuarioId: string | undefined }) {
                 <button
                   type="button"
                   onClick={() => setVerPassword((v) => !v)}
-                  className="mt-1.5 shrink-0 rounded-lg border border-acero-300 px-3 text-xs text-acero-700 hover:bg-acero-100"
+                  className="mt-1.5 shrink-0 rounded-md border border-acero-300 px-3 text-xs text-acero-700 hover:bg-acero-100"
                 >
                   {verPassword ? "Ocultar" : "Ver"}
                 </button>
@@ -252,7 +252,7 @@ function FormularioUsuario({ usuarioId }: { usuarioId: string | undefined }) {
                     setPassword(generarPasswordTemporal());
                     setVerPassword(true);
                   }}
-                  className="mt-1.5 shrink-0 rounded-lg border border-acero-300 px-3 text-xs text-acero-700 hover:bg-acero-100"
+                  className="mt-1.5 shrink-0 rounded-md border border-acero-300 px-3 text-xs text-acero-700 hover:bg-acero-100"
                 >
                   Generar
                 </button>
@@ -267,7 +267,7 @@ function FormularioUsuario({ usuarioId }: { usuarioId: string | undefined }) {
           )}
 
           {!esNuevo && (
-            <div className="mt-4 flex items-center justify-between gap-4 rounded-lg border border-acero-200 px-4 py-3">
+            <div className="mt-4 flex items-center justify-between gap-4 rounded-md border border-acero-200 px-3 py-2">
               <div>
                 <p className="text-sm font-medium text-acero-800">Cuenta activa</p>
                 <p className="text-xs text-acero-500">
@@ -281,7 +281,7 @@ function FormularioUsuario({ usuarioId }: { usuarioId: string | undefined }) {
           )}
         </section>
 
-        <section className="rounded-xl border border-acero-200 bg-superficie p-6">
+        <section className="rounded-md border border-acero-200 bg-superficie p-4">
           <h2 className="text-sm font-semibold text-acero-800">Perfil de acceso *</h2>
           <p className="mt-1 text-xs text-acero-500">
             {soyYo ? "No puedes cambiar tu propio perfil." : "Define qué opciones del menú verá el usuario."}
@@ -294,7 +294,7 @@ function FormularioUsuario({ usuarioId }: { usuarioId: string | undefined }) {
                 <label
                   key={p.id}
                   className={[
-                    "flex cursor-pointer gap-3 rounded-xl border p-4 transition",
+                    "flex cursor-pointer gap-3 rounded-md border p-4 transition",
                     elegido ? "border-solar-500 bg-solar-50" : "border-acero-200 hover:border-acero-300",
                     bloqueado && !elegido ? "cursor-not-allowed opacity-50" : "",
                   ].join(" ")}
@@ -325,14 +325,14 @@ function FormularioUsuario({ usuarioId }: { usuarioId: string | undefined }) {
         <div className="flex justify-end gap-2">
           <Link
             to="/seguridad/usuarios"
-            className="rounded-lg border border-acero-300 px-4 py-2 text-sm text-acero-700 hover:bg-acero-100"
+            className="rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100"
           >
             Cancelar
           </Link>
           <button
             type="submit"
             disabled={guardando}
-            className="rounded-lg bg-solar-500 px-5 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-md bg-solar-500 px-4 py-1.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {guardando ? "Guardando…" : esNuevo ? "Crear usuario" : "Guardar cambios"}
           </button>
