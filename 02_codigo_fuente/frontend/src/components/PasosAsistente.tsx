@@ -1,7 +1,7 @@
 /**
- * Barra de pasos del asistente (prototipo: "1 Terreno, 2 Panel + Inversor,
- * 3 Layout"). Los pasos anteriores al actual se marcan como
- * hechos; con un proyecto creado, cualquier paso se puede abrir.
+ * Pestañas de los pasos del asistente (1 Terreno, 2 Panel + Inversor,
+ * 3 Layout). El actual lleva la línea naranja, los anteriores un visto;
+ * con un proyecto creado, cualquier paso se puede abrir.
  */
 
 import { Link } from "react-router-dom";
@@ -17,52 +17,42 @@ interface Props {
 /** Cambiar de paso con cambios sin guardar lo intercepta la página (useCambiosSinGuardar). */
 export function PasosAsistente({ actual, proyectoId }: Props) {
   return (
-    <ol className="flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="Pasos del asistente">
-      {PASOS.map((paso, i) => {
+    <ol className="-mb-px flex flex-wrap" aria-label="Pasos del asistente">
+      {PASOS.map((paso) => {
         const hecho = paso.numero < actual;
         const esActual = paso.numero === actual;
+        const clase = [
+          "flex items-center gap-2 border-b-2 px-4 py-2 text-sm transition",
+          esActual
+            ? "border-solar-500 font-semibold text-acero-900"
+            : hecho
+              ? "border-transparent text-acero-700"
+              : "border-transparent text-acero-500",
+          proyectoId !== null && !esActual ? "hover:border-acero-300 hover:text-acero-900" : "",
+        ].join(" ");
         const contenido = (
-          <span className="flex items-center gap-2">
-            <span
-              className={[
-                "flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold",
-                hecho
-                  ? "bg-green-500 text-acero-50"
-                  : esActual
-                    ? "bg-solar-500 text-acero-50"
-                    : "border border-acero-300 text-acero-500",
-              ].join(" ")}
-              aria-hidden
-            >
-              {hecho ? (
-                <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.5}>
-                  <path d="M3.5 8.5l3 3 6-7" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              ) : (
-                paso.numero
-              )}
+          <>
+            <span className="font-mono text-xs text-acero-400" aria-hidden>
+              {paso.numero}
             </span>
-            <span
-              className={[
-                "text-sm",
-                hecho ? "text-green-800" : esActual ? "font-semibold text-solar-700" : "text-acero-500",
-              ].join(" ")}
-            >
-              {paso.etiqueta}
-            </span>
-          </span>
+            {paso.etiqueta}
+            {hecho && (
+              <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-green-800" fill="none" stroke="currentColor" strokeWidth={2.5} aria-label="hecho">
+                <path d="M3.5 8.5l3 3 6-7" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
+          </>
         );
 
         return (
-          <li key={paso.numero} className="flex items-center gap-3" aria-current={esActual ? "step" : undefined}>
+          <li key={paso.numero} aria-current={esActual ? "step" : undefined}>
             {proyectoId !== null && !esActual ? (
-              <Link to={rutaPaso(proyectoId, paso.numero)} className="rounded-md hover:opacity-80">
+              <Link to={rutaPaso(proyectoId, paso.numero)} className={clase}>
                 {contenido}
               </Link>
             ) : (
-              contenido
+              <span className={clase}>{contenido}</span>
             )}
-            {i < PASOS.length - 1 && <span className="hidden h-px w-10 bg-acero-300 sm:block" aria-hidden />}
           </li>
         );
       })}
