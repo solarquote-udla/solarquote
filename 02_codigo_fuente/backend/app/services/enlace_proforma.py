@@ -97,7 +97,7 @@ def telefono_whatsapp(telefono: str | None) -> str | None:
 def mensaje_whatsapp(cotizacion: Cotizacion, enlace: str, vence: datetime) -> str:
     numero = cotizacion.numero_proforma or f"#{cotizacion.id}"
     return (
-        f"Buen día, {cotizacion.cliente_nombre}. Le envío la proforma {numero} de HEXtructure. "
+        f"Estimado/a {cotizacion.cliente_nombre}: adjunto la proforma {numero} solicitada. "
         f"Puede descargarla en PDF aquí: {enlace}\n"
         f"El enlace funciona hasta el {fecha_corta(vence)}, igual que la vigencia de la proforma."
     )

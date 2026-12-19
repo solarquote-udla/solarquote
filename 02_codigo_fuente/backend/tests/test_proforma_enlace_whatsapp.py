@@ -48,7 +48,7 @@ def test_arma_enlace_mensaje_y_whatsapp_y_la_marca_enviada(api, db, h) -> None: 
     assert datos["telefono"] == "593991234567"
     assert datos["whatsapp_url"].startswith("https://wa.me/593991234567?text=")
     assert unquote(datos["whatsapp_url"].split("?text=", 1)[1]) == datos["mensaje"]
-    assert datos["mensaje"].startswith("Buen día, SolarAndes Instalaciones. Le envío la proforma CT-130-2026 de HEXtructure.")
+    assert datos["mensaje"].startswith("Estimado/a SolarAndes Instalaciones: adjunto la proforma CT-130-2026 solicitada.")
     assert datos["enlace"] in datos["mensaje"]
     assert datos["cotizacion"]["enviada_at"] is not None
 
