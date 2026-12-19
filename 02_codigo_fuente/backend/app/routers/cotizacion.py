@@ -5,6 +5,8 @@ Endpoints de cotización.
                                      desglose de materiales contra calc-service
   GET  /api/cotizaciones          → historial, con filtros y paginación (RF-10)
   GET  /api/cotizaciones/{id}     → detalle completo de una cotización (RF-10)
+  PATCH /api/cotizaciones/{id}/materiales/{material_id}/precio
+                                   → precio unitario de una línea, solo en esta cotización
   POST /api/cotizaciones/{id}/enviar-correo → proforma en PDF al correo del cliente
 
 Crear exige poder cotizar (lo mismo que generar un layout o cargar un
@@ -38,6 +40,7 @@ from app.schemas.cotizacion import (
     MaterialCotizadoAgregar,
     MaterialCotizadoCantidadEditar,
     MaterialCotizadoLeer,
+    MaterialCotizadoPrecioEditar,
     ResultadoCalculoCotizacion,
     TramoPagoLeer,
 )
@@ -54,7 +57,9 @@ from app.services.cotizacion import (
     MaterialNoEstaEnCotizacion,
     MaterialSinPrecioVigente,
     MaterialYaAgregado,
+    PrecioLogisticaEnCondiciones,
     ProyectoNoDisponible,
+    TotalFueraDeRango,
 )
 from app.services.material import PrecioVigenteFaltante
 from app.services.proyecto import ClienteNoDisponible
@@ -301,6 +306,35 @@ def editar_cantidad_material(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except MaterialNoEstaEnCotizacion as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    return _detalle(cotizacion)
+
+
+@router.patch(
+    "/{cotizacion_id}/materiales/{material_id}/precio",
+    response_model=CotizacionDetalleLeer,
+    dependencies=[Depends(puede_cotizar)],
+)
+def editar_precio_material(
+    cotizacion_id: int, material_id: int, datos: MaterialCotizadoPrecioEditar, db: Session = Depends(get_db)
+) -> CotizacionDetalleLeer:
+    """
+    Cambia el precio unitario de una línea solo en esta cotización; el
+    catálogo no cambia. 404 si la cotización o la línea no existen, 409 si
+    ya se envió/despachó o si la línea es la logística (su monto va en las
+    condiciones), 422 si el precio no es válido o deja el total fuera de rango.
+    """
+    try:
+        cotizacion = servicio.editar_precio_material(db, cotizacion_id, material_id, datos)
+    except CotizacionNoEncontrada as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except CotizacionNoEditable as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except MaterialNoEstaEnCotizacion as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except PrecioLogisticaEnCondiciones as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except TotalFueraDeRango as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from error
     return _detalle(cotizacion)
 
 
