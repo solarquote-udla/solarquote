@@ -76,9 +76,10 @@ class ResultadoCalculoCotizacion(BaseModel):
 
 
 # Máximos de las condiciones (revisión del 9 de diciembre: se aceptaba un
-# plazo de 450 días). Iguales en el frontend (utils/condiciones.ts).
+# plazo de 450 días). Iguales en el frontend (utils/condiciones.ts). La
+# validez la fijó Santi el 15 de diciembre: 15 días lo normal, 30 como máximo.
 PLAZO_MAXIMO_DIAS = 365
-VALIDEZ_MAXIMA_DIAS = 180
+VALIDEZ_MAXIMA_DIAS = 30
 GARANTIA_MAXIMA_ANIOS = 25
 
 

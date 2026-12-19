@@ -341,7 +341,7 @@ def test_word_resumen_notas_pagos_y_vigencia(db: Session, datos_oferente) -> Non
     assert ["", "I.V.A. 15%", "$ 66,00"] in filas
     assert ["Total", "Total con I.V.A.", "$ 506,00"] in filas
 
-    assert "VIGENCIA DE LA OFERTA: 90 DÍAS." in texto
+    assert "VIGENCIA DE LA OFERTA: 15 DÍAS." in texto
     assert "Banco: Banco de Prueba" in texto
     assert "Número de cuenta: 0000000000" in texto
     assert "Representante de Prueba" in texto and "REPRESENTANTE LEGAL" in texto
@@ -364,7 +364,7 @@ def test_word_vigencia_con_la_nota_configurada(db: Session, datos_oferente, monk
 
     texto = _texto_word(Document(io.BytesIO(documentos.generar_word(cotizacion))))
 
-    assert "VIGENCIA DE LA OFERTA: 90 DÍAS - Precios sujetos al costo del acero" in texto
+    assert "VIGENCIA DE LA OFERTA: 15 DÍAS - Precios sujetos al costo del acero" in texto
 
 
 def test_word_sin_tramos_propios_usa_los_de_la_configuracion(db: Session, datos_oferente) -> None:
