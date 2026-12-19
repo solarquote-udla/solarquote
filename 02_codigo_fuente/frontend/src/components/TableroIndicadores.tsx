@@ -91,7 +91,7 @@ export function TableroIndicadores({ children }: Props) {
 
   const hayCotizaciones = (tablero?.resumen.total_cotizaciones ?? 0) > 0;
   const panel = "rounded-md border border-acero-200 bg-superficie p-4";
-  const celdaIndicador = "min-w-[8.5rem] flex-1 border-r border-acero-200 px-4 py-2 last:border-r-0";
+  const celdaIndicador = "bg-superficie px-4 py-2";
 
   return (
     <>
@@ -127,7 +127,7 @@ export function TableroIndicadores({ children }: Props) {
           <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
         ) : tablero ? (
           <div
-            className={`mt-2 flex flex-wrap rounded-md border border-acero-200 bg-superficie transition-opacity ${cargando ? "opacity-50" : ""}`}
+            className={`mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-acero-200 bg-acero-200 transition-opacity sm:grid-cols-4 2xl:grid-cols-8 ${cargando ? "opacity-50" : ""}`}
           >
               <div className={celdaIndicador}>
                 <p className="text-xs text-acero-500">Cotizaciones</p>
