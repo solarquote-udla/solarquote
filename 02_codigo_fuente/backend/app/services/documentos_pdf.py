@@ -34,6 +34,7 @@ from app.services.documentos import (
     _datos_oferente,
     _descripcion,
     _fecha_larga,
+    _filas_totales_pagos,
     _franja,
     _linea_forma_de_pago,
     _materiales_en_orden,
@@ -230,7 +231,7 @@ def _notas_y_resumen(pdf: _Proforma, cotizacion: Cotizacion) -> None:
 
 
 def _forma_de_pago(pdf: _Proforma, cotizacion: Cotizacion, pagos) -> None:
-    pdf.titulo_seccion("FORMA DE PAGO Y VALORES SIN IVA")
+    pdf.titulo_seccion("FORMA DE PAGO")
     pdf.estilo(8)
     estilo_durazno = FontFace(emphasis="BOLD", fill_color=_rgb(DURAZNO))
     with pdf.table(
@@ -250,9 +251,10 @@ def _forma_de_pago(pdf: _Proforma, cotizacion: Cotizacion, pagos) -> None:
             for texto in (_porcentaje(porcentaje), etiqueta, _moneda(monto)):
                 fila.cell(_latin1(texto))
         if pagos:
-            fila = tabla.row(style=estilo_durazno)
-            for texto in ("Total", "Total sin I.V.A.", _moneda(cotizacion.subtotal)):
-                fila.cell(texto)
+            for valores in _filas_totales_pagos(cotizacion):
+                fila = tabla.row(style=estilo_durazno)
+                for texto in valores:
+                    fila.cell(_latin1(texto))
     pdf.ln(3)
     pdf.linea(_vigencia(cotizacion), 9, negrita=True)
 

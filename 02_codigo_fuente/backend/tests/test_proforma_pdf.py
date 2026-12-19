@@ -76,9 +76,12 @@ def test_resumen_notas_pagos_vigencia_banco_y_firma(db: Session, datos_oferente)
     assert "- Distribución: L=4 PANELES; A=28 PANELES; 12 BLOQUES." in texto
     # La raya de la nota no existe en las fuentes del PDF: sale como guion
     assert "bodegas de HEXtructure S.A.S. - Ibarra." in texto
-    assert "FORMA DE PAGO Y VALORES SIN IVA" in texto
+    assert "FORMA DE PAGO" in texto and "VALORES SIN IVA" not in texto
     assert "Anticipo" in texto and "$ 132,00" in texto and "$ 176,00" in texto
-    assert "Total sin I.V.A." in texto
+    assert "Total sin I.V.A." in texto and "$ 440,00" in texto
+    # Cierra igual que el Word y el Excel: el último valor es el TOTAL del resumen
+    assert re.search(r"Total con I\.V\.A\. \$ 506,00", texto)
+    assert "I.V.A. 15% $ 66,00" in texto
     assert f"VIGENCIA DE LA OFERTA: {settings.PROFORMA_VALIDEZ_DIAS} DÍAS." in texto
     assert "Banco: Banco de Prueba" in texto
     assert "FIG. REFERENCIAL ELEMENTOS" in texto
