@@ -30,10 +30,23 @@ const MATERIALES: Record<string, string> = {
   CLAMP_I: "3240",
 };
 
+/** En planta solo se cuentan y despachan las varillas (DESPACHO_CODIGOS) */
+const VARILLAS = ["VAR1650", "VAR1350", "ANT_VAR"];
+
 const PNG_DE_PRUEBA = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
 );
+
+/**
+ * Cada envío necesita una foto distinta: el backend rechaza una foto que ya
+ * se subió en otro despacho o recepción. Los bytes de más van después del
+ * final del PNG, así la imagen sigue siendo la misma.
+ */
+function fotoNueva(nombre: string) {
+  const marca = Buffer.from(`${nombre}-${Date.now()}-${Math.random()}`);
+  return { name: nombre, mimeType: "image/png", buffer: Buffer.concat([PNG_DE_PRUEBA, marca]) };
+}
 
 /** Así se muestran las cantidades en pantalla: 1044 → 1.044. */
 function conMiles(cantidad: string) {
@@ -183,13 +196,11 @@ test("Caso de referencia: despacho en planta y recepción en terreno", async ({ 
     await page.getByRole("searchbox", { name: "Buscar cotización" }).fill(proforma);
     await page.getByRole("link", { name: new RegExp(proforma) }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/despacho/${cotizacionId}$`));
-    for (const [codigo, cantidad] of Object.entries(MATERIALES)) {
-      await expect(page.getByLabel(`Despachada ${codigo}`, { exact: true })).toHaveValue(cantidad);
+    for (const codigo of VARILLAS) {
+      await expect(page.getByLabel(`Despachada ${codigo}`, { exact: true })).toHaveValue(MATERIALES[codigo]);
     }
+    await expect(page.getByLabel("Despachada CLAMP_F", { exact: true })).toHaveCount(0);
     await page.getByLabel("Despachada VAR1350", { exact: true }).fill("1043");
-    for (const [i, campo] of ["Fabricó", "Soldó", "Contó", "Despachó"].entries()) {
-      await page.getByLabel(new RegExp(`^${campo}`)).fill(`Operario ${i + 1}`);
-    }
     await page.getByLabel(/^Destino/).fill("Planta de referencia");
     await page.getByLabel(/^Justificación de diferencias/).fill("Una varilla de 1350 salió torcida y se repone en el siguiente envío.");
     await capturar(page, info, "08-despacho");
@@ -209,9 +220,9 @@ test("Caso de referencia: despacho en planta y recepción en terreno", async ({ 
     for (const codigo of Object.keys(MATERIALES)) {
       await page.getByRole("group", { name: `Estado de ${codigo}`, exact: true }).getByRole("button", { name: "OK", exact: true }).click();
     }
-    await page.getByRole("group", { name: "Estado de LOG", exact: true }).getByRole("button", { name: "OK", exact: true }).click();
     await page.getByLabel(/^Recibido por/).fill("Instalador de obra");
-    await page.getByTestId("foto-recepcion").setInputFiles({ name: "lote-en-obra.png", mimeType: "image/png", buffer: PNG_DE_PRUEBA });
+    await page.getByTestId("foto-recepcion").setInputFiles(fotoNueva("lote-en-obra.png"));
+    await page.getByTestId("foto-guia").setInputFiles(fotoNueva("guia-firmada.png"));
     await capturar(page, info, "10-recepcion");
     await page.getByRole("button", { name: "Generar reporte de recepción" }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/seguimiento/${cotizacionId}$`));
@@ -264,17 +275,15 @@ test("Personal de Producción: despacho completo y recepción con faltantes", as
     }
   });
 
-  await test.step("Despacho: sale todo lo cotizado", async () => {
+  await test.step("Despacho: salen todas las varillas cotizadas", async () => {
     await page.goto("/validacion/despacho");
     await page.getByRole("searchbox", { name: "Buscar cotización" }).fill(numero);
     await page.getByRole("link", { name: new RegExp(numero) }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/despacho/${id}$`));
-    for (const [codigo, cantidad] of Object.entries(MATERIALES)) {
-      await expect(page.getByLabel(`Despachada ${codigo}`, { exact: true })).toHaveValue(cantidad);
+    for (const codigo of VARILLAS) {
+      await expect(page.getByLabel(`Despachada ${codigo}`, { exact: true })).toHaveValue(MATERIALES[codigo]);
     }
-    for (const [i, campo] of ["Fabricó", "Soldó", "Contó", "Despachó"].entries()) {
-      await page.getByLabel(new RegExp(`^${campo}`)).fill(`Operario ${i + 1}`);
-    }
+    await expect(page.getByLabel("Despachada CLAMP_F", { exact: true })).toHaveCount(0);
     await page.getByLabel(/^Destino/).fill("Planta de referencia");
     await page.getByRole("button", { name: "Confirmar despacho" }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/seguimiento/${id}$`));
@@ -287,18 +296,19 @@ test("Personal de Producción: despacho completo y recepción con faltantes", as
     await page.getByRole("searchbox", { name: "Buscar cotización" }).fill(numero);
     await page.getByRole("link", { name: new RegExp(numero) }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/recepcion/${id}$`));
-    for (const codigo of [...Object.keys(MATERIALES), "LOG"]) {
+    for (const codigo of Object.keys(MATERIALES)) {
       const estado = codigo === "VAR1650" ? "Diferencia" : "OK";
       await page.getByRole("group", { name: `Estado de ${codigo}`, exact: true }).getByRole("button", { name: estado, exact: true }).click();
     }
     await page.getByLabel("Recibidas VAR1650", { exact: true }).fill("868");
     await page.getByLabel("Observación VAR1650", { exact: true }).fill("Llegaron 2 varillas dobladas por el transporte.");
     await page.getByLabel(/^Recibido por/).fill("Instalador de obra");
-    await page.getByTestId("foto-recepcion").setInputFiles({ name: "lote-en-obra.png", mimeType: "image/png", buffer: PNG_DE_PRUEBA });
+    await page.getByTestId("foto-recepcion").setInputFiles(fotoNueva("lote-en-obra.png"));
+    await page.getByTestId("foto-guia").setInputFiles(fotoNueva("guia-firmada.png"));
     await capturar(page, info, "14-recepcion-con-faltantes");
     await page.getByRole("button", { name: "Generar reporte de recepción" }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/seguimiento/${id}$`));
-    await expect(page.getByText(/11 de 11 materiales revisados · 1 con diferencia · 0 pendientes/)).toBeVisible();
+    await expect(page.getByText(/10 de 10 materiales revisados · 1 con diferencia · 0 pendientes/)).toBeVisible();
     await expect(page.getByText("Llegaron 2 varillas dobladas por el transporte.")).toBeVisible();
     const filas = page.getByRole("row").filter({ has: page.getByRole("cell", { name: /^VAR1650/ }) });
     await expect(filas.last().getByRole("cell").nth(2)).toHaveText("868");
