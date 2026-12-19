@@ -58,7 +58,7 @@ export function LoginPage() {
         className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-[#0b1322] p-10 lg:flex"
         style={{
           backgroundImage:
-            "linear-gradient(rgba(148,163,184,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.07) 1px, transparent 1px)",
+            "linear-gradient(rgba(148,163,184,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.1) 1px, transparent 1px)",
           backgroundSize: "32px 32px",
         }}
       >
@@ -69,10 +69,10 @@ export function LoginPage() {
         <svg
           aria-hidden="true"
           viewBox="0 0 400 220"
-          className="mx-auto w-full max-w-md text-slate-500/40"
+          className="mx-auto w-full max-w-md text-slate-400/70"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1"
+          strokeWidth="1.25"
         >
           {[0, 1, 2, 3].map((fila) => (
             <g key={fila} transform={`translate(${20 + fila * 12} ${20 + fila * 50})`}>
