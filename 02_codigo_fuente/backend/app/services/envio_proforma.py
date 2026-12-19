@@ -27,7 +27,7 @@ def asunto_correo(cotizacion: Cotizacion) -> str:
 
 
 def mensaje_correo(cotizacion: Cotizacion) -> str:
-    """El mismo saludo que ya usaba la pantalla, con la firma de HEXtructure si está configurada."""
+    """El saludo de usted que pidió Santi, con la firma de HEXtructure si está configurada."""
     firma = [
         dato
         for dato in (
@@ -38,8 +38,8 @@ def mensaje_correo(cotizacion: Cotizacion) -> str:
         if dato
     ]
     partes = [
-        f"Buen día, {cotizacion.cliente_nombre}.",
-        f"Le envío la proforma {numero(cotizacion)} de HEXtructure, que va adjunta a este correo en PDF.",
+        f"Estimado/a {cotizacion.cliente_nombre}:",
+        f"Adjunto la proforma {numero(cotizacion)} solicitada.",
         "\n".join(["Saludos,", *firma]),
     ]
     return "\n\n".join(partes)
