@@ -15,7 +15,8 @@ terreno" (permiso recepcion). El seguimiento también lo consulta quien
 tiene el historial (RF-10 y RF-16).
 
 El despacho y la recepción llegan como multipart: el campo `datos` lleva
-el JSON y `fotos` los archivos, en el mismo orden que `datos.fotos`.
+el JSON y `fotos` los archivos, en el mismo orden que `datos.fotos`. La
+recepción lleva además `guia`, la foto de la guía de remisión firmada.
 """
 
 from datetime import date
@@ -162,18 +163,21 @@ def despachar(
 def recibir(
     cotizacion_id: int,
     datos: str = Form(..., description="JSON con RecepcionCrear"),
+    guia: UploadFile | None = File(default=None, description="Foto de la guía de remisión firmada (obligatoria)"),
     fotos: list[UploadFile] = File(default=[]),
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(puede_recibir),
 ) -> ValidacionLeer:
     """
-    Registra el checklist de recepción y pasa la propuesta a recibida
-    (RF-15 → RF-16). Una vez confirmada no se modifica. 409 si no está
-    despachada; 422 si faltan materiales o una diferencia sin observación.
+    Registra el checklist de recepción con la foto de la guía de remisión
+    firmada y pasa la propuesta a recibida (RF-15 → RF-16). Una vez
+    confirmada no se modifica. 409 si no está despachada; 422 si falta la
+    guía, faltan materiales o hay una diferencia sin observación.
     """
     entrada = _leer_datos(RecepcionCrear, datos)
+    foto_guia = _leer_fotos([guia])[0] if guia is not None else None
     try:
-        cotizacion = servicio.registrar_recepcion(db, cotizacion_id, entrada, _leer_fotos(fotos), usuario)
+        cotizacion = servicio.registrar_recepcion(db, cotizacion_id, entrada, _leer_fotos(fotos), usuario, foto_guia)
     except Exception as error:  # noqa: BLE001
         raise _errores(error) from error
     return servicio.a_respuesta(cotizacion)

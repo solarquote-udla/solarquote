@@ -171,6 +171,7 @@ erDiagram
         int tamano_bytes
         bytes contenido
         string huella "SHA-256, nullable"
+        string tipo "foto o guia (una guía por recepción)"
         int conteo_ia "nullable"
         datetime created_at
     }

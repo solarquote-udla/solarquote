@@ -11,6 +11,7 @@ fotos y el conteo con IA (ia-service simulado).
 import json
 import threading
 import time
+import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -92,8 +93,19 @@ def _despacho(api, h, cid: int, datos: dict, fotos: list[tuple[str, bytes]] | No
     )
 
 
-def _recepcion(api, h, cid: int, datos: dict, fotos: list[tuple[str, bytes]] | None = None):
+def _guia() -> tuple[str, bytes]:
+    """Una foto de guía distinta en cada llamada, para que no salte el aviso de foto repetida."""
+    return ("guia.jpg", JPG + uuid.uuid4().bytes)
+
+
+SIN_GUIA = ("", b"")
+
+
+def _recepcion(api, h, cid: int, datos: dict, fotos: list[tuple[str, bytes]] | None = None, guia=None):
+    guia = guia or _guia()
     archivos = [("fotos", (nombre, contenido, "application/octet-stream")) for nombre, contenido in (fotos or [])]
+    if guia is not SIN_GUIA:
+        archivos.insert(0, ("guia", (guia[0], guia[1], "application/octet-stream")))
     return api.post(
         f"/api/validacion/cotizaciones/{cid}/recepcion",
         headers=h,
@@ -444,6 +456,43 @@ def test_checklist_con_ok_diferencia_y_pendiente(api, db, h):
     assert "LOG" not in por_codigo, "la logística no se revisa en la recepción"
     assert [f["nombre_archivo"] for f in rec["fotos"]] == ["descarga.jpg"]
     assert next(e for e in cuerpo["linea_tiempo"] if e["estado"] == "recibida")["responsable"] == "Ing. Pérez"
+
+
+def test_la_recepcion_exige_la_guia_de_remision(api, db, h):
+    """CC-17: la guía firmada por el comprador reemplaza la firma en el celular."""
+    c = _cotizacion(db)
+    _despachar(api, h, db, c)
+    r = _recepcion(api, h, c.id, {"recibido_por": "Ing. Pérez", "items": _checklist_ok(c)}, guia=SIN_GUIA)
+    assert r.status_code == 422 and r.json()["detail"] == "Sube la foto de la guía de remisión firmada."
+    r = _recepcion(api, h, c.id, {"recibido_por": "Ing. Pérez", "items": _checklist_ok(c)}, guia=("guia.pdf", PDF))
+    assert r.status_code == 415
+    assert db.get(Cotizacion, c.id).estado == EstadoCotizacion.DESPACHADA
+
+
+def test_la_guia_va_aparte_de_las_fotos_y_se_puede_ver(api, db, h):
+    c = _cotizacion(db)
+    _despachar(api, h, db, c)
+    guia = ("guia-firmada.jpg", JPG + b"guia-unica")
+    r = _recepcion(api, h, c.id, {"recibido_por": "Ing. Pérez", "items": _checklist_ok(c)}, [("descarga.png", PNG)], guia)
+    assert r.status_code == 201, r.text
+    rec = r.json()["recepcion"]
+    assert rec["guia"]["nombre_archivo"] == "guia-firmada.jpg"
+    assert [f["nombre_archivo"] for f in rec["fotos"]] == ["descarga.png"]
+    foto = api.get(f"/api/validacion/cotizaciones/{c.id}/fotos/{rec['guia']['id']}", headers=h)
+    assert foto.status_code == 200 and foto.content == guia[1]
+
+    otra = _cotizacion(db, numero="CT-904-2026")
+    _despachar(api, h, db, otra)
+    r = _recepcion(api, h, otra.id, {"recibido_por": "Ing. Pérez", "items": _checklist_ok(otra)}, guia=guia)
+    assert r.status_code == 422 and "ya se subió en la recepción de CT-901-2026" in r.json()["detail"]
+
+
+def test_la_misma_foto_como_guia_y_como_evidencia(api, db, h):
+    c = _cotizacion(db)
+    _despachar(api, h, db, c)
+    guia = _guia()
+    r = _recepcion(api, h, c.id, {"recibido_por": "Ing. Pérez", "items": _checklist_ok(c)}, [guia], guia)
+    assert r.status_code == 422 and "misma foto dos veces" in r.json()["detail"]
 
 
 def test_la_recepcion_no_lleva_la_logistica(api, db, h):
