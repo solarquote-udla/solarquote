@@ -38,9 +38,9 @@ import { enlaceCorreoProforma, enlaceWhatsappProforma, nombreArchivoProforma, pr
 const formatoPorcentaje = new Intl.NumberFormat("es-EC", { maximumFractionDigits: 2 });
 
 const BOTON_DESCARGA =
-  "rounded-lg border border-acero-300 px-4 py-2 text-center text-sm text-acero-700 hover:bg-acero-100 disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-md border border-acero-300 px-4 py-2 text-center text-sm text-acero-700 hover:bg-acero-100 disabled:cursor-not-allowed disabled:opacity-50";
 const BOTON_ENVIO =
-  "rounded-lg border border-acero-300 px-4 py-2 text-center text-sm text-acero-700 hover:bg-acero-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:pointer-events-none";
+  "rounded-md border border-acero-300 px-4 py-2 text-center text-sm text-acero-700 hover:bg-acero-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:pointer-events-none";
 
 /** Ruta por la que se llegó al detalle (con los filtros del historial activos) */
 interface EstadoNavegacion {
@@ -168,8 +168,8 @@ export function CotizacionDetallePage() {
   }, [cotizacionId]);
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <nav className="text-sm text-acero-500">
+    <div className="w-full">
+      <nav className="text-xs text-acero-500">
         <button type="button" onClick={volver} className="hover:text-solar-700 hover:underline">
           ← Volver
         </button>
@@ -182,14 +182,14 @@ export function CotizacionDetallePage() {
       </nav>
 
       {cargando ? (
-        <p className="mt-6 text-sm text-acero-500">Cargando cotización…</p>
+        <p className="mt-4 text-sm text-acero-500">Cargando cotización…</p>
       ) : error ? (
-        <div className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+        <div className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
       ) : cotizacion ? (
         <>
           <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h1 className="text-2xl font-bold text-acero-900">{cotizacion.cliente_nombre}</h1>
+              <h1 className="text-lg font-semibold text-acero-900">{cotizacion.cliente_nombre}</h1>
             </div>
             <div className="text-right">
               <EstadoCotizacionBadge estado={cotizacion.estado} />
@@ -249,7 +249,7 @@ export function CotizacionDetallePage() {
             <div
               role={avisoEdicion.tipo === "error" ? "alert" : "status"}
               className={[
-                "mt-3 rounded-lg border px-4 py-3 text-sm",
+                "mt-3 rounded-md border px-3 py-2 text-sm",
                 avisoEdicion.tipo === "error" ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-800",
               ].join(" ")}
             >
@@ -258,13 +258,13 @@ export function CotizacionDetallePage() {
           )}
 
           {errorDescarga && (
-            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               {errorDescarga}
             </div>
           )}
 
           {lineaTiempo && (
-            <section className="mt-6 rounded-xl border border-acero-200 bg-superficie p-5">
+            <section className="mt-4 rounded-md border border-acero-200 bg-superficie p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-acero-900">Estado de la propuesta</h2>
                 <Link
@@ -280,8 +280,8 @@ export function CotizacionDetallePage() {
             </section>
           )}
 
-          <div className="mt-6 grid gap-6 sm:grid-cols-2">
-            <section className="rounded-xl border border-acero-200 bg-superficie p-5">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <section className="rounded-md border border-acero-200 bg-superficie p-4">
               <h2 className="text-sm font-semibold text-acero-900">Cliente</h2>
               <dl className="mt-3 space-y-1 text-sm">
                 <div className="flex justify-between gap-4">
@@ -295,7 +295,7 @@ export function CotizacionDetallePage() {
               </dl>
             </section>
 
-            <section className="rounded-xl border border-acero-200 bg-superficie p-5">
+            <section className="rounded-md border border-acero-200 bg-superficie p-4">
               <h2 className="text-sm font-semibold text-acero-900">Proyecto</h2>
               <dl className="mt-3 space-y-1 text-sm">
                 <div className="flex justify-between gap-4">
@@ -310,24 +310,24 @@ export function CotizacionDetallePage() {
             </section>
           </div>
 
-          <section className="mt-6 overflow-hidden rounded-xl border border-acero-200 bg-superficie">
+          <section className="mt-4 overflow-hidden rounded-md border border-acero-200 bg-superficie">
             <h2 className="border-b border-acero-200 bg-acero-50 px-5 py-3 text-sm font-semibold text-acero-900">
               Ítems cotizados
             </h2>
             <table className="w-full text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-acero-500">
                 <tr>
-                  <th className="px-5 py-2 font-medium">Paneles en el largo (L)</th>
-                  <th className="px-5 py-2 font-medium">Paneles en el ancho (A)</th>
-                  <th className="px-5 py-2 font-medium">Bloques iguales (B)</th>
+                  <th className="px-4 py-1.5 font-medium">Paneles en el largo (L)</th>
+                  <th className="px-4 py-1.5 font-medium">Paneles en el ancho (A)</th>
+                  <th className="px-4 py-1.5 font-medium">Bloques iguales (B)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-acero-100">
                 {cotizacion.items.map((item, i) => (
                   <tr key={i}>
-                    <td className="px-5 py-2 text-acero-700">{item.paneles_largo}</td>
-                    <td className="px-5 py-2 text-acero-700">{item.paneles_ancho}</td>
-                    <td className="px-5 py-2 text-acero-700">{item.bloques}</td>
+                    <td className="px-4 py-1.5 text-acero-700">{item.paneles_largo}</td>
+                    <td className="px-4 py-1.5 text-acero-700">{item.paneles_ancho}</td>
+                    <td className="px-4 py-1.5 text-acero-700">{item.bloques}</td>
                   </tr>
                 ))}
               </tbody>
@@ -352,9 +352,9 @@ export function CotizacionDetallePage() {
             />
           ) : (
             <>
-          <section className="mt-6 overflow-hidden rounded-xl border border-acero-200 bg-superficie">
+          <section className="mt-4 overflow-hidden rounded-md border border-acero-200 bg-superficie">
             {/* El botón va junto a lo que corrige (revisión del 16 de diciembre) */}
-            <div className="flex items-center justify-between gap-3 border-b border-acero-200 bg-acero-50 px-5 py-2">
+            <div className="flex items-center justify-between gap-3 border-b border-acero-200 bg-acero-50 px-4 py-1.5">
               <h2 className="py-1 text-sm font-semibold text-acero-900">Materiales</h2>
               {puedeEditar && (
                 <button
@@ -363,7 +363,7 @@ export function CotizacionDetallePage() {
                     setAvisoEdicion(null);
                     setEditando(true);
                   }}
-                  className="rounded-lg border border-solar-500 px-3 py-1.5 text-sm font-semibold text-solar-700 hover:bg-solar-50"
+                  className="rounded-md border border-solar-500 px-3 py-1.5 text-sm font-semibold text-solar-700 hover:bg-solar-50"
                 >
                   Editar cotización
                 </button>
@@ -372,29 +372,29 @@ export function CotizacionDetallePage() {
             <table className="w-full text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-acero-500">
                 <tr>
-                  <th className="px-5 py-2 font-medium">Código</th>
-                  <th className="px-5 py-2 font-medium">Material</th>
-                  <th className="px-5 py-2 text-right font-medium">Cantidad</th>
-                  <th className="px-5 py-2 text-right font-medium">Precio unitario</th>
-                  <th className="px-5 py-2 text-right font-medium">Subtotal</th>
+                  <th className="px-4 py-1.5 font-medium">Código</th>
+                  <th className="px-4 py-1.5 font-medium">Material</th>
+                  <th className="px-4 py-1.5 text-right font-medium">Cantidad</th>
+                  <th className="px-4 py-1.5 text-right font-medium">Precio unitario</th>
+                  <th className="px-4 py-1.5 text-right font-medium">Subtotal</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-acero-100">
                 {cotizacion.materiales.map((m) => (
                   <tr key={m.material_id}>
-                    <td className="px-5 py-2 font-mono text-xs text-acero-500">{m.codigo}</td>
-                    <td className="px-5 py-2 text-acero-700">
+                    <td className="px-4 py-1.5 font-mono text-xs text-acero-500">{m.codigo}</td>
+                    <td className="px-4 py-1.5 text-acero-700">
                       {m.nombre} <span className="text-acero-400">({m.unidad})</span>
                     </td>
-                    <td className="px-5 py-2 text-right text-acero-700">
+                    <td className="px-4 py-1.5 text-right text-acero-700">
                       {formatoCantidad(m.cantidad)}
                       {m.cantidad_calculada != null && m.cantidad_calculada !== m.cantidad && (
                         <span className="block text-xs text-acero-400">El sistema calculó {formatoCantidad(m.cantidad_calculada)}</span>
                       )}
                       {m.cantidad_calculada === null && <span className="block text-xs text-acero-400">agregado a mano</span>}
                     </td>
-                    <td className="px-5 py-2 text-right text-acero-700">{formatoMoneda(m.precio_unitario)}</td>
-                    <td className="px-5 py-2 text-right font-medium text-acero-800">
+                    <td className="px-4 py-1.5 text-right text-acero-700">{formatoMoneda(m.precio_unitario)}</td>
+                    <td className="px-4 py-1.5 text-right font-medium text-acero-800">
                       {formatoMoneda(m.cantidad * Number(m.precio_unitario))}
                     </td>
                   </tr>
@@ -403,7 +403,7 @@ export function CotizacionDetallePage() {
             </table>
           </section>
 
-          <section className="mt-6 flex justify-end">
+          <section className="mt-4 flex justify-end">
             <dl className="w-full max-w-xs space-y-1 text-sm sm:w-72">
               <div className="flex justify-between">
                 <dt className="text-acero-500">Subtotal</dt>
