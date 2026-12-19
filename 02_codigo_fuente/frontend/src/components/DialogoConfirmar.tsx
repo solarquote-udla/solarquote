@@ -34,7 +34,7 @@ export function DialogoConfirmar({ titulo, mensaje, confirmar, tono = "peligro",
         aria-modal="true"
         aria-labelledby="dialogo-titulo"
         aria-describedby="dialogo-mensaje"
-        className="w-full max-w-sm rounded-xl border border-acero-200 bg-superficie p-5 shadow-lg"
+        className="w-full max-w-sm rounded-md border border-acero-300 bg-superficie p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="dialogo-titulo" className="text-base font-semibold text-acero-900">
@@ -48,7 +48,7 @@ export function DialogoConfirmar({ titulo, mensaje, confirmar, tono = "peligro",
             ref={cancelar}
             type="button"
             onClick={onCancelar}
-            className="rounded-lg border border-acero-300 px-4 py-2 text-sm text-acero-700 hover:bg-acero-100"
+            className="rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100"
           >
             Cancelar
           </button>
@@ -57,8 +57,8 @@ export function DialogoConfirmar({ titulo, mensaje, confirmar, tono = "peligro",
             onClick={onConfirmar}
             className={
               tono === "peligro"
-                ? "rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
-                : "rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 hover:bg-solar-600"
+                ? "rounded-md bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700"
+                : "rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 hover:bg-solar-600"
             }
           >
             {confirmar}
