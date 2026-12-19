@@ -155,10 +155,7 @@ erDiagram
         int id PK
         int cotizacion_id FK, UK
         int usuario_id FK
-        string fabricado_por
-        string soldado_por
-        string contado_por
-        string despachado_por
+        string encargado "empaque y calidad"
         string destino
         string justificacion "nullable"
         datetime created_at
@@ -173,6 +170,7 @@ erDiagram
         string formato
         int tamano_bytes
         bytes contenido
+        string huella "SHA-256, nullable"
         int conteo_ia "nullable"
         datetime created_at
     }

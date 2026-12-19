@@ -46,21 +46,17 @@ class FotoDespachoEntrada(BaseModel):
 
 class DespachoCrear(BaseModel):
     """
-    Quién despachó no se envía: es el usuario conectado. Si no se indica
-    quién contó, también es el usuario conectado. Si no se indica el
-    destino, es la dirección del proyecto.
+    El encargado de empaque y calidad no se envía: es el usuario conectado.
+    Si no se indica el destino, es la dirección del proyecto. Los ítems son
+    solo los materiales que se despachan (las varillas).
     """
 
-    fabricado_por: str = Field(max_length=120)
-    soldado_por: str = Field(max_length=120)
-    contado_por: str | None = Field(default=None, max_length=120)
     destino: str | None = Field(default=None, max_length=200)
     justificacion: str | None = Field(default=None, max_length=2000)
     items: list[ItemDespachoEntrada] = Field(min_length=1, max_length=100)
     fotos: list[FotoDespachoEntrada] = Field(default_factory=list, max_length=MAXIMO_FOTOS)
 
-    _obligatorios = field_validator("fabricado_por", "soldado_por")(_texto_obligatorio)
-    _opcional = field_validator("contado_por", "destino", "justificacion")(_texto_opcional)
+    _opcional = field_validator("destino", "justificacion")(_texto_opcional)
 
 
 class ItemRecepcionEntrada(BaseModel):
@@ -103,6 +99,8 @@ class MaterialAValidarLeer(BaseModel):
     nombre: str
     unidad: str
     cantidad: int
+    se_despacha: bool = Field(description="Va en el despacho de planta (las varillas)")
+    se_recibe: bool = Field(description="Se revisa en la recepción (todo menos la logística)")
 
 
 class FotoLeer(BaseModel):
@@ -123,10 +121,7 @@ class ItemDespachoLeer(BaseModel):
 
 
 class DespachoLeer(BaseModel):
-    fabricado_por: str
-    soldado_por: str
-    contado_por: str
-    despachado_por: str
+    encargado: str = Field(description="Encargado de empaque y calidad: el usuario que registró el despacho")
     destino: str
     justificacion: str | None
     registrado_por: str
@@ -204,9 +199,3 @@ class ConteoVarillasLeer(BaseModel):
     advertencias: list[str]
     foto_repetida: str | None = Field(default=None, description="Aviso si la foto ya se usó en otro despacho o recepción")
 
-
-class PersonaLeer(BaseModel):
-    """Un usuario activo, para elegir quién fabricó, soldó o contó."""
-
-    id: int
-    nombre: str

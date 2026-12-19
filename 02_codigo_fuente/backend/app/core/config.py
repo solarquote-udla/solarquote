@@ -147,6 +147,11 @@ class Settings(BaseSettings):
     # ejemplo, el motivo de una vigencia corta). Vacío = solo los días.
     PROFORMA_NOTA_VIGENCIA: str = ""
 
+    # Materiales que se cuentan y se despachan en planta (plan del 19 de
+    # diciembre con Santi: solo varillas). Códigos separados por comas; si
+    # Santi cambia la lista, se cambia la variable en Railway.
+    DESPACHO_CODIGOS: str = "VAR1650,VAR1350,ANT_VAR"
+
     @field_validator("PROFORMA_PAGO_60_DIAS_PCT")
     @classmethod
     def _validar_porcentajes_de_pago(cls, valor: Decimal, info) -> Decimal:
@@ -158,6 +163,10 @@ class Settings(BaseSettings):
                 f"Los porcentajes de pago deben sumar 100 (anticipo {anticipo} + entrega {entrega} + 60 días {valor})"
             )
         return valor
+
+    @property
+    def codigos_despacho(self) -> frozenset[str]:
+        return frozenset(c.strip().upper() for c in self.DESPACHO_CODIGOS.split(",") if c.strip())
 
     @property
     def cors_origins_list(self) -> list[str]:
