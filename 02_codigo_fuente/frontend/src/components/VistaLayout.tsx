@@ -181,9 +181,11 @@ export function VistaLayout({ terreno, caminos, caminosGuia, bloques, orientacio
             <span className="inline-block h-3 w-3 rounded-sm bg-sky-600" /> Bloque
           </span>
         )}
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-sm border-2 border-dashed border-amber-400" /> No compacto
-        </span>
+        {bloques.some((b) => !b.en_proporcion) && (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-3 w-3 rounded-sm border-2 border-dashed border-amber-400" /> No compacto
+          </span>
+        )}
         {caminos.length > 0 && (
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-3 w-3 rounded-sm bg-acero-300" /> {caminosGuia?.some(Boolean) ? "Camino de acceso" : "Camino"}

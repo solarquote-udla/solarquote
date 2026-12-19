@@ -337,6 +337,9 @@ def test_word_resumen_notas_pagos_y_vigencia(db: Session, datos_oferente) -> Non
     assert ["40%", "Entrega", "$ 176,00"] in filas
     assert ["30%", "A 60 días de la entrega", "$ 132,00"] in filas
     assert ["Total", "Total sin I.V.A.", "$ 440,00"] in filas
+    # Cierra con el mismo TOTAL del resumen, para que arriba y abajo cuadren
+    assert ["", "I.V.A. 15%", "$ 66,00"] in filas
+    assert ["Total", "Total con I.V.A.", "$ 506,00"] in filas
 
     assert "VIGENCIA DE LA OFERTA: 15 DÍAS." in texto
     assert "Banco: Banco de Prueba" in texto
@@ -492,6 +495,22 @@ def test_excel_total_sin_iva_suma_los_tramos_de_pago(db: Session, datos_oferente
 
     assert fila_total == ultima + 1
     assert hoja[f"D{fila_total}"].value == f"=SUM(D{primera}:D{ultima})"
+
+
+def test_excel_forma_de_pago_cierra_con_el_mismo_total_del_resumen(db: Session, datos_oferente) -> None:
+    """Anita (16/12): el total de abajo no cuadraba con el de arriba porque los tramos van sin IVA."""
+    cotizacion = _cotizacion_con_materiales(db)
+
+    hoja = load_workbook(io.BytesIO(documentos.generar_excel(cotizacion)), data_only=False).active
+
+    fila_iva_resumen = _fila_con_etiqueta(hoja, "IVA 15%", "F")
+    fila_sin_iva = _fila_con_etiqueta(hoja, "Total sin I.V.A.", "B")
+    fila_iva = _fila_con_etiqueta(hoja, "I.V.A. 15%", "B")
+    fila_con_iva = _fila_con_etiqueta(hoja, "Total con I.V.A.", "B")
+
+    assert (fila_iva, fila_con_iva) == (fila_sin_iva + 1, fila_sin_iva + 2)
+    assert hoja[f"D{fila_iva}"].value == f"=G{fila_iva_resumen}"
+    assert hoja[f"D{fila_con_iva}"].value == f"=D{fila_sin_iva}+D{fila_iva}"
 
 
 def test_excel_sin_tramos_propios_usa_los_de_la_configuracion(db: Session, datos_oferente) -> None:

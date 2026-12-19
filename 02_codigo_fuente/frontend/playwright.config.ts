@@ -2,8 +2,8 @@
  * Pruebas de extremo a extremo (SQ-137) con Playwright.
  *
  * Recorren las pantallas reales contra un sistema levantado: frontend,
- * backend, calc-service y la base. No corren en el CI porque necesitan
- * todo el sistema; se ejecutan a mano en cada corte. Ver e2e/README.md.
+ * backend, calc-service y la base. En el CI corren en el job e2e, que
+ * levanta todo en el runner; en local se corren a mano. Ver e2e/README.md.
  *
  *   E2E_EMAIL=... E2E_PASSWORD=... npm run e2e
  */
