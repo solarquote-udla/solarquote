@@ -105,6 +105,7 @@ const RECEPCION = {
   registrado_por: "Operario",
   created_at: "2026-10-22T10:00:00Z",
   fotos: [],
+  guia: null,
   revisados: 2,
   diferencias: 1,
   pendientes: 1,
@@ -322,6 +323,12 @@ async function abrirRecepcion() {
 const fila = (codigo: string) => screen.getByTestId(`fila-${codigo}`);
 const botonRecibir = () => screen.getByText("Generar reporte de recepción") as HTMLButtonElement;
 
+function subirGuia() {
+  const guia = new File([new Uint8Array(10)], "guia-firmada.jpg", { type: "image/jpeg" });
+  fireEvent.change(screen.getByTestId("foto-guia"), { target: { files: [guia] } });
+  return guia;
+}
+
 describe("Recepción en terreno", () => {
   it("espera lo despachado, no lo cotizado, y cuenta revisados y diferencias", async () => {
     await abrirRecepcion();
@@ -350,6 +357,8 @@ describe("Recepción en terreno", () => {
   it("una diferencia exige la cantidad recibida y la observación", async () => {
     await abrirRecepcion();
     fireEvent.change(screen.getByPlaceholderText(/Instalador u operario/), { target: { value: "Ing. Pérez" } });
+    expect(botonRecibir().title).toBe("Sube la foto de la guía de remisión firmada.");
+    subirGuia();
     expect(botonRecibir().disabled).toBe(false);
 
     fireEvent.click(within(fila("VAR1650")).getByText("Diferencia"));
@@ -375,6 +384,7 @@ describe("Recepción en terreno", () => {
     fireEvent.click(within(fila("VAR1650")).getByText("Diferencia"));
     fireEvent.change(screen.getByLabelText("Recibidas VAR1650"), { target: { value: "342" } });
     fireEvent.change(screen.getByLabelText("Observación VAR1650"), { target: { value: "8 dobladas" } });
+    const guia = subirGuia();
 
     await act(async () => {
       fireEvent.click(botonRecibir());
@@ -382,7 +392,7 @@ describe("Recepción en terreno", () => {
     });
 
     expect(servicio.confirmarRecepcion).toHaveBeenCalledOnce();
-    const [, datos, fotos] = vi.mocked(servicio.confirmarRecepcion).mock.calls[0];
+    const [, datos, fotos, guiaEnviada] = vi.mocked(servicio.confirmarRecepcion).mock.calls[0];
     expect(datos).toEqual({
       recibido_por: "Ing. Pérez",
       observaciones: null,
@@ -394,6 +404,7 @@ describe("Recepción en terreno", () => {
     });
     expect(datos.items.map((i) => i.material_id)).not.toContain(13);
     expect(fotos).toEqual([]);
+    expect(guiaEnviada).toBe(guia);
     expect(await screen.findByText("SEGUIMIENTO")).toBeTruthy();
   });
 

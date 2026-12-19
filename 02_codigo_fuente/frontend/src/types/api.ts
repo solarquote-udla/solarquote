@@ -924,6 +924,8 @@ export interface Recepcion {
   created_at: string;
   items: ItemRecepcion[];
   fotos: FotoValidacion[];
+  /** Foto de la guía de remisión firmada por quien recibe */
+  guia: FotoValidacion | null;
   revisados: number;
   diferencias: number;
   pendientes: number;
