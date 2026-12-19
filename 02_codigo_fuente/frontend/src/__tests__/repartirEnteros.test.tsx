@@ -1,6 +1,6 @@
 /**
  * Paneles por inversor en el Paso 2: la suma tiene que dar los paneles del
- * proyecto (revisión con Anita del 16 de diciembre, sin el "~").
+ * proyecto (revisión del 16 de diciembre, sin el "~").
  */
 import { describe, expect, it } from "vitest";
 

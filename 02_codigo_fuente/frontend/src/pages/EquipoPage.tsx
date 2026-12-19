@@ -672,8 +672,10 @@ export function EquipoPage() {
         )
       : null;
   // Paneles que le tocarían a cada inversor, en proporción a su potencia.
-  // Sin "~" (Anita lo leyó como "menos", 16 de diciembre): los restos del
-  // redondeo se reparten para que la suma dé justo los paneles del proyecto.
+  // "unos N paneles" y no "~N" (revisión del 16 de diciembre: el "~" se leía
+  // como "menos"). Es una estimación: sale de la potencia objetivo y el
+  // layout reparte por bloques enteros. Los restos del redondeo se reparten
+  // para que la suma dé justo los paneles del proyecto.
   const sumaPotencias = analisis ? analisis.potenciaAcKw : null;
   const repartoPaneles =
     panelesObjetivo && sumaPotencias ? repartirEnteros(panelesObjetivo, potencias.map((p) => p ?? 0)) : null;
@@ -935,7 +937,7 @@ export function EquipoPage() {
                         <span className={`text-sm font-semibold ${color.texto}`}>Inversor {i + 1}</span>
                       </span>
                       <span className="flex items-center gap-3">
-                        {paneles != null && <span className="text-xs text-acero-500">{numero(paneles, 0)} paneles</span>}
+                        {paneles != null && <span className="text-xs text-acero-500">unos {numero(paneles, 0)} paneles</span>}
                         <button
                           type="button"
                           onClick={() => quitarInversor(i)}

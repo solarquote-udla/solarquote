@@ -6,7 +6,7 @@
  * de diciembre también se quitan los de la fórmula; solo la logística se
  * queda, porque su monto va en las condiciones. Si se corrige una
  * cantidad de la fórmula, la original se muestra como "El sistema
- * calculó 348" (Anita no entendió "fórmula", revisión del 16 de diciembre).
+ * calculó 348" (revisión del 16 de diciembre: "fórmula" no se entendía).
  *
  * El precio unitario también se corrige, solo para esta cotización (Santi,
  * 15 de diciembre: el catálogo es la base y en cada proforma se ajusta).
@@ -69,7 +69,7 @@ const aPrecio = (valor: string) => (valor.trim() === "" ? NaN : Number(valor.tri
 /** Error de un precio escrito, o null si está bien. */
 function errorPrecio(valor: string): string | null {
   const n = aPrecio(valor);
-  if (!Number.isFinite(n) || n <= 0) return "Mayor que 0.";
+  if (!Number.isFinite(n) || n <= 0) return "Número mayor que 0.";
   if (n > PRECIO_MAXIMO) return `Máximo ${formatoMoneda(PRECIO_MAXIMO)}.`;
   if (Math.abs(Math.round(n * 100) - n * 100) > 1e-6) return "Dos decimales como máximo.";
   return null;

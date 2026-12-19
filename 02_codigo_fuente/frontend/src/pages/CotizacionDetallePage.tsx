@@ -345,7 +345,7 @@ export function CotizacionDetallePage() {
                 setEditando(false);
                 setAvisoEdicion(
                   errorGuardado
-                    ? { tipo: "error", texto: `${errorGuardado}. Abajo está la cotización como quedó.` }
+                    ? { tipo: "error", texto: `${errorGuardado.replace(/\.$/, "")}. Abajo está la cotización como quedó.` }
                     : { tipo: "ok", texto: "Cotización corregida: el Word y el Excel ya salen con los valores nuevos." },
                 );
               }}
@@ -353,7 +353,7 @@ export function CotizacionDetallePage() {
           ) : (
             <>
           <section className="mt-6 overflow-hidden rounded-xl border border-acero-200 bg-superficie">
-            {/* El botón va junto a lo que corrige (revisión con Anita del 16 de diciembre) */}
+            {/* El botón va junto a lo que corrige (revisión del 16 de diciembre) */}
             <div className="flex items-center justify-between gap-3 border-b border-acero-200 bg-acero-50 px-5 py-2">
               <h2 className="py-1 text-sm font-semibold text-acero-900">Materiales</h2>
               {puedeEditar && (

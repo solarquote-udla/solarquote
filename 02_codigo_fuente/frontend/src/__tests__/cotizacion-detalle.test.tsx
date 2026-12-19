@@ -3,6 +3,7 @@
  * la cotización.
  */
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { telefonoWhatsapp } from "@/utils/proforma";
@@ -448,7 +449,7 @@ describe("Corregir la cotización antes de enviarla (pedido de Joseph del 7 de d
   });
 });
 
-describe("Precio unitario y textos de la edición (revisión con Anita del 16 de diciembre)", () => {
+describe("Precio unitario y textos de la edición (revisión del 16 de diciembre)", () => {
   const abrir = async () => {
     montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
     await screen.findByText("SolarAndes Instalaciones");
@@ -479,8 +480,8 @@ describe("Precio unitario y textos de la edición (revisión con Anita del 16 de
   });
 
   it.each([
-    ["0", "Mayor que 0."],
-    ["abc", "Mayor que 0."],
+    ["0", "Número mayor que 0."],
+    ["abc", "Número mayor que 0."],
     ["0,355", "Dos decimales como máximo."],
     ["10000,01", "Máximo $ 10.000,00."],
   ])("un precio de %s no se puede guardar", async (valor, mensaje) => {
@@ -528,6 +529,37 @@ describe("Precio unitario y textos de la edición (revisión con Anita del 16 de
     expect(agregarMaterialCotizacion).toHaveBeenCalledWith(7, 9, 10);
     expect(editarPrecioMaterial).toHaveBeenCalledWith(7, 9, 0.75);
     expect(agregarMaterialCotizacion.mock.invocationCallOrder[0]).toBeLessThan(editarPrecioMaterial.mock.invocationCallOrder[0]);
+  });
+
+  it("si la propuesta ya se envió desde otra pestaña, muestra el mensaje del backend y recarga la cotización", async () => {
+    const base = await obtenerCotizacion();
+    const detalle = "La propuesta CT-130-2026 ya se envió al cliente: no se puede corregir.";
+    editarPrecioMaterial.mockRejectedValueOnce(
+      new AxiosError("409", "ERR_BAD_REQUEST", undefined, undefined, {
+        status: 409,
+        statusText: "Conflict",
+        data: { detail: detalle },
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      } as never),
+    );
+    // Lo que devuelve el backend al recargar: ya enviada, con el precio de antes
+    obtenerCotizacion.mockResolvedValueOnce(base as never).mockResolvedValueOnce({ ...base, enviada_at: "2026-12-19T10:00:00Z" } as never);
+    const llamadas = obtenerCotizacion.mock.calls.length;
+    await abrir();
+    fireEvent.click(screen.getByText("Editar cotización"));
+    fireEvent.change(screen.getByLabelText("Precio unitario de TORNILLO_M8"), { target: { value: "0,40" } });
+    await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
+
+    expect(
+      await screen.findByText("La propuesta CT-130-2026 ya se envió al cliente: no se puede corregir. Abajo está la cotización como quedó."),
+    ).toBeTruthy();
+    // Se recargó: ya no se edita y el precio es el del backend
+    // Una al abrir y otra al recargar después del 409
+    expect(obtenerCotizacion.mock.calls.length - llamadas).toBe(2);
+    expect(screen.queryByText("Guardar cambios")).toBeNull();
+    expect(screen.queryByText("Editar cotización")).toBeNull();
+    expect(screen.getByText("$ 0,35")).toBeTruthy();
   });
 
   it("un material nuevo al precio del catálogo no llama a cambiar el precio", async () => {
