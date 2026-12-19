@@ -63,10 +63,10 @@ def test_envia_el_pdf_al_correo_del_cliente_y_la_marca_enviada(api, db, h, brevo
     assert cuerpo["to"] == [{"email": "proyectos@solarandes.ec", "name": "SolarAndes Instalaciones"}]
     assert cuerpo["subject"] == "Cotización CT-130-2026 - HEXtructure"
     assert cuerpo["replyTo"] == {"email": "prueba@example.com"}
-    assert cuerpo["textContent"].startswith("Buen día, SolarAndes Instalaciones.")
-    assert "Le envío la proforma CT-130-2026 de HEXtructure" in cuerpo["textContent"]
+    assert cuerpo["textContent"].startswith("Estimado/a SolarAndes Instalaciones:")
+    assert "Adjunto la proforma CT-130-2026 solicitada." in cuerpo["textContent"]
     assert "Representante de Prueba" in cuerpo["textContent"]
-    assert "<p>Buen día, SolarAndes Instalaciones.</p>" in cuerpo["htmlContent"]
+    assert "<p>Estimado/a SolarAndes Instalaciones:</p>" in cuerpo["htmlContent"]
     [adjunto] = cuerpo["attachment"]
     assert adjunto["name"] == "Proforma CT-130-2026.pdf"
     assert base64.b64decode(adjunto["content"]).startswith(b"%PDF-")
