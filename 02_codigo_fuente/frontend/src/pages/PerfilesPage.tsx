@@ -59,7 +59,7 @@ function nivelDeAcceso(perfil: Perfil, totalPermisos: number): string {
 }
 
 const claseCampo =
-  "w-full rounded-lg border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 disabled:opacity-60";
+  "w-full rounded-md border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 disabled:opacity-60";
 
 export function PerfilesPage() {
   const { usuario, refrescarSesion } = useAuth();
@@ -219,18 +219,18 @@ export function PerfilesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <nav className="text-sm text-acero-500">
+    <div className="w-full">
+      <nav className="text-xs text-acero-500">
         <span>Configuración</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span>Seguridad</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span className="text-acero-700">Perfiles</span>
       </nav>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-acero-900">Perfiles</h1>
+          <h1 className="text-lg font-semibold text-acero-900">Perfiles</h1>
           <p className="mt-1 text-sm text-acero-500">
             Cada perfil define qué opciones del menú ven sus usuarios
           </p>
@@ -239,7 +239,7 @@ export function PerfilesPage() {
           type="button"
           onClick={() => elegir("nuevo")}
           disabled={esNuevo}
-          className="rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:opacity-50"
+          className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:opacity-50"
         >
           + Nuevo perfil
         </button>
@@ -249,7 +249,7 @@ export function PerfilesPage() {
         <div
           role={error ? "alert" : "status"}
           className={[
-            "mt-4 rounded-lg border px-4 py-3 text-sm",
+            "mt-4 rounded-md border px-3 py-2 text-sm",
             error ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-800",
           ].join(" ")}
         >
@@ -258,9 +258,9 @@ export function PerfilesPage() {
       )}
 
       {cargando ? (
-        <p className="mt-6 text-sm text-acero-500">Cargando perfiles…</p>
+        <p className="mt-4 text-sm text-acero-500">Cargando perfiles…</p>
       ) : (
-        <div className="mt-6 grid gap-6 lg:grid-cols-[300px_1fr]">
+        <div className="mt-4 grid gap-4 lg:grid-cols-[300px_1fr]">
           {/* Lista de perfiles */}
           <ul className="space-y-2">
             {perfiles.map((p) => (
@@ -269,7 +269,7 @@ export function PerfilesPage() {
                   type="button"
                   onClick={() => elegir(p.id)}
                   className={[
-                    "w-full rounded-xl border p-4 text-left transition",
+                    "w-full rounded-md border p-4 text-left transition",
                     seleccion === p.id
                       ? "border-solar-500 bg-solar-50"
                       : "border-acero-200 bg-superficie hover:border-acero-300",
@@ -294,7 +294,7 @@ export function PerfilesPage() {
               </li>
             ))}
             {esNuevo && (
-              <li className="rounded-xl border border-dashed border-solar-500 bg-solar-50 p-4 text-sm font-semibold text-solar-700">
+              <li className="rounded-md border border-dashed border-solar-500 bg-solar-50 p-4 text-sm font-semibold text-solar-700">
                 Nuevo perfil
               </li>
             )}
@@ -304,8 +304,8 @@ export function PerfilesPage() {
           {seleccion === null ? (
             <p className="text-sm text-acero-500">Elige un perfil para ver sus permisos.</p>
           ) : (
-            <section className="rounded-xl border border-acero-200 bg-superficie">
-              <div className="border-b border-acero-200 p-6">
+            <section className="rounded-md border border-acero-200 bg-superficie">
+              <div className="border-b border-acero-200 p-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block text-sm font-medium text-acero-700">
                     Nombre del perfil
@@ -340,13 +340,13 @@ export function PerfilesPage() {
                 </div>
 
                 {(perfil?.acceso_total ?? false) && (
-                  <p className="mt-4 rounded-lg border border-solar-200 bg-solar-50 px-4 py-3 text-sm text-solar-800">
+                  <p className="mt-4 rounded-md border border-solar-200 bg-solar-50 px-3 py-2 text-sm text-solar-800">
                     Acceso total: tiene todas las opciones, incluidas las que se agreguen en el futuro. Este perfil no
                     se puede modificar.
                   </p>
                 )}
                 {esMiPerfil && (
-                  <p className="mt-4 rounded-lg border border-acero-300 bg-acero-100 px-4 py-3 text-sm text-acero-700">
+                  <p className="mt-4 rounded-md border border-acero-300 bg-acero-100 px-3 py-2 text-sm text-acero-700">
                     Es tu propio perfil: sus permisos solo los cambia un Gerente General u otro usuario con el
                     permiso Perfiles.
                   </p>
@@ -357,7 +357,7 @@ export function PerfilesPage() {
                   </p>
                 )}
                 {!soloLectura && borrador.permisos.size === 0 && (
-                  <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                     Sin permisos, los usuarios de este perfil solo verán el Dashboard.
                   </p>
                 )}
@@ -370,7 +370,7 @@ export function PerfilesPage() {
                   const activas = opciones.filter((o) => (perfil?.acceso_total ?? false) || borrador.permisos.has(o.codigo)).length;
                   const faltanActivables = opciones.some((o) => !borrador.permisos.has(o.codigo) && puedoActivar(o.codigo));
                   return (
-                    <div key={grupo} className="p-6">
+                    <div key={grupo} className="p-4">
                       <div className="mb-3 flex items-center justify-between">
                         <p className="text-xs font-semibold tracking-wider text-acero-400">
                           {grupo} <span className="ml-2 font-normal">{activas} de {opciones.length}</span>
@@ -408,7 +408,7 @@ export function PerfilesPage() {
 
               {/* Acciones */}
               {!soloLectura && (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-acero-200 p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-acero-200 p-4">
                   <div>
                     {perfil && !perfil.es_sistema && !confirmandoEliminar && (
                       <button
@@ -458,7 +458,7 @@ export function PerfilesPage() {
                           if (esNuevo) elegir(perfiles[0]?.id ?? null);
                           else setBorrador(original);
                         }}
-                        className="rounded-lg border border-acero-300 px-4 py-2 text-sm text-acero-700 hover:bg-acero-100"
+                        className="rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100"
                       >
                         {esNuevo ? "Cancelar" : "Descartar cambios"}
                       </button>
@@ -467,7 +467,7 @@ export function PerfilesPage() {
                       type="button"
                       onClick={() => void unaVez("guardar", guardar)}
                       disabled={!sucio || guardando || (nombreEditable && !nombreValido)}
-                      className="rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {guardando ? "Guardando…" : esNuevo ? "Crear perfil" : "Guardar cambios"}
                     </button>

@@ -24,35 +24,28 @@ export function AppLayout() {
 
   const grupos = menuVisible(tienePermiso);
 
-  const iniciales = usuario?.nombre
-    .split(" ")
-    .slice(0, 2)
-    .map((parte) => parte[0])
-    .join("")
-    .toUpperCase();
-
   return (
     <div className="flex h-screen bg-acero-50 print:block print:h-auto">
       {/* Barra lateral */}
-      <aside className="flex w-64 shrink-0 flex-col border-r border-acero-200 bg-superficie print:hidden">
-        <div className="flex h-16 shrink-0 items-center border-b border-acero-200 px-6">
-          <span className="text-xl font-bold tracking-tight text-acero-900">
+      <aside className="flex w-56 shrink-0 flex-col border-r border-acero-200 bg-superficie print:hidden">
+        <div className="flex h-12 shrink-0 items-center border-b border-acero-200 px-4">
+          <span className="text-base font-bold tracking-tight text-acero-900">
             Solar<span className="text-solar-500">Quote</span>
           </span>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Menú principal">
+        <nav className="flex-1 overflow-y-auto py-3" aria-label="Menú principal">
           {grupos.map((grupo) => (
-            <div key={grupo.titulo ?? "inicio"} className="mb-2.5">
+            <div key={grupo.titulo ?? "inicio"} className="mb-3">
               {grupo.titulo && (
-                <p className="px-3 pb-0.5 text-[11px] font-semibold tracking-wider text-acero-400">
+                <p className="px-4 pb-1 text-[11px] font-semibold tracking-wider text-acero-400">
                   {grupo.titulo}
                 </p>
               )}
               {grupo.secciones.map((seccion, i) => (
                 <div key={seccion.titulo ?? i}>
                   {seccion.titulo && (
-                    <p className="px-3 pt-0.5 text-xs font-medium text-acero-500">{seccion.titulo}</p>
+                    <p className="px-4 pt-1 text-xs font-medium text-acero-500">{seccion.titulo}</p>
                   )}
                   {seccion.opciones.map((opcion) => (
                     <NavLink
@@ -61,11 +54,11 @@ export function AppLayout() {
                       end={opcion.ruta === "/"}
                       className={({ isActive }) =>
                         [
-                          "block rounded-lg py-1 text-sm transition",
-                          seccion.titulo ? "pl-6 pr-3" : "px-3",
+                          "block border-l-2 py-1 text-sm transition",
+                          seccion.titulo ? "pl-7 pr-4" : "px-4",
                           isActive
-                            ? "bg-solar-50 font-semibold text-solar-700"
-                            : "text-acero-600 hover:bg-acero-100",
+                            ? "border-solar-500 bg-acero-100 font-medium text-acero-900"
+                            : "border-transparent text-acero-600 hover:bg-acero-100 hover:text-acero-800",
                         ].join(" ")
                       }
                     >
@@ -78,29 +71,25 @@ export function AppLayout() {
           ))}
         </nav>
 
-        <div className="shrink-0 border-t border-acero-200 px-4 py-2.5">
+        <div className="shrink-0 border-t border-acero-200 px-4 py-2">
           <p className="text-xs text-acero-400">HEXtructure S.A.S.</p>
         </div>
       </aside>
 
       {/* Contenido */}
       <div className="flex flex-1 flex-col overflow-hidden print:overflow-visible">
-        <header className="flex h-16 shrink-0 items-center justify-end gap-4 border-b border-acero-200 bg-superficie px-6 print:hidden">
-          <div className="text-right">
-            <p className="text-sm font-medium text-acero-800">{usuario?.nombre}</p>
-            <p className="text-xs text-acero-500">{usuario?.perfil.nombre}</p>
-          </div>
-
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-solar-100 text-sm font-semibold text-solar-700">
-            {iniciales}
-          </div>
+        <header className="flex h-12 shrink-0 items-center justify-end gap-3 border-b border-acero-200 bg-superficie px-6 print:hidden">
+          <p className="mr-2 text-sm text-acero-800">
+            {usuario?.nombre}
+            <span className="ml-2 text-xs text-acero-500">{usuario?.perfil.nombre}</span>
+          </p>
 
           <button
             type="button"
             onClick={alternarTema}
             aria-label={alternarTemaEtiqueta}
             title={alternarTemaEtiqueta}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-acero-600 transition hover:bg-acero-100"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-acero-600 transition hover:bg-acero-100"
           >
             {tema === "oscuro" ? (
               <svg
@@ -111,7 +100,7 @@ export function AppLayout() {
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="h-5 w-5"
+                className="h-4 w-4"
               >
                 <circle cx="12" cy="12" r="4" />
                 <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
@@ -125,7 +114,7 @@ export function AppLayout() {
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="h-5 w-5"
+                className="h-4 w-4"
               >
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
               </svg>
@@ -134,7 +123,7 @@ export function AppLayout() {
 
           <Link
             to="/cambiar-password"
-            className="rounded-lg px-3 py-1.5 text-sm text-acero-600 transition hover:bg-acero-100"
+            className="rounded-md px-2.5 py-1 text-sm text-acero-600 transition hover:bg-acero-100"
           >
             Cambiar contraseña
           </Link>
@@ -146,13 +135,13 @@ export function AppLayout() {
               if (hayCambiosPendientes() && !window.confirm("Hay cambios sin guardar. Si cierras sesión se pierden. ¿Salir de todas formas?")) return;
               cerrarSesion();
             }}
-            className="rounded-lg border border-acero-300 px-3 py-1.5 text-sm text-acero-600 transition hover:bg-acero-100"
+            className="rounded-md border border-acero-300 px-2.5 py-1 text-sm text-acero-600 transition hover:bg-acero-100"
           >
             Salir
           </button>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-6 print:overflow-visible print:p-0">
+        <main className="flex-1 overflow-y-auto px-6 py-5 print:overflow-visible print:p-0">
           <Outlet />
         </main>
       </div>

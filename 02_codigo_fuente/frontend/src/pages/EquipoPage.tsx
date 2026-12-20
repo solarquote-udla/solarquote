@@ -1002,7 +1002,12 @@ export function EquipoPage() {
               })}
             </ul>
 
-            <div className="mt-5 flex items-center justify-end gap-3">
+            {!calculos && (
+              <p className="mt-5 text-right text-xs text-acero-500">
+                Guarda los datos para ver cuántos paneles se conectan en cada string del inversor.
+              </p>
+            )}
+            <div className={`${calculos ? "mt-5" : "mt-2"} flex items-center justify-end gap-3`}>
               {guardado && hayCambios && <span className="text-xs text-solar-700">Hay cambios sin guardar</span>}
               <button
                 type="submit"
@@ -1013,13 +1018,6 @@ export function EquipoPage() {
               </button>
             </div>
           </section>
-
-          {/* Sin los avisos del último guardado (revisión del 5 de diciembre): repetían el resumen y podían contradecirlo */}
-          {!calculos && (
-            <div className="rounded-xl border border-dashed border-acero-300 bg-superficie p-5 text-sm text-acero-500">
-              Guarda los datos para ver cuántos paneles se conectan en cada string del inversor.
-            </div>
-          )}
         </div>
       </form>
 
