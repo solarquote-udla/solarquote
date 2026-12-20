@@ -129,7 +129,12 @@ def _numero(valor: float, decimales: int = 1) -> str:
 RELACION_OBJETIVO = 3.0
 
 TOLERANCIA_DEFECTO = 0.20
-PASILLO_DEFECTO_M = 2.0
+# Lo normal entre bloques, según Santi (17 de diciembre): 1 m.
+PASILLO_DEFECTO_M = 1.0
+# Donde van los inversores el pasillo entre franjas es más ancho (Santi, 17
+# de diciembre; se ve en las fotos de sus plantas). Cada cuántas franjas va
+# depende del proyecto: por defecto no hay ninguno y se elige en el Paso 3.
+PASILLO_INVERSORES_DEFECTO_M = 3.0
 PANELES_LARGO_DEFECTO = 4
 # Separación entre paneles dentro del bloque, en metros (HEXtructure,
 # 17 de noviembre de 2026): 6 cm a lo largo, entre las filas de la
@@ -216,6 +221,10 @@ class ParametrosLayout:
     paneles_ancho: int | None = None
     separacion_largo_m: float = 0.0
     separacion_ancho_m: float = 0.0
+    # Pasillo de inversores: cada `pasillo_inversores_cada` franjas, el
+    # pasillo este-oeste mide `pasillo_inversores_m`. None = ninguno.
+    pasillo_inversores_cada: int | None = None
+    pasillo_inversores_m: float = PASILLO_INVERSORES_DEFECTO_M
 
 
 # Salidas
@@ -466,6 +475,8 @@ def _distribuir(
     *,
     columnas: Sequence[float] | None = None,
     guia: BaseGeometry | None = None,
+    inversores_cada: int | None = None,
+    paso_inversores_x: float | None = None,
 ) -> list[_BloqueLocal]:
     """
     Bloques del área útil, columna por columna.
@@ -473,6 +484,8 @@ def _distribuir(
     `columnas`: dónde empieza cada columna; sin ellas, una grilla desde
     el borde con el desfase dado. `guia`: caminos internos y de
     mantenimiento, a los que se pegan los bloques en cada columna.
+    `inversores_cada`: en la grilla, después de cada tantas columnas el
+    paso es `paso_inversores_x` (el pasillo de inversores).
     """
     minx, miny, maxx, maxy = util.bounds
     bloques: list[_BloqueLocal] = []
@@ -482,7 +495,10 @@ def _distribuir(
         x = minx + desfase
         while x + ancho_franja <= maxx + _EPS:
             columnas.append(x)
-            x += paso_x
+            if inversores_cada and paso_inversores_x and len(columnas) % inversores_cada == 0:
+                x += paso_inversores_x
+            else:
+                x += paso_x
 
     for x in columnas:
         piezas_guia = []
@@ -1040,6 +1056,8 @@ def _mejor_desfase(
     separacion_paneles_m: float,
     paneles_largo: int,
     guia: BaseGeometry | None = None,
+    inversores_cada: int | None = None,
+    pasillo_inversores: float | None = None,
 ) -> tuple[list[_BloqueLocal], tuple[int, int]]:
     """
     El desfase de la primera franja que ubica más paneles, en el marco ya
@@ -1047,6 +1065,7 @@ def _mejor_desfase(
     columnas se anclan a sus bordes y no se busca desfase.
     """
     paso_x = largo_planta + separacion_eo
+    paso_inversores_x = largo_planta + pasillo_inversores if pasillo_inversores is not None else None
     anclas = anclas_de_columnas(guia, largo_planta) if guia is not None else []
     columnas = None
     if anclas:
@@ -1068,6 +1087,8 @@ def _mejor_desfase(
             separacion_paneles_m=separacion_paneles_m,
             columnas=columnas,
             guia=guia,
+            inversores_cada=inversores_cada,
+            paso_inversores_x=paso_inversores_x,
         )
         paneles = sum(paneles_largo * b.paneles_ancho for b in candidatos)
         cortos = sum(1 for b in candidatos if b.paneles_ancho != a_ideal)
@@ -1176,6 +1197,8 @@ def generar_layout(
         "paneles_ancho_minimo": parametros.paneles_ancho_minimo,
         "separacion_paneles_m": sep_ancho,
         "paneles_largo": L,
+        "inversores_cada": parametros.pasillo_inversores_cada,
+        "pasillo_inversores": parametros.pasillo_inversores_m if parametros.pasillo_inversores_cada else None,
     }
 
     def probar(giro: float) -> tuple[list[_BloqueLocal], tuple[int, int]]:
@@ -1270,6 +1293,13 @@ def generar_layout(
     advertencias.extend(
         avisos_de_caminos(guias, mejor, angulo, poligono_terreno, largo_planta, max(separacion_eo, separacion_ns))
     )
+    if parametros.pasillo_inversores_cada and guias:
+        # Con caminos internos las franjas se pegan a ellos y no siguen una
+        # grilla fija: los caminos hacen de pasillo.
+        advertencias.append(
+            "Con caminos internos o de mantenimiento no se agrega el pasillo de inversores: "
+            "los bloques se acomodan a los caminos. Dibuja el pasillo como un camino si lo necesitas."
+        )
 
     # Volver a coordenadas del terreno
     bloques = []

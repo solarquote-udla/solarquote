@@ -9,6 +9,7 @@ la que más paneles ubica. Las dos orientaciones se calculan siempre para
 sugerir la mejor.
 """
 
+from functools import partial
 import math
 
 import pytest
@@ -24,13 +25,17 @@ from app.models.cliente import Cliente, TipoIdentificacion
 from app.services.calculo_layout import (
     LayoutImposible,
     PanelLayout,
-    ParametrosLayout,
+    ParametrosLayout as _ParametrosLayout,
     angulos_del_terreno,
     generar_layout,
 )
 from tests.fabricas import LAYOUT_CLASICO, crear_usuario
 from tests.test_layout import PANEL_PLANO, rectangulo
 from tests.test_proyecto_avance import EQUIPO
+
+# Estas pruebas se escribieron con pasillos de 2 m; desde el 17 de diciembre el
+# defecto es 1 m (Santi). Se fijan en 2 para que sigan midiendo lo mismo.
+ParametrosLayout = partial(_ParametrosLayout, pasillo_este_oeste_m=2.0, pasillo_norte_sur_m=2.0)
 
 # Panel de 720 Wp de las proformas reales
 PANEL_720 = PanelLayout(largo_mm=2384, ancho_mm=1303, potencia_wp=720, angulo_montaje=7.5)

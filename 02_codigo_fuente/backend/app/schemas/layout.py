@@ -14,6 +14,7 @@ from app.services.calculo_layout import (
     PANELES_ANCHO_MINIMO_DEFECTO,
     PANELES_LARGO_DEFECTO,
     PASILLO_DEFECTO_M,
+    PASILLO_INVERSORES_DEFECTO_M,
     SEPARACION_ANCHO_DEFECTO_M,
     SEPARACION_LARGO_DEFECTO_M,
     TOLERANCIA_DEFECTO,
@@ -63,6 +64,21 @@ class LayoutGenerar(BaseModel):
         ge=0,
         le=20,
         description="Separación entre bloques de una misma franja, en metros",
+    )
+    pasillo_inversores_cada: int | None = Field(
+        default=None,
+        ge=1,
+        le=50,
+        description=(
+            "Cada cuántas franjas va el pasillo de inversores, más ancho (Santi, 17 de diciembre). "
+            "Sin valor, no hay pasillo de inversores."
+        ),
+    )
+    pasillo_inversores_m: float = Field(
+        default=PASILLO_INVERSORES_DEFECTO_M,
+        ge=0,
+        le=20,
+        description="Ancho del pasillo de inversores, en metros",
     )
     tolerancia_proporcion: float = Field(
         default=TOLERANCIA_DEFECTO,
