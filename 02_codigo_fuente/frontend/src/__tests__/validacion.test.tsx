@@ -52,6 +52,7 @@ vi.mock("@/services/validacion", async (original) => ({
   confirmarRecepcion: vi.fn(),
   marcarInstalada: vi.fn(),
   obtenerFoto: vi.fn(async () => new Blob(["png"])),
+  obtenerReporteRecepcion: vi.fn(),
 }));
 
 const MATERIALES = [
@@ -442,6 +443,54 @@ async function abrirSeguimiento(v: Validacion) {
   montar(<SeguimientoPage />, "/validacion/seguimiento/1", ["/validacion/seguimiento/:cotizacionId"]);
   await screen.findByText("ESTADO DE LA PROPUESTA");
 }
+
+describe("Reporte de recepción", () => {
+  async function abrirRecibida() {
+    vi.mocked(servicio.obtenerValidacion).mockResolvedValue(
+      VALIDACION({ estado: "recibida", despacho: DESPACHO, recepcion: RECEPCION, linea_tiempo: etapas(3) }),
+    );
+    montar(<RecepcionPage />, "/validacion/recepcion/1", ["/validacion/recepcion/:cotizacionId"]);
+    await screen.findByText(/La recepción ya se registró/);
+  }
+
+  it("una recepción registrada se descarga en PDF con el nombre del backend", async () => {
+    vi.mocked(servicio.obtenerReporteRecepcion).mockResolvedValue(new Blob(["%PDF"]));
+    const originales = { createObjectURL: URL.createObjectURL, revokeObjectURL: URL.revokeObjectURL };
+    Object.assign(URL, { createObjectURL: vi.fn(() => "blob:reporte"), revokeObjectURL: vi.fn() });
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe("Recepción CT-024-2026.pdf");
+      expect(this.href).toBe("blob:reporte");
+    });
+    try {
+      await abrirRecibida();
+      await act(async () => fireEvent.click(screen.getByText("Descargar reporte (PDF)")));
+      expect(servicio.obtenerReporteRecepcion).toHaveBeenCalledWith(1);
+      expect(clic).toHaveBeenCalledOnce();
+    } finally {
+      Object.assign(URL, originales);
+    }
+  });
+
+  it("si falla la descarga lo dice ahí mismo", async () => {
+    vi.mocked(servicio.obtenerReporteRecepcion).mockRejectedValue(
+      new AxiosError("409", "ERR", undefined, undefined, {
+        status: 409,
+        data: { detail: "Todavía no se registra la recepción de esta propuesta." },
+        statusText: "",
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      }),
+    );
+    await abrirRecibida();
+    await act(async () => fireEvent.click(screen.getByText("Descargar reporte (PDF)")));
+    expect(screen.getByRole("alert").textContent).toContain("Todavía no se registra la recepción");
+  });
+
+  it("un lote que todavía no se recibe no ofrece el reporte", async () => {
+    await abrirRecepcion();
+    expect(screen.queryByText("Descargar reporte (PDF)")).toBeNull();
+  });
+});
 
 describe("Seguimiento de la propuesta", () => {
   it("muestra la línea de tiempo y los reportes de despacho y recepción", async () => {
