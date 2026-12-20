@@ -111,6 +111,21 @@ class Settings(BaseSettings):
     HEXTRUCTURE_BANCO_NUMERO_CUENTA: str = ""
     HEXTRUCTURE_BANCO_TITULAR: str = ""
 
+    # Envío de la proforma por correo, con la API de Brevo (ver
+    # services/correo.py). Sin la clave o sin el remitente, enviar
+    # responde 503 y el resto funciona igual. El remitente debe estar
+    # verificado en Brevo. Las respuestas del cliente van a
+    # CORREO_RESPONDER_A o, si está vacío, a HEXTRUCTURE_CORREO.
+    CORREO_BREVO_API_KEY: str | None = None
+    CORREO_REMITENTE: str = ""
+    CORREO_REMITENTE_NOMBRE: str = "HEXtructure"
+    CORREO_RESPONDER_A: str = ""
+
+    # Dirección pública del backend, para el enlace de descarga de la
+    # proforma que va por WhatsApp (ej. https://...up.railway.app). Vacía:
+    # se usa la dirección con la que llegó la petición.
+    BACKEND_URL_PUBLICA: str = ""
+
     # Condiciones comerciales de la proforma (RF-07)
     # A diferencia de los datos del oferente, esto no es sensible: son
     # las condiciones comerciales de HEXtructure, no datos de contacto o
@@ -118,7 +133,10 @@ class Settings(BaseSettings):
     # después si cambian (los de la proforma real de referencia).
     PROFORMA_CONCEPTO: str = "Estructura de soporte reusable para la instalación en piso de módulos fotovoltaicos"
     PROFORMA_PLAZO_DIAS: int = Field(default=20, ge=1)
-    PROFORMA_VALIDEZ_DIAS: int = Field(default=90, ge=1)
+    # Mismo tope que VALIDEZ_MAXIMA_DIAS (schemas.cotizacion): con un valor
+    # mayor en Railway, el backend no arranca en vez de guardar proformas
+    # que la pantalla no deja editar.
+    PROFORMA_VALIDEZ_DIAS: int = Field(default=15, ge=1, le=30)
     PROFORMA_GARANTIA_ANIOS: int = Field(default=10, ge=1)
 
     # Logística, cuando la cotización no edita la suya (acuerdo con Santi,
@@ -139,13 +157,18 @@ class Settings(BaseSettings):
     # agrega aparte, debajo de la primera.
     PROFORMA_NOTAS: tuple[str, ...] = (
         "Las cantidades se calcularon en base al diseño de bloques configurados por el cliente.",
-        "Las estructuras se entregarán en bodegas de HEXtructure S.A.S. – Ibarra.",
+        "Las estructuras se entregarán en la fábrica HEXTRUCTURE-IBARRA.",
         "El plazo corre a partir de la fecha del anticipo y hoja técnica del panel a usar.",
     )
 
     # Texto que sigue a "VIGENCIA DE LA OFERTA: N DÍAS" en la proforma (por
     # ejemplo, el motivo de una vigencia corta). Vacío = solo los días.
     PROFORMA_NOTA_VIGENCIA: str = ""
+
+    # Materiales que se cuentan y se despachan en planta (plan del 19 de
+    # diciembre con Santi: solo varillas). Códigos separados por comas; si
+    # Santi cambia la lista, se cambia la variable en Railway.
+    DESPACHO_CODIGOS: str = "VAR1650,VAR1350,ANT_VAR"
 
     @field_validator("PROFORMA_PAGO_60_DIAS_PCT")
     @classmethod
@@ -158,6 +181,10 @@ class Settings(BaseSettings):
                 f"Los porcentajes de pago deben sumar 100 (anticipo {anticipo} + entrega {entrega} + 60 días {valor})"
             )
         return valor
+
+    @property
+    def codigos_despacho(self) -> frozenset[str]:
+        return frozenset(c.strip().upper() for c in self.DESPACHO_CODIGOS.split(",") if c.strip())
 
     @property
     def cors_origins_list(self) -> list[str]:

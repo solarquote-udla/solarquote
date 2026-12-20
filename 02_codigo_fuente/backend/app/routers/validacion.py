@@ -1,7 +1,7 @@
 """
 Endpoints de la validación de materiales (RF-14, RF-15 y RF-16).
 
-  GET  /api/validacion/despachos/pendientes          → por despachar (y despachadas recientes)
+  GET  /api/validacion/despachos/pendientes          → por despachar y despachadas (pide buscar o fechas)
   GET  /api/validacion/recepciones/pendientes        → por recibir (y recibidas recientes)
   GET  /api/validacion/cotizaciones/{id}             → materiales, despacho, recepción y línea de tiempo
   POST /api/validacion/cotizaciones/{id}/conteo      → la IA cuenta las varillas de una foto
@@ -9,15 +9,18 @@ Endpoints de la validación de materiales (RF-14, RF-15 y RF-16).
   POST /api/validacion/cotizaciones/{id}/recepcion   → confirmar la recepción (multipart)
   POST /api/validacion/cotizaciones/{id}/instalacion → marcar la propuesta como instalada
   GET  /api/validacion/cotizaciones/{id}/fotos/{foto_id} → la foto original
+  GET  /api/validacion/cotizaciones/{id}/recepcion/pdf  → reporte de recepción en PDF
 
 Opciones de menú "Despacho en planta" (permiso despacho) y "Recepción en
 terreno" (permiso recepcion). El seguimiento también lo consulta quien
 tiene el historial (RF-10 y RF-16).
 
 El despacho y la recepción llegan como multipart: el campo `datos` lleva
-el JSON y `fotos` los archivos, en el mismo orden que `datos.fotos`.
+el JSON y `fotos` los archivos, en el mismo orden que `datos.fotos`. La
+recepción lleva además `guia`, la foto de la guía de remisión firmada.
 """
 
+from datetime import date
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
@@ -37,6 +40,7 @@ from app.schemas.validacion import (
     RecepcionCrear,
     ValidacionLeer,
 )
+from app.services import reporte_recepcion
 from app.services import validacion as servicio
 from app.services.ia_service import IaServiceError
 
@@ -83,9 +87,21 @@ def _leer_fotos(fotos: list[UploadFile]) -> list[servicio.Foto]:
 
 
 @router.get("/despachos/pendientes", response_model=list[CotizacionAValidarLeer], dependencies=[Depends(puede_despachar)])
-def por_despachar(buscar: str | None = Query(default=None, max_length=100), db: Session = Depends(get_db)):
-    """Cotizadas (por despachar) y despachadas (para consultar su reporte)."""
-    return servicio.listar(db, [EstadoCotizacion.COTIZADA, EstadoCotizacion.DESPACHADA], buscar)
+def por_despachar(
+    buscar: str | None = Query(default=None, max_length=100),
+    desde: date | None = Query(default=None, description="Emitidas desde este día (hora de Ecuador)"),
+    hasta: date | None = Query(default=None, description="Emitidas hasta este día, incluido"),
+    db: Session = Depends(get_db),
+):
+    """
+    Cotizadas (por despachar) y despachadas (para consultar su reporte).
+    Lista vacía hasta que se busque una cotización o se elijan fechas.
+    """
+    if desde and hasta and desde > hasta:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "La fecha inicial es posterior a la final.")
+    return servicio.listar(
+        db, [EstadoCotizacion.COTIZADA, EstadoCotizacion.DESPACHADA], buscar, desde, hasta, exigir_filtro=True
+    )
 
 
 @router.get("/recepciones/pendientes", response_model=list[CotizacionAValidarLeer], dependencies=[Depends(puede_recibir)])
@@ -149,18 +165,21 @@ def despachar(
 def recibir(
     cotizacion_id: int,
     datos: str = Form(..., description="JSON con RecepcionCrear"),
+    guia: UploadFile | None = File(default=None, description="Foto de la guía de remisión firmada (obligatoria)"),
     fotos: list[UploadFile] = File(default=[]),
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(puede_recibir),
 ) -> ValidacionLeer:
     """
-    Registra el checklist de recepción y pasa la propuesta a recibida
-    (RF-15 → RF-16). Una vez confirmada no se modifica. 409 si no está
-    despachada; 422 si faltan materiales o una diferencia sin observación.
+    Registra el checklist de recepción con la foto de la guía de remisión
+    firmada y pasa la propuesta a recibida (RF-15 → RF-16). Una vez
+    confirmada no se modifica. 409 si no está despachada; 422 si falta la
+    guía, faltan materiales o hay una diferencia sin observación.
     """
     entrada = _leer_datos(RecepcionCrear, datos)
+    foto_guia = _leer_fotos([guia])[0] if guia is not None else None
     try:
-        cotizacion = servicio.registrar_recepcion(db, cotizacion_id, entrada, _leer_fotos(fotos), usuario)
+        cotizacion = servicio.registrar_recepcion(db, cotizacion_id, entrada, _leer_fotos(fotos), usuario, foto_guia)
     except Exception as error:  # noqa: BLE001
         raise _errores(error) from error
     return servicio.a_respuesta(cotizacion)
@@ -186,4 +205,24 @@ def ver_foto(cotizacion_id: int, foto_id: int, db: Session = Depends(get_db)) ->
         content=foto.contenido,
         media_type=TIPOS_MEDIO[foto.formato],
         headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(foto.nombre_archivo)}"},
+    )
+
+
+@router.get("/cotizaciones/{cotizacion_id}/recepcion/pdf", dependencies=[Depends(puede_consultar)])
+def reporte_de_recepcion(cotizacion_id: int, db: Session = Depends(get_db)) -> Response:
+    """El reporte de recepción para guardar o enviar. 409 si todavía no se registra la recepción."""
+    try:
+        cotizacion = servicio.obtener(db, cotizacion_id)
+        if cotizacion.recepcion is None:
+            raise servicio.EstadoNoPermitido("Todavía no se registra la recepción de esta propuesta.")
+    except Exception as error:  # noqa: BLE001
+        raise _errores(error) from error
+    return Response(
+        content=reporte_recepcion.generar_pdf(cotizacion),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename*=UTF-8''{quote(reporte_recepcion.nombre_archivo(cotizacion))}"
+            )
+        },
     )

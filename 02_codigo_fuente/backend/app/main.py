@@ -28,6 +28,7 @@ from app.routers import (
     panel,
     perfiles,
     planta,
+    proformas,
     proyectos,
     tablero,
     terreno,
@@ -38,7 +39,7 @@ from app.routers import (
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="API del sistema de cotización de estructuras fotovoltaicas — HEXtructure S.A.S.",
+    description="API del sistema de cotización de estructuras fotovoltaicas — HEXtructure Solar S.A.S.",
     docs_url="/docs",
     redoc_url="/redoc",
 )
@@ -92,6 +93,8 @@ app.include_router(condiciones.router)
 # Módulo 3: Cotización
 app.include_router(cotizacion.router)
 app.include_router(planta.router)
+# Descarga del PDF desde el enlace de WhatsApp, sin sesión
+app.include_router(proformas.router)
 
 # Módulo 4: Administración: tablero de indicadores (RF-13)
 app.include_router(tablero.router)

@@ -20,7 +20,7 @@ import { mensajeDeError } from "@/services/api";
 import { problemaDePassword } from "@/utils/password";
 
 const claseCampo =
-  "w-full rounded-lg border border-acero-300 px-3 py-2 text-sm outline-none transition focus:border-solar-500 focus:ring-2 focus:ring-solar-200";
+  "w-full rounded-md border border-acero-300 bg-superficie px-3 py-2 text-sm outline-none transition focus:border-solar-500 focus:ring-2 focus:ring-solar-200";
 
 export function CambiarPasswordPage() {
   const { usuario, cargando, cambiarPassword, cerrarSesion } = useAuth();
@@ -62,34 +62,32 @@ export function CambiarPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-acero-100 px-4">
-      <div className="w-full max-w-md">
-        <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold tracking-tight text-acero-900">
-            Solar<span className="text-solar-500">Quote</span>
-          </h1>
-        </div>
+    <div className="flex min-h-screen flex-col justify-between bg-acero-50 px-6 py-10">
+      <p className="text-lg font-bold tracking-tight text-acero-900">
+        Solar<span className="text-solar-500">Quote</span>
+      </p>
+
+      <div className="mx-auto w-full max-w-sm">
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void unaVez("cambiar", () => manejarEnvio(e));
           }}
-          className="rounded-xl border border-acero-200 bg-superficie p-8 shadow-sm"
         >
-          <h2 className="text-lg font-semibold text-acero-800">
+          <h1 className="text-xl font-semibold text-acero-900">
             {obligatorio ? "Crea tu contraseña" : "Cambiar contraseña"}
-          </h2>
+          </h1>
           <p className="mt-1 mb-6 text-sm text-acero-500">
             {obligatorio
-              ? `Hola, ${usuario.nombre.split(" ")[0]}. Ingresaste con una contraseña temporal; elige una nueva para continuar.`
+              ? "Entraste con una contraseña temporal. Elige una nueva para continuar."
               : "Al cambiarla se cierran tus sesiones abiertas en otros equipos."}
           </p>
 
           {error && (
             <div
               role="alert"
-              className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
             >
               {error}
             </div>
@@ -141,7 +139,7 @@ export function CambiarPasswordPage() {
           <button
             type="submit"
             disabled={enviando}
-            className="w-full rounded-lg bg-solar-500 px-4 py-2.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 focus:ring-2 focus:ring-solar-300 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-md bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 focus:ring-2 focus:ring-solar-300 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {enviando ? "Guardando…" : "Guardar contraseña"}
           </button>
@@ -159,6 +157,8 @@ export function CambiarPasswordPage() {
           </div>
         </form>
       </div>
+
+      <p className="text-center text-xs text-acero-400">SolarQuote · Uso interno de HEXtructure Solar S.A.S.</p>
     </div>
   );
 }

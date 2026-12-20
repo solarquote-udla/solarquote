@@ -328,17 +328,21 @@ def test_word_resumen_notas_pagos_y_vigencia(db: Session, datos_oferente) -> Non
     # Notas de la configuración, con la distribución de bloques debajo de la primera
     assert "Las cantidades se calcularon en base al diseño de bloques configurados por el cliente." in texto
     assert "- Distribución: L=4 PANELES; A=28 PANELES; 12 BLOQUES." in texto
-    assert "Las estructuras se entregarán en bodegas de HEXtructure S.A.S. – Ibarra." in texto
+    assert "Las estructuras se entregarán en la fábrica HEXTRUCTURE-IBARRA." in texto
 
     assert "FORMA DE PAGO: [30%] ANTICIPO - [40%] ENTREGA - [30%] A 60 DÍAS DE LA ENTREGA" in texto
-    # Sobre el subtotal (sin IVA), no el total: "FORMA DE PAGO Y VALORES SIN IVA"
+    # Los tramos van sobre el subtotal (sin IVA); la tabla cierra con el IVA y el total con IVA
+    assert "FORMA DE PAGO Y VALORES SIN IVA" not in texto
     assert ["Porcentaje", "Etapa", "Valor"] in filas
     assert ["30%", "Anticipo", "$ 132,00"] in filas
     assert ["40%", "Entrega", "$ 176,00"] in filas
     assert ["30%", "A 60 días de la entrega", "$ 132,00"] in filas
     assert ["Total", "Total sin I.V.A.", "$ 440,00"] in filas
+    # Cierra con el mismo TOTAL del resumen, para que arriba y abajo cuadren
+    assert ["", "I.V.A. 15%", "$ 66,00"] in filas
+    assert ["Total", "Total con I.V.A.", "$ 506,00"] in filas
 
-    assert "VIGENCIA DE LA OFERTA: 90 DÍAS." in texto
+    assert "VIGENCIA DE LA OFERTA: 15 DÍAS." in texto
     assert "Banco: Banco de Prueba" in texto
     assert "Número de cuenta: 0000000000" in texto
     assert "Representante de Prueba" in texto and "REPRESENTANTE LEGAL" in texto
@@ -361,7 +365,7 @@ def test_word_vigencia_con_la_nota_configurada(db: Session, datos_oferente, monk
 
     texto = _texto_word(Document(io.BytesIO(documentos.generar_word(cotizacion))))
 
-    assert "VIGENCIA DE LA OFERTA: 90 DÍAS - Precios sujetos al costo del acero" in texto
+    assert "VIGENCIA DE LA OFERTA: 15 DÍAS - Precios sujetos al costo del acero" in texto
 
 
 def test_word_sin_tramos_propios_usa_los_de_la_configuracion(db: Session, datos_oferente) -> None:
@@ -494,6 +498,24 @@ def test_excel_total_sin_iva_suma_los_tramos_de_pago(db: Session, datos_oferente
     assert hoja[f"D{fila_total}"].value == f"=SUM(D{primera}:D{ultima})"
 
 
+def test_excel_forma_de_pago_cierra_con_el_mismo_total_del_resumen(db: Session, datos_oferente) -> None:
+    """Anita (16/12): el total de abajo no cuadraba con el de arriba porque los tramos van sin IVA."""
+    cotizacion = _cotizacion_con_materiales(db)
+
+    hoja = load_workbook(io.BytesIO(documentos.generar_excel(cotizacion)), data_only=False).active
+
+    fila_iva_resumen = _fila_con_etiqueta(hoja, "IVA 15%", "F")
+    fila_sin_iva = _fila_con_etiqueta(hoja, "Total sin I.V.A.", "B")
+    fila_iva = _fila_con_etiqueta(hoja, "I.V.A. 15%", "B")
+    fila_con_iva = _fila_con_etiqueta(hoja, "Total con I.V.A.", "B")
+
+    assert (fila_iva, fila_con_iva) == (fila_sin_iva + 1, fila_sin_iva + 2)
+    assert hoja[f"D{fila_iva}"].value == f"=G{fila_iva_resumen}"
+    assert hoja[f"D{fila_con_iva}"].value == f"=D{fila_sin_iva}+D{fila_iva}"
+    titulos = [c.value for c in hoja["A"] if isinstance(c.value, str) and c.value.startswith("FORMA DE PAGO")]
+    assert "FORMA DE PAGO" in titulos and "FORMA DE PAGO Y VALORES SIN IVA" not in titulos
+
+
 def test_excel_sin_tramos_propios_usa_los_de_la_configuracion(db: Session, datos_oferente) -> None:
     cotizacion = _cotizacion_con_materiales(db, pagos=[])
 
@@ -578,10 +600,11 @@ def test_nombre_archivo_usa_la_proforma_o_el_id_si_es_borrador(db: Session) -> N
 TIPOS_MEDIO = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "pdf": "application/pdf",
 }
 
 
-@pytest.mark.parametrize("extension", ["docx", "xlsx"])
+@pytest.mark.parametrize("extension", ["docx", "xlsx", "pdf"])
 def test_descarga_responde_el_archivo_con_su_tipo_y_nombre(api, db, h, extension) -> None:  # noqa: F811
     cotizacion = _cotizacion_con_materiales(db)
 
@@ -594,12 +617,12 @@ def test_descarga_responde_el_archivo_con_su_tipo_y_nombre(api, db, h, extension
     assert len(r.content) > 0
 
 
-@pytest.mark.parametrize("extension", ["docx", "xlsx"])
+@pytest.mark.parametrize("extension", ["docx", "xlsx", "pdf"])
 def test_descarga_404_si_no_existe_la_cotizacion(api, h, extension) -> None:  # noqa: F811
     assert api.get(f"/api/cotizaciones/999999/proforma.{extension}", headers=h).status_code == 404
 
 
-@pytest.mark.parametrize("extension", ["docx", "xlsx"])
+@pytest.mark.parametrize("extension", ["docx", "xlsx", "pdf"])
 def test_descarga_exige_el_mismo_permiso_que_el_detalle(api, db, extension) -> None:  # noqa: F811
     cotizacion = _cotizacion_con_materiales(db)
 
