@@ -51,9 +51,13 @@ DATABASE_URL='<cadena de la base nueva>' python -m scripts.cargar_datos_producci
 ```
 
 El script muestra la contraseña temporal de cada usuario nuevo una sola
-vez. Se entrega a cada persona en privado (mensaje directo, nunca en un
-grupo, en Jira ni en el repositorio) y la cambian en el primer acceso.
-Correrlo otra vez no duplica nada.
+vez. Se manda a cada persona en un correo aparte, a su propio correo,
+como pidió Santiago el 15/12 (nunca por WhatsApp, en un grupo, en Jira ni
+en el repositorio), y la cambian en el primer acceso. Correrlo otra vez
+no duplica nada.
+
+El archivo `datos_produccion.json` con los correos reales no se sube: el
+repositorio es público.
 
 ## 4. Datos de la empresa para la proforma
 
@@ -75,5 +79,4 @@ base anterior se deja como respaldo, sin borrarla.
   siguen vigentes. Se asignaron por código en el orden de la migración
   inicial: VAR1650 7,60; VAR1350 6,60; HEX_V18MM 2,50; SOP_A 4,75; SOP_V
   4,75; SOP_V_E 3,40; ANT_B 2,20; ANT_VAR 3,40; CLAMP_F 1,05; CLAMP_I 1,05.
-- Usuarios reales: nombre, correo y perfil.
 - Razón social, RUC y datos de la proforma (SQ-199).

@@ -121,6 +121,11 @@ class Settings(BaseSettings):
     CORREO_REMITENTE_NOMBRE: str = "HEXtructure"
     CORREO_RESPONDER_A: str = ""
 
+    # Dirección pública del backend, para el enlace de descarga de la
+    # proforma que va por WhatsApp (ej. https://...up.railway.app). Vacía:
+    # se usa la dirección con la que llegó la petición.
+    BACKEND_URL_PUBLICA: str = ""
+
     # Condiciones comerciales de la proforma (RF-07)
     # A diferencia de los datos del oferente, esto no es sensible: son
     # las condiciones comerciales de HEXtructure, no datos de contacto o
@@ -128,7 +133,10 @@ class Settings(BaseSettings):
     # después si cambian (los de la proforma real de referencia).
     PROFORMA_CONCEPTO: str = "Estructura de soporte reusable para la instalación en piso de módulos fotovoltaicos"
     PROFORMA_PLAZO_DIAS: int = Field(default=20, ge=1)
-    PROFORMA_VALIDEZ_DIAS: int = Field(default=15, ge=1)
+    # Mismo tope que VALIDEZ_MAXIMA_DIAS (schemas.cotizacion): con un valor
+    # mayor en Railway, el backend no arranca en vez de guardar proformas
+    # que la pantalla no deja editar.
+    PROFORMA_VALIDEZ_DIAS: int = Field(default=15, ge=1, le=30)
     PROFORMA_GARANTIA_ANIOS: int = Field(default=10, ge=1)
 
     # Logística, cuando la cotización no edita la suya (acuerdo con Santi,
