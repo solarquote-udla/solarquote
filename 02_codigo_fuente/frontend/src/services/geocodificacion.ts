@@ -38,6 +38,10 @@ const URL_BUSQUEDA = import.meta.env.VITE_GEOCODER_URL ?? "https://nominatim.ope
 /** Los proyectos de HEXtructure están en Ecuador: se busca solo ahí. */
 const PAISES = "ec";
 const MAXIMO = 5;
+/** Nominatim pide como máximo una consulta por segundo */
+export const ESPERA_ENTRE_CONSULTAS_MS = 1000;
+
+const esperar = (ms: number) => new Promise((listo) => setTimeout(listo, ms));
 
 /** Campos de la dirección que pueden nombrar la ciudad o el cantón. */
 const CAMPOS_LUGAR = ["city", "town", "village", "municipality", "county", "state_district", "state", "suburb"];
@@ -124,6 +128,8 @@ export async function buscarDireccion(texto: string, signal?: AbortSignal): Prom
     encontrados = await consultar({ street: partes.calle, city: partes.ciudad }, signal);
   }
   if (encontrados.length === 0) {
+    // La segunda consulta, un segundo después de la primera (revisión de Esteban del #203)
+    if (partes) await esperar(ESPERA_ENTRE_CONSULTAS_MS);
     encontrados = await consultar({ q: texto }, signal);
   }
   if (partes) {

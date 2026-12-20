@@ -203,7 +203,7 @@ describe("Paso 1: buscar la dirección", () => {
     expect(direccion().value).toBe("Fernández Salvador, La Concepción, Quito, Pichincha");
 
     // Los otros quedan abajo, con el nombre y el detalle aparte
-    expect(screen.getByText("¿No es aquí? Otros lugares con ese nombre:")).toBeTruthy();
+    expect(screen.getByText("¿No es aquí? Otros resultados:")).toBeTruthy();
     const lista = screen.getByRole("list", { name: "Resultados de la búsqueda" });
     fireEvent.click(within(lista).getByText("Tulcán, Carchi"));
     expect(screen.getByTestId("marcador").textContent).toBe("0.81,-77.71");

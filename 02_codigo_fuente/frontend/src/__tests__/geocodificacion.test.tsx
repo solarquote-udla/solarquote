@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buscarDireccion, separarDireccion } from "@/services/geocodificacion";
+import { buscarDireccion, ESPERA_ENTRE_CONSULTAS_MS, separarDireccion } from "@/services/geocodificacion";
 
 const lugar = (nombre: string, address: Record<string, string>, lat = "0", lon = "0") => ({ display_name: nombre, lat, lon, address });
 
@@ -54,9 +54,16 @@ describe("buscarDireccion", () => {
     ]);
   });
 
-  it("si la búsqueda por campos no encuentra nada, hace la libre y también ordena por la ciudad", async () => {
+  it("si la búsqueda por campos no encuentra nada, hace la libre un segundo después y también ordena por la ciudad", async () => {
+    vi.useFakeTimers();
     const pedidas = fetchFalso([], [CARCHI, QUITO]);
-    const resultados = await buscarDireccion("Fernandez Salvador, quito");
+    const busqueda = buscarDireccion("Fernandez Salvador, quito");
+    await vi.advanceTimersByTimeAsync(ESPERA_ENTRE_CONSULTAS_MS - 1);
+    // Nominatim pide como máximo una por segundo: todavía no sale la segunda
+    expect(pedidas).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    const resultados = await busqueda;
+    vi.useRealTimers();
     expect(pedidas).toHaveLength(2);
     expect(pedidas[1].searchParams.get("q")).toBe("Fernandez Salvador, quito");
     // Sin tildes ni mayúsculas también reconoce la ciudad

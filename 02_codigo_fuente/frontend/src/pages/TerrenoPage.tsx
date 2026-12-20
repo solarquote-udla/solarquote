@@ -698,7 +698,7 @@ export function TerrenoPage() {
                 {errorBusqueda && <p className="mt-1 text-xs text-red-600">{errorBusqueda}</p>}
                 {resultados && resultados.length > 0 && (
                   <div className="mt-1">
-                    <p className="text-xs text-acero-500">¿No es aquí? Otros lugares con ese nombre:</p>
+                    <p className="text-xs text-acero-500">¿No es aquí? Otros resultados:</p>
                     <ul className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-acero-200" aria-label="Resultados de la búsqueda">
                       {resultados.map((r) => (
                         <li key={`${r.latitud},${r.longitud},${r.nombre}`}>

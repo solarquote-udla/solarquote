@@ -51,7 +51,8 @@ export function crearMapaSatelital(contenedor: HTMLElement, centro: L.LatLngTupl
   ]);
   const calles = L.tileLayer(CALLES_URL, { attribution: "Mapa: Esri", maxZoom: ZOOM_MAXIMO, maxNativeZoom: ZOOM_NOMBRES });
   satelite.addTo(mapa);
-  L.control.layers({ Satélite: satelite, Calles: calles }, undefined, { position: "bottomleft", collapsed: false }).addTo(mapa);
+  // Arriba, debajo del zoom: abajo a la izquierda va la leyenda del Paso 3 (revisión de Esteban del #203)
+  L.control.layers({ Satélite: satelite, Calles: calles }, undefined, { position: "topleft", collapsed: false }).addTo(mapa);
   return mapa;
 }
 
