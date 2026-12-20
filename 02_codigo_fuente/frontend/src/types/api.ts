@@ -818,6 +818,16 @@ export interface BloqueBoceto extends BloqueBocetoEditar {
   en_proporcion: boolean;
 }
 
+/** Espejo de `BloqueDibujadoLeer`: un bloque como está en el plano de AutoCAD */
+export interface BloqueDibujado {
+  /** Letra del tipo con que se leyó del plano */
+  tipo: string;
+  paneles_largo: number;
+  paneles_ancho: number;
+  /** Las cuatro esquinas en metros, en el sistema del plano (Y hacia arriba) */
+  vertices: [number, number][];
+}
+
 /** Espejo de `BocetoLeer` */
 export interface Boceto {
   proyecto_id: number;
@@ -842,6 +852,8 @@ export interface Boceto {
   };
   tolerancia_proporcion: number;
   ediciones_manuales: number;
+  /** Solo en planos de AutoCAD leídos con el dibujo; null en imágenes, PDF y bocetos anteriores */
+  dibujo?: BloqueDibujado[] | null;
   created_at: string;
   updated_at: string;
 }

@@ -70,11 +70,20 @@ class _BloqueRecibido(BaseModel):
         return texto[:MAXIMO_ETIQUETA].rstrip() or None
 
 
+class _BloqueDibujadoRecibido(BaseModel):
+    tipo: str = Field(max_length=MAXIMO_ETIQUETA)
+    paneles_largo: int = Field(ge=1)
+    paneles_ancho: int = Field(ge=1)
+    vertices: list[tuple[float, float]] = Field(min_length=4, max_length=4)
+
+
 class _ResultadoRecibido(BaseModel):
     formato: str = Field(pattern="^(pdf|png|jpg|dxf|dwg)$")
     metodo: str = Field(pattern="^(dxf|pdf|ia)$")
     bloques: list[_BloqueRecibido]
     advertencias: list[str] = []
+    # Solo lo manda ia-service con un DXF; una versión anterior no lo trae
+    dibujo: list[_BloqueDibujadoRecibido] = []
 
 
 def obtener_boceto(db: Session, proyecto_id: int) -> Boceto | None:
@@ -145,6 +154,7 @@ def cargar_boceto(
         contenido=contenido,
         metodo=resultado.metodo,
         advertencias=resultado.advertencias,
+        dibujo=[d.model_dump() for d in resultado.dibujo] or None,
         ediciones_manuales=0,
         bloques=[
             BloqueBoceto(
@@ -300,6 +310,7 @@ def a_respuesta(db: Session, boceto: Boceto) -> BocetoLeer:
         panel=panel,
         tolerancia_proporcion=TOLERANCIA_DEFECTO,
         ediciones_manuales=boceto.ediciones_manuales,
+        dibujo=boceto.dibujo,
         created_at=boceto.created_at,
         updated_at=boceto.updated_at,
     )

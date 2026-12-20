@@ -293,6 +293,25 @@ describe("Confirmación del boceto", () => {
     expect(screen.queryByText("Descargar original")).toBeNull();
   });
 
+  it("de un plano de AutoCAD dibuja los bloques que se encontraron, con su tipo y si son compactos", async () => {
+    const dibujo = [
+      { tipo: "A", paneles_largo: 4, paneles_ancho: 24, vertices: [[0, 0], [9.2, 0], [9.2, 27.7], [0, 27.7]] },
+      { tipo: "B", paneles_largo: 4, paneles_ancho: 12, vertices: [[15, 0], [24.2, 0], [24.2, 13.9], [15, 13.9]] },
+    ];
+    await abrirConfirmacion({ metodo: "dxf", formato: "dxf", dibujo });
+    const plano = screen.getByRole("img", { name: "Bloques encontrados en el plano: 2" });
+    const bloques = Array.from(plano.querySelectorAll("g"));
+    expect(bloques.map((g) => g.getAttribute("data-tipo"))).toEqual(["A", "B"]);
+    // 4 × 24 no es compacto (ámbar); 4 × 12 sí (verde), y el texto lo dice además del color
+    expect(bloques[0].querySelector("polygon")?.getAttribute("class")).toContain("fill-amber-100");
+    expect(bloques[1].querySelector("polygon")?.getAttribute("class")).toContain("fill-green-100");
+    expect(bloques[0].querySelector("title")?.textContent).toBe("Tipo A: L 4 × A 24 · no compacto");
+    expect(within(plano).getByText("B")).toBeTruthy();
+    // La Y del plano va hacia arriba: el bloque B (más bajo) queda pegado al borde de abajo del dibujo
+    expect(bloques[1].querySelector("polygon")?.getAttribute("points")).toBe("15,27.7 24.2,27.7 24.2,13.8 15,13.8");
+    expect(screen.queryByText(/El navegador no puede mostrar planos de AutoCAD/)).toBeNull();
+  });
+
   it("valida las correcciones en vivo y exige guardarlas antes de confirmar", async () => {
     vi.mocked(bocetos.guardarBloquesBoceto).mockResolvedValue(
       BOCETO({ bloques: [bloque(4, 24, 30, "A", true), bloque(4, 12, 2, "B", true, null)], ediciones_manuales: 1 }) as never,

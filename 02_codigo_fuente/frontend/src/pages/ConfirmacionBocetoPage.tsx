@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { AvisoNoCompacto } from "@/components/AvisoNoCompacto";
+import { DibujoBoceto } from "@/components/DibujoBoceto";
 import { EstadoProyectoBadge } from "@/components/EstadoProyectoBadge";
 import { FormularioCondiciones } from "@/components/FormularioCondiciones";
 import { useAccionUnica } from "@/hooks/useAccionUnica";
@@ -66,7 +67,7 @@ function filasDe(boceto: Boceto | null): FilaBoceto[] {
 const firma = (filas: FilaBoceto[]) =>
   JSON.stringify(filas.map((f) => [f.etiqueta.trim(), f.L.trim(), f.A.trim(), f.B.trim(), f.orientacion]));
 
-/** El plano del cliente: imagen o PDF. AutoCAD no se puede mostrar en el navegador. */
+/** El plano del cliente: imagen o PDF; de un plano de AutoCAD, sus bloques dibujados. */
 function VistaOriginal({ proyectoId, boceto }: { proyectoId: number; boceto: Boceto }) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,7 +101,9 @@ function VistaOriginal({ proyectoId, boceto }: { proyectoId: number; boceto: Boc
       </p>
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
       <div className="mt-4">
-        {!conVista ? (
+        {autocad && boceto.dibujo?.length ? (
+          <DibujoBoceto dibujo={boceto.dibujo} tolerancia={boceto.tolerancia_proporcion} />
+        ) : !conVista ? (
           <p className="rounded-lg border border-dashed border-acero-300 p-8 text-center text-sm text-acero-500">
             {autocad
               ? "El navegador no puede mostrar planos de AutoCAD. Abajo están los tipos de bloque que se encontraron en el plano."
