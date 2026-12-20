@@ -45,8 +45,10 @@ class Despacho(Base):
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
 
     # Trazabilidad del lote (RF-14)
-    # Nombres escritos por el operario: quienes fabrican o sueldan no
-    # siempre tienen usuario en el sistema.
+    # Quién despachó es siempre el usuario conectado (revisión de Anita del
+    # 16/12). Quién fabricó, soldó y contó se guardan como nombre: se
+    # eligen de la lista de usuarios o se escriben, porque quienes fabrican
+    # o sueldan no siempre tienen usuario en el sistema.
     fabricado_por: Mapped[str] = mapped_column(String(120), nullable=False)
     soldado_por: Mapped[str] = mapped_column(String(120), nullable=False)
     contado_por: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -176,6 +178,8 @@ class FotoValidacion(Base):
     formato: Mapped[str] = mapped_column(String(4), nullable=False)
     tamano_bytes: Mapped[int] = mapped_column(nullable=False)
     contenido: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+    # SHA-256 del archivo: sirve para avisar si alguien sube otra vez una foto ya usada
+    huella: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     conteo_ia: Mapped[int | None] = mapped_column(nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

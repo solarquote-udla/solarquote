@@ -16,16 +16,19 @@ despachado (recepción), nunca contra el catálogo actual: lo que se valida
 es la propuesta tal como se emitió.
 """
 
+import hashlib
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.fechas import ZONA_ECUADOR
 from app.core.texto import escapar_comodines_ilike
 from app.models.cotizacion import Cotizacion, EstadoCotizacion, MaterialCotizado
 from app.models.material import Material
+from app.models.proyecto import Proyecto
 from app.models.usuario import Usuario
 from app.models.validacion import Despacho, FotoValidacion, ItemDespacho, ItemRecepcion, Recepcion
 from app.schemas.validacion import (
@@ -38,6 +41,7 @@ from app.schemas.validacion import (
     ItemDespachoLeer,
     ItemRecepcionLeer,
     MaterialAValidarLeer,
+    PersonaLeer,
     RecepcionCrear,
     RecepcionLeer,
     ValidacionLeer,
@@ -86,6 +90,48 @@ def formato_de_foto(contenido: bytes) -> str:
     raise FotoNoValida("La foto debe ser una imagen JPG o PNG.")
 
 
+def huella(contenido: bytes) -> str:
+    return hashlib.sha256(contenido).hexdigest()
+
+
+def _fecha_corta(fecha: datetime) -> str:
+    return fecha.astimezone(ZONA_ECUADOR).strftime("%d/%m/%Y")
+
+
+def aviso_foto_repetida(db: Session, contenido: bytes) -> str | None:
+    """
+    Si esta misma foto (byte por byte) ya se guardó en un despacho o una
+    recepción, dice dónde. Una foto vieja no prueba nada del lote de hoy
+    (revisión de Anita del 16/12).
+    """
+    anterior = db.scalar(
+        select(FotoValidacion).where(FotoValidacion.huella == huella(contenido)).order_by(FotoValidacion.id).limit(1)
+    )
+    if anterior is None:
+        return None
+    if anterior.despacho_id:
+        dueno = db.get(Despacho, anterior.despacho_id)
+        etapa = "el despacho"
+    else:
+        dueno = db.get(Recepcion, anterior.recepcion_id)
+        etapa = "la recepción"
+    cotizacion = db.get(Cotizacion, dueno.cotizacion_id)
+    proforma = cotizacion.numero_proforma or f"la cotización {cotizacion.id}"
+    return f"Esta foto ya se subió en {etapa} de {proforma} el {_fecha_corta(anterior.created_at)}. Toma una foto nueva."
+
+
+def _revisar_fotos_repetidas(db: Session, fotos: list[Foto]) -> None:
+    vistas: dict[str, str] = {}
+    for foto in fotos:
+        clave = huella(foto.contenido)
+        if clave in vistas:
+            raise DatosNoValidos(f"Subiste la misma foto dos veces ({vistas[clave]} y {foto.nombre_archivo}).")
+        vistas[clave] = foto.nombre_archivo
+        aviso = aviso_foto_repetida(db, foto.contenido)
+        if aviso:
+            raise DatosNoValidos(f"{foto.nombre_archivo}: {aviso}")
+
+
 def validar_foto(foto: Foto) -> str:
     if not foto.contenido:
         raise FotoNoValida(f"La foto {foto.nombre_archivo} está vacía.", status_code=422)
@@ -105,6 +151,7 @@ def _consulta_con_detalle():
         selectinload(Cotizacion.recepcion).selectinload(Recepcion.usuario),
         selectinload(Cotizacion.usuario),
         selectinload(Cotizacion.instalada_por),
+        selectinload(Cotizacion.proyecto).selectinload(Proyecto.cliente),
     )
 
 
@@ -171,7 +218,27 @@ def _guardar(db: Session) -> None:
 # Listas
 
 
-def listar(db: Session, estados: list[EstadoCotizacion], buscar: str | None = None) -> list[CotizacionAValidarLeer]:
+def _inicio_del_dia(dia: date) -> datetime:
+    return datetime.combine(dia, time.min, tzinfo=ZONA_ECUADOR)
+
+
+def listar(
+    db: Session,
+    estados: list[EstadoCotizacion],
+    buscar: str | None = None,
+    desde: date | None = None,
+    hasta: date | None = None,
+    exigir_filtro: bool = False,
+) -> list[CotizacionAValidarLeer]:
+    """
+    Con `exigir_filtro` (despacho) no devuelve nada hasta que se busque una
+    cotización o se elija un rango de fechas: con años de trabajo, la lista
+    completa no le sirve a nadie (revisión de Anita del 16/12). Las fechas
+    son las de emisión de la cotización, en hora de Ecuador.
+    """
+    buscar = buscar.strip() if buscar else None
+    if exigir_filtro and not (buscar or desde or hasta):
+        return []
     consulta = (
         select(Cotizacion, Despacho.created_at)
         .outerjoin(Despacho, Despacho.cotizacion_id == Cotizacion.id)
@@ -179,8 +246,12 @@ def listar(db: Session, estados: list[EstadoCotizacion], buscar: str | None = No
         .order_by(Cotizacion.created_at.desc())
         .limit(LIMITE_LISTA)
     )
-    if buscar and buscar.strip():
-        patron = f"%{escapar_comodines_ilike(buscar.strip())}%"
+    if desde:
+        consulta = consulta.where(Cotizacion.created_at >= _inicio_del_dia(desde))
+    if hasta:
+        consulta = consulta.where(Cotizacion.created_at < _inicio_del_dia(hasta + timedelta(days=1)))
+    if buscar:
+        patron = f"%{escapar_comodines_ilike(buscar)}%"
         consulta = consulta.where(
             or_(
                 Cotizacion.cliente_nombre.ilike(patron, escape="\\"),
@@ -202,6 +273,22 @@ def listar(db: Session, estados: list[EstadoCotizacion], buscar: str | None = No
     ]
 
 
+def listar_personal(db: Session) -> list[PersonaLeer]:
+    usuarios = db.scalars(select(Usuario).where(Usuario.activo.is_(True)).order_by(Usuario.nombre)).all()
+    return [PersonaLeer(id=u.id, nombre=u.nombre) for u in usuarios]
+
+
+def destino_sugerido(cotizacion: Cotizacion) -> str | None:
+    """La dirección del proyecto; si el proyecto no la tiene, la del cliente."""
+    proyecto = cotizacion.proyecto
+    if proyecto is not None:
+        if proyecto.ubicacion and proyecto.ubicacion.strip():
+            return proyecto.ubicacion.strip()
+        if proyecto.cliente and proyecto.cliente.direccion and proyecto.cliente.direccion.strip():
+            return proyecto.cliente.direccion.strip()
+    return None
+
+
 # RF-14: conteo y despacho
 
 
@@ -216,7 +303,8 @@ def contar_varillas(db: Session, cotizacion_id: int, foto: Foto) -> dict:
     if cotizacion.estado != EstadoCotizacion.COTIZADA:
         raise EstadoNoPermitido(f"La propuesta ya está {cotizacion.estado.value}: no hay lote por contar.")
     validar_foto(foto)
-    return ia_service.contar_varillas(foto.nombre_archivo, foto.contenido)
+    conteo = ia_service.contar_varillas(foto.nombre_archivo, foto.contenido)
+    return {**conteo, "foto_repetida": aviso_foto_repetida(db, foto.contenido)}
 
 
 def registrar_despacho(
@@ -229,6 +317,10 @@ def registrar_despacho(
     formatos = [validar_foto(f) for f in fotos]
 
     cotizacion = _bloquear(db, cotizacion_id, EstadoCotizacion.COTIZADA, "registrar el despacho")
+    _revisar_fotos_repetidas(db, fotos)
+    destino = datos.destino or destino_sugerido(cotizacion)
+    if not destino:
+        raise DatosNoValidos("El proyecto no tiene dirección: escribe a dónde va el material.")
     cotizados = _materiales_cotizados(db, cotizacion_id)
     _mismos_materiales(set(cotizados), [i.material_id for i in datos.items], "el despacho")
     for meta in datos.fotos:
@@ -244,9 +336,9 @@ def registrar_despacho(
         usuario_id=usuario.id,
         fabricado_por=datos.fabricado_por,
         soldado_por=datos.soldado_por,
-        contado_por=datos.contado_por,
-        despachado_por=datos.despachado_por,
-        destino=datos.destino,
+        contado_por=datos.contado_por or usuario.nombre,
+        despachado_por=usuario.nombre,
+        destino=destino,
         justificacion=datos.justificacion,
         items=[
             ItemDespacho(
@@ -266,6 +358,7 @@ def registrar_despacho(
                 formato=formato,
                 tamano_bytes=len(foto.contenido),
                 contenido=foto.contenido,
+                huella=huella(foto.contenido),
                 conteo_ia=meta.conteo_ia,
             )
             for foto, meta, formato in zip(fotos, datos.fotos, formatos)
@@ -288,6 +381,7 @@ def registrar_recepcion(
     formatos = [validar_foto(f) for f in fotos]
 
     cotizacion = _bloquear(db, cotizacion_id, EstadoCotizacion.DESPACHADA, "registrar la recepción")
+    _revisar_fotos_repetidas(db, fotos)
     despacho = db.scalar(select(Despacho).where(Despacho.cotizacion_id == cotizacion_id).options(selectinload(Despacho.items)))
     if despacho is None:  # el CHECK de estados lo impide; se cubre igual
         raise EstadoNoPermitido("La propuesta no tiene un despacho registrado.")
@@ -331,6 +425,7 @@ def registrar_recepcion(
                 formato=formato,
                 tamano_bytes=len(foto.contenido),
                 contenido=foto.contenido,
+                huella=huella(foto.contenido),
             )
             for foto, formato in zip(fotos, formatos)
         ],
@@ -467,4 +562,5 @@ def a_respuesta(c: Cotizacion) -> ValidacionLeer:
         despacho=_despacho(c.despacho) if c.despacho else None,
         recepcion=_recepcion(c.recepcion) if c.recepcion else None,
         linea_tiempo=linea_de_tiempo(c),
+        destino_sugerido=destino_sugerido(c),
     )

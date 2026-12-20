@@ -45,19 +45,22 @@ class FotoDespachoEntrada(BaseModel):
 
 
 class DespachoCrear(BaseModel):
+    """
+    Quién despachó no se envía: es el usuario conectado. Si no se indica
+    quién contó, también es el usuario conectado. Si no se indica el
+    destino, es la dirección del proyecto.
+    """
+
     fabricado_por: str = Field(max_length=120)
     soldado_por: str = Field(max_length=120)
-    contado_por: str = Field(max_length=120)
-    despachado_por: str = Field(max_length=120)
-    destino: str = Field(max_length=200)
+    contado_por: str | None = Field(default=None, max_length=120)
+    destino: str | None = Field(default=None, max_length=200)
     justificacion: str | None = Field(default=None, max_length=2000)
     items: list[ItemDespachoEntrada] = Field(min_length=1, max_length=100)
     fotos: list[FotoDespachoEntrada] = Field(default_factory=list, max_length=MAXIMO_FOTOS)
 
-    _obligatorios = field_validator("fabricado_por", "soldado_por", "contado_por", "despachado_por", "destino")(
-        _texto_obligatorio
-    )
-    _opcional = field_validator("justificacion")(_texto_opcional)
+    _obligatorios = field_validator("fabricado_por", "soldado_por")(_texto_obligatorio)
+    _opcional = field_validator("contado_por", "destino", "justificacion")(_texto_opcional)
 
 
 class ItemRecepcionEntrada(BaseModel):
@@ -178,6 +181,7 @@ class ValidacionLeer(BaseModel):
     despacho: DespachoLeer | None
     recepcion: RecepcionLeer | None
     linea_tiempo: list[EventoEstadoLeer]
+    destino_sugerido: str | None = Field(description="Dirección del proyecto, para el destino del despacho")
 
 
 class CotizacionAValidarLeer(BaseModel):
@@ -198,3 +202,11 @@ class ConteoVarillasLeer(BaseModel):
     cantidad: int
     confianza: float
     advertencias: list[str]
+    foto_repetida: str | None = Field(default=None, description="Aviso si la foto ya se usó en otro despacho o recepción")
+
+
+class PersonaLeer(BaseModel):
+    """Un usuario activo, para elegir quién fabricó, soldó o contó."""
+
+    id: int
+    nombre: str
