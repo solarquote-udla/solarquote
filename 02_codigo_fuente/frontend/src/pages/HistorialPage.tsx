@@ -1,18 +1,18 @@
 /**
- * Historial (menú CÁLCULO > Historial).
+ * Consultas (antes Historial, revisión del 16 de diciembre): un grupo del
+ * menú con dos opciones, mismo permiso:
+ *   - "Cotizaciones" (/consultas/cotizaciones): las cotizaciones emitidas,
+ *     con filtros, paginación y detalle (RF-10). Sin elegir fechas, muestra
+ *     la última semana.
+ *   - "Proyectos en curso" (/consultas/proyectos): proyectos sin cotizar,
+ *     para retomarlos en el paso en que quedaron.
  *
- * Dos pestañas, mismo permiso y misma ruta (/historial):
- *   - "En curso": proyectos sin cotizar, para retomarlos en el paso en
- *     que quedaron (lo que antes era ProyectosPage.tsx, completo).
- *   - "Cotizaciones": historial de cotizaciones emitidas, con filtros,
- *     paginación y detalle (RF-10).
- *
- * La pestaña activa vive en la URL (?vista=cotizaciones) para que se
- * pueda compartir o recargar sin perderla.
+ * /historial, la ruta de antes, lleva a la que corresponde con los mismos
+ * filtros: así siguen sirviendo los enlaces de las demás pantallas.
  */
 
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 
 import { RUTA_PROYECTO_NUEVO, rutaPaso } from "@/components/asistente";
 import { EstadoCotizacionBadge } from "@/components/EstadoCotizacionBadge";
@@ -31,51 +31,38 @@ import {
 } from "@/types/api";
 import { formatoMoneda } from "@/utils/dinero";
 import { rutaConfirmacionBoceto } from "@/utils/bocetos";
-import { fechaHora } from "@/utils/fechas";
+import { fechaHora, haceDiasISO } from "@/utils/fechas";
 import { etiquetaRetomar, pasoParaRetomar } from "@/utils/proyectos";
 
 type Vista = "en-curso" | "cotizaciones";
 
-export function HistorialPage() {
-  const [parametros, setParametros] = useSearchParams();
-  const vista: Vista = parametros.get("vista") === "cotizaciones" ? "cotizaciones" : "en-curso";
+const RUTA_CONSULTA_COTIZACIONES = "/consultas/cotizaciones";
+const RUTA_CONSULTA_PROYECTOS = "/consultas/proyectos";
 
-  function irA(nueva: Vista) {
-    setParametros(nueva === "en-curso" ? {} : { vista: nueva });
-  }
+/** Días que muestra Cotizaciones cuando no se eligió ninguna fecha */
+const DIAS_POR_DEFECTO = 7;
 
+/** /historial de antes: a Consultas, con los mismos filtros */
+export function RedirigirHistorial() {
+  const [parametros] = useSearchParams();
+  const resto = new URLSearchParams(parametros);
+  resto.delete("vista");
+  const destino = parametros.get("vista") === "cotizaciones" ? RUTA_CONSULTA_COTIZACIONES : RUTA_CONSULTA_PROYECTOS;
+  const consulta = resto.toString();
+  return <Navigate to={consulta ? `${destino}?${consulta}` : destino} replace />;
+}
+
+export function HistorialPage({ vista }: { vista: Vista }) {
+  const titulo = vista === "cotizaciones" ? "Cotizaciones" : "Proyectos en curso";
   return (
     <div className="mx-auto max-w-6xl">
       <nav className="text-sm text-acero-500">
-        <span>Cálculo</span>
+        <span>Consultas</span>
         <span className="mx-2">/</span>
-        <span className="text-acero-700">Historial</span>
+        <span className="text-acero-700">{titulo}</span>
       </nav>
 
-      <h1 className="mt-2 text-2xl font-bold text-acero-900">Historial</h1>
-
-      <div className="mt-4 flex gap-1 border-b border-acero-200">
-        {(
-          [
-            ["en-curso", "En curso"],
-            ["cotizaciones", "Cotizaciones"],
-          ] as const
-        ).map(([clave, etiqueta]) => (
-          <button
-            key={clave}
-            type="button"
-            onClick={() => irA(clave)}
-            className={[
-              "-mb-px border-b-2 px-4 py-2 text-sm font-medium transition",
-              vista === clave
-                ? "border-solar-500 text-solar-700"
-                : "border-transparent text-acero-500 hover:text-acero-700",
-            ].join(" ")}
-          >
-            {etiqueta}
-          </button>
-        ))}
-      </div>
+      <h1 className="mt-2 text-2xl font-bold text-acero-900">{titulo}</h1>
 
       <div className="mt-6">{vista === "en-curso" ? <ProyectosEnCurso /> : <CotizacionesHistorial />}</div>
     </div>
@@ -226,7 +213,12 @@ function CotizacionesHistorial() {
   const [buscar, setBuscar] = useState(() => parametros.get("buscar") ?? "");
   const [buscarDebounced, setBuscarDebounced] = useState(buscar);
   const [estado, setEstado] = useState<EstadoCotizacion | "">(() => estadoDesdeUrl(parametros.get("estado")));
-  const [desde, setDesde] = useState(() => parametros.get("desde") ?? "");
+  // Sin ningún filtro en la URL, la última semana (revisión del 16 de diciembre).
+  // "Ver todas" deja ?todas=1 para que al volver o recargar no se imponga otra vez.
+  const [todas, setTodas] = useState(() => parametros.get("todas") === "1");
+  const [desde, setDesde] = useState(() =>
+    parametros.toString() === "" ? haceDiasISO(DIAS_POR_DEFECTO) : (parametros.get("desde") ?? ""),
+  );
   const [hasta, setHasta] = useState(() => parametros.get("hasta") ?? "");
   const [pagina, setPagina] = useState(() => Math.max(1, Number(parametros.get("pagina")) || 1));
 
@@ -236,16 +228,17 @@ function CotizacionesHistorial() {
     return () => clearTimeout(temporizador);
   }, [buscar]);
 
-  // Refleja los filtros vigentes en la URL (?vista=cotizaciones&...).
+  // Refleja los filtros vigentes en la URL (?desde=...&estado=...).
   useEffect(() => {
-    const nuevos: Record<string, string> = { vista: "cotizaciones" };
+    const nuevos: Record<string, string> = {};
+    if (todas && !desde && !hasta) nuevos.todas = "1";
     if (buscarDebounced) nuevos.buscar = buscarDebounced;
     if (estado) nuevos.estado = estado;
     if (desde) nuevos.desde = desde;
     if (hasta) nuevos.hasta = hasta;
     if (pagina > 1) nuevos.pagina = String(pagina);
     setParametros(nuevos, { replace: true });
-  }, [buscarDebounced, estado, desde, hasta, pagina, setParametros]);
+  }, [buscarDebounced, estado, desde, hasta, pagina, todas, setParametros]);
 
   // Estado, rango de fechas y paginación consultan de inmediato.
   useEffect(() => {
@@ -292,10 +285,25 @@ function CotizacionesHistorial() {
   }
 
   const hayFiltros = buscar.trim() !== "" || estado !== "" || desde !== "" || hasta !== "";
+  const ultimaSemana = desde === haceDiasISO(DIAS_POR_DEFECTO) && !hasta;
 
   return (
     <div>
-      <p className="text-sm text-acero-500">Cotizaciones emitidas, de la más reciente a la más antigua</p>
+      <p className="text-sm text-acero-500">
+        {ultimaSemana ? "Cotizaciones emitidas en la última semana" : "Cotizaciones emitidas"}, de la más reciente a la más antigua.
+        {ultimaSemana && (
+          <button
+            type="button"
+            onClick={() => {
+              setTodas(true);
+              cambiarDesde("");
+            }}
+            className="ml-2 font-medium text-solar-700 hover:underline"
+          >
+            Ver todas
+          </button>
+        )}
+      </p>
 
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="text-sm">
@@ -348,6 +356,7 @@ function CotizacionesHistorial() {
             type="button"
             onClick={() => {
               setPagina(1);
+              setTodas(true);
               setBuscar("");
               setEstado("");
               setDesde("");
@@ -402,7 +411,7 @@ function CotizacionesHistorial() {
                   <td className="px-4 py-3 text-right">
                     <Link
                       to={`/cotizaciones/${c.id}`}
-                      state={{ volverA: `/historial?${parametros.toString()}` }}
+                      state={{ volverA: `/consultas/cotizaciones?${parametros.toString()}` }}
                       className="text-sm font-medium text-solar-700 hover:underline"
                     >
                       Ver detalle

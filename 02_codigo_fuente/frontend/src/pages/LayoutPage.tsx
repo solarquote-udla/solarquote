@@ -502,8 +502,8 @@ export function LayoutPage() {
         <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {errorCarga ?? "No se encontró el proyecto."}
         </p>
-        <Link to="/historial" className="mt-4 inline-block text-sm text-solar-700 hover:underline">
-          Volver al historial
+        <Link to="/consultas/proyectos" className="mt-4 inline-block text-sm text-solar-700 hover:underline">
+          Volver a Proyectos en curso
         </Link>
       </div>
     );
