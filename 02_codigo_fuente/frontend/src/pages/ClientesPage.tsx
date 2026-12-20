@@ -113,16 +113,16 @@ export function ClientesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <nav className="text-sm text-acero-500">
+    <div className="w-full">
+      <nav className="text-xs text-acero-500">
         <span>Operaciones</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span className="text-acero-700">Clientes</span>
       </nav>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-acero-900">Clientes</h1>
+          <h1 className="text-lg font-semibold text-acero-900">Clientes</h1>
           <p className="mt-1 text-sm text-acero-500">Instaladores a los que HEXtructure cotiza</p>
         </div>
         {edicion === null && (
@@ -132,7 +132,7 @@ export function ClientesPage() {
               setAviso(null);
               setEdicion("nuevo");
             }}
-            className="rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600"
+            className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600"
           >
             Nuevo cliente
           </button>
@@ -142,7 +142,7 @@ export function ClientesPage() {
       {(error || aviso) && (
         <div
           className={[
-            "mt-4 rounded-lg border px-4 py-3 text-sm",
+            "mt-4 rounded-md border px-3 py-2 text-sm",
             error ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-800",
           ].join(" ")}
         >
@@ -151,7 +151,7 @@ export function ClientesPage() {
       )}
 
       {edicion !== null && (
-        <div className="mt-6">
+        <div className="mt-4">
           <FormularioCliente
             // La clave reinicia el formulario al cambiar de cliente
             key={edicion === "nuevo" ? "nuevo" : edicion.id}
@@ -163,11 +163,10 @@ export function ClientesPage() {
         </div>
       )}
 
-      {/* Filtros */}
-      <div className="mt-6 flex flex-wrap items-center gap-4">
+      <div className="mt-4 flex flex-wrap items-center gap-4">
         <input
           type="search"
-          className="w-full max-w-sm rounded-lg border border-acero-300 px-3 py-2 text-sm focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500"
+          className="w-full max-w-sm rounded-md border border-acero-300 px-3 py-2 text-sm focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500"
           placeholder="Buscar por nombre o identificación"
           value={buscar}
           onChange={(e) => setBuscar(e.target.value)}
@@ -184,10 +183,9 @@ export function ClientesPage() {
         </label>
       </div>
 
-      {/* Listado */}
-      <div className="mt-4 overflow-hidden rounded-xl border border-acero-200 bg-superficie">
+      <div className="mt-4 overflow-hidden rounded-md border border-acero-200 bg-superficie">
         {cargando && clientes.length === 0 ? (
-          <p className="p-6 text-sm text-acero-500">Cargando clientes…</p>
+          <p className="p-4 text-sm text-acero-500">Cargando clientes…</p>
         ) : clientes.length === 0 ? (
           <div className="p-10 text-center">
             <p className="text-sm font-medium text-acero-700">
@@ -201,37 +199,37 @@ export function ClientesPage() {
           <table className={["w-full text-sm", cargando ? "opacity-60" : ""].join(" ")}>
             <thead className="bg-acero-50 text-left text-xs uppercase tracking-wide text-acero-500">
               <tr>
-                <th className="px-4 py-3 font-medium">Cliente</th>
-                <th className="px-4 py-3 font-medium">Identificación</th>
-                <th className="px-4 py-3 font-medium">Contacto</th>
-                <th className="px-4 py-3 text-right font-medium">Proyectos</th>
-                <th className="px-4 py-3" />
+                <th className="px-3 py-2 font-medium">Cliente</th>
+                <th className="px-3 py-2 font-medium">Identificación</th>
+                <th className="px-3 py-2 font-medium">Contacto</th>
+                <th className="px-3 py-2 text-right font-medium">Proyectos</th>
+                <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y divide-acero-100">
               {clientes.map((c) => (
                 <tr key={c.id} className={c.activo ? "hover:bg-acero-50" : "bg-acero-50/60 text-acero-400"}>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2">
                     <p className={["font-medium", c.activo ? "text-acero-800" : ""].join(" ")}>
                       {c.nombre}
                       {!c.activo && (
-                        <span className="ml-2 rounded-full bg-acero-200 px-2 py-0.5 text-xs font-medium text-acero-600">
+                        <span className="ml-2 rounded-sm bg-acero-200 px-2 py-0.5 text-xs font-medium text-acero-600">
                           De baja
                         </span>
                       )}
                     </p>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2">
                     <span className="text-xs text-acero-400">{ETIQUETAS_TIPO_IDENTIFICACION[c.tipo_identificacion]}</span>
                     <p className="font-mono text-xs">{c.identificacion}</p>
                   </td>
-                  <td className="px-4 py-3 text-xs">
+                  <td className="px-3 py-2 text-xs">
                     {c.email && <p>{c.email}</p>}
                     {c.telefono && <p>{c.telefono}</p>}
                     {!c.email && !c.telefono && <span className="text-acero-400">—</span>}
                   </td>
-                  <td className="px-4 py-3 text-right font-medium">{c.total_proyectos}</td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-3 py-2 text-right font-medium">{c.total_proyectos}</td>
+                  <td className="px-3 py-2 text-right">
                     {confirmandoBaja === c.id ? (
                       <div className="ml-auto max-w-xs text-left">
                         <p className="text-xs text-acero-700">

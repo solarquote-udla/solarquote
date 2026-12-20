@@ -24,7 +24,7 @@ import {
 import { AYUDA_IDENTIFICACION, errorIdentificacion, esTelefonoValido } from "@/utils/identificacion";
 
 const CAMPO =
-  "mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal focus:outline-none focus:ring-1";
+  "mt-1 w-full rounded-md border px-3 py-2 text-sm font-normal focus:outline-none focus:ring-1";
 const CAMPO_OK = "border-acero-300 focus:border-solar-500 focus:ring-solar-500";
 const CAMPO_ERROR = "border-red-400 focus:border-red-500 focus:ring-red-500";
 
@@ -180,14 +180,14 @@ export function FormularioCliente({ cliente, onGuardado, onCancelar, onCambiosSi
         void unaVez("guardar", () => guardar(e));
       }}
       noValidate
-      className="rounded-xl border border-acero-200 bg-superficie p-6"
+      className="rounded-md border border-acero-200 bg-superficie p-4"
     >
       <h2 className="text-sm font-semibold text-acero-700">
         {cliente ? `Editar cliente: ${cliente.nombre}` : "Nuevo cliente"}
       </h2>
 
       {errorServidor && (
-        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {errorServidor}
         </div>
       )}
@@ -228,14 +228,14 @@ export function FormularioCliente({ cliente, onGuardado, onCancelar, onCambiosSi
         </Campo>
       </div>
 
-      <div className="mt-6 flex justify-end gap-2">
-        <button type="button" onClick={onCancelar} className="rounded-lg border border-acero-300 px-4 py-2 text-sm text-acero-700 hover:bg-acero-100">
+      <div className="mt-4 flex justify-end gap-2">
+        <button type="button" onClick={onCancelar} className="rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100">
           Cancelar
         </button>
         <button
           type="submit"
           disabled={guardando}
-          className="rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {guardando ? "Guardando…" : cliente ? "Guardar cambios" : "Registrar cliente"}
         </button>

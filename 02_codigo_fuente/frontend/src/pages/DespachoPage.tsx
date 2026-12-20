@@ -32,9 +32,9 @@ import { formatoCantidad } from "@/utils/dinero";
 import { fechaHora } from "@/utils/fechas";
 
 const CAMPO =
-  "w-full rounded-lg border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 disabled:opacity-60";
+  "w-full rounded-md border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 disabled:opacity-60";
 const ETIQUETA = "block text-xs font-medium text-acero-600";
-const TARJETA = "rounded-xl border border-acero-200 bg-superficie p-5";
+const TARJETA = "p-4";
 const TITULO_TARJETA = "text-xs font-semibold tracking-wider text-acero-400";
 
 const TRAZABILIDAD = [
@@ -64,18 +64,18 @@ export function DespachoPage() {
   const cotizacionId = id !== null && Number.isInteger(id) && id > 0 ? id : null;
 
   return (
-    <div className="mx-auto max-w-7xl">
-      <nav className="text-sm text-acero-500">
+    <div className="w-full">
+      <nav className="text-xs text-acero-500">
         <span>Operaciones</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span>Validación de materiales</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span className="text-acero-700">Despacho en planta</span>
       </nav>
-      <h1 className="mt-3 text-2xl font-bold text-acero-900">Despacho en planta</h1>
+      <h1 className="mt-1 text-lg font-semibold text-acero-900">Despacho en planta</h1>
       <p className="mt-1 text-sm text-acero-500">Valida el lote antes de enviarlo al cliente.</p>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
         <aside>
           <ListaCotizacionesValidacion
             titulo="COTIZACIÓN A DESPACHAR"
@@ -85,7 +85,7 @@ export function DespachoPage() {
             vacio="No hay cotizaciones por despachar."
           />
         </aside>
-        <section className="space-y-4 lg:col-span-2">
+        <section className="divide-y divide-acero-200 rounded-md border border-acero-200 bg-superficie">
           {cotizacionId === null ? (
             <div className={`${TARJETA} text-sm text-acero-500`}>Selecciona una cotización para validar su lote.</div>
           ) : (
@@ -285,10 +285,10 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
   const codigoDe = (materialId: number) =>
     validacion?.materiales.find((m) => m.material_id === materialId)?.codigo ?? "";
 
-  if (cargando) return <p className="text-sm text-acero-500">Cargando cotización…</p>;
+  if (cargando) return <p className="p-4 text-sm text-acero-500">Cargando cotización…</p>;
   if (errorCarga || !validacion) {
     return (
-      <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+      <p role="alert" className="bg-red-50 p-4 text-sm text-red-700">
         {errorCarga ?? "No se encontró la cotización."}
       </p>
     );
@@ -321,12 +321,12 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
       ) : (
         <>
           {error && (
-            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div role="alert" className="bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}
             </div>
           )}
 
-          <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800">
+          <div className="border-l-2 border-l-sky-800 bg-sky-50 px-4 py-3 text-sm text-sky-800">
             <p className="font-semibold">Cómo fotografiar el lote</p>
             <p className="mt-1">
               Fotografía de frente los extremos de las varillas, con buena luz. La IA cuenta los círculos visibles y el
@@ -367,7 +367,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
                 type="button"
                 onClick={() => entrada.current?.click()}
                 disabled={fotos.length >= MAXIMO_FOTOS}
-                className="rounded-lg border border-acero-300 px-4 py-2 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50"
+                className="rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50"
               >
                 Agregar foto
               </button>
@@ -375,7 +375,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
             <p className="mt-2 text-xs text-acero-500">JPG o PNG de hasta 10 MB · hasta {MAXIMO_FOTOS} fotos.</p>
 
             {fotos.length > 0 && (
-              <ul className="mt-4 divide-y divide-acero-100 rounded-lg border border-acero-200">
+              <ul className="mt-3 divide-y divide-acero-100 rounded-md border border-acero-200">
                 {fotos.map((f) => (
                   <li key={f.clave} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                     <div>
@@ -405,16 +405,16 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
             )}
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-acero-200 bg-superficie">
-            <h2 className={`border-b border-acero-200 px-5 py-3 ${TITULO_TARJETA}`}>MATERIALES DEL LOTE</h2>
+          <div className="overflow-x-auto">
+            <h2 className={`border-b border-acero-200 px-4 py-3 ${TITULO_TARJETA}`}>MATERIALES DEL LOTE</h2>
             <table className="w-full text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-acero-500">
                 <tr>
-                  <th className="px-5 py-2 font-medium">Material</th>
+                  <th className="px-4 py-2 font-medium">Material</th>
                   <th className="px-3 py-2 text-right font-medium">Cotizada</th>
                   <th className="px-3 py-2 text-right font-medium">Conteo IA</th>
                   <th className="px-3 py-2 text-right font-medium">Despachada</th>
-                  <th className="px-5 py-2 text-right font-medium">Diferencia</th>
+                  <th className="px-4 py-2 text-right font-medium">Diferencia</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-acero-100">
@@ -423,7 +423,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
                   const diferencia = esCantidad(valor) ? Number(valor) - m.cantidad : null;
                   return (
                     <tr key={m.material_id}>
-                      <td className="px-5 py-2">
+                      <td className="px-4 py-2">
                         <span className="font-mono text-xs text-acero-500">{m.codigo}</span>
                         <span className="ml-2 text-acero-700">{m.nombre}</span>
                       </td>
@@ -435,13 +435,13 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
                           inputMode="numeric"
                           value={valor}
                           onChange={(e) => setEditadas((c) => ({ ...c, [m.material_id]: e.target.value }))}
-                          className={`w-24 rounded-lg border px-2 py-1 text-right text-sm text-acero-900 ${
+                          className={`w-24 rounded-md border px-2 py-1 text-right text-sm text-acero-900 ${
                             esCantidad(valor) ? "border-acero-300 bg-acero-50" : "border-red-400 bg-red-50"
                           }`}
                         />
                       </td>
                       <td
-                        className={`px-5 py-2 text-right font-medium ${
+                        className={`px-4 py-2 text-right font-medium ${
                           diferencia ? "text-amber-700" : "text-acero-400"
                         }`}
                       >
@@ -505,14 +505,14 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3 px-4 py-3">
             {impedimento && <p className="text-xs text-acero-500">{impedimento}</p>}
             <button
               type="button"
               onClick={() => void unaVez("despachar", confirmar)}
               disabled={impedimento !== null || enviando}
               title={impedimento ?? undefined}
-              className="rounded-lg bg-solar-500 px-5 py-2.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-md bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {enviando ? "Registrando…" : "Confirmar despacho"}
             </button>
