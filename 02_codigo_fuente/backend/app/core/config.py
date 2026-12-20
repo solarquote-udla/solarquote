@@ -157,7 +157,7 @@ class Settings(BaseSettings):
     # agrega aparte, debajo de la primera.
     PROFORMA_NOTAS: tuple[str, ...] = (
         "Las cantidades se calcularon en base al diseño de bloques configurados por el cliente.",
-        "Las estructuras se entregarán en bodegas de HEXtructure S.A.S. – Ibarra.",
+        "Las estructuras se entregarán en la fábrica HEXTRUCTURE-IBARRA.",
         "El plazo corre a partir de la fecha del anticipo y hoja técnica del panel a usar.",
     )
 

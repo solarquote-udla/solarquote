@@ -328,7 +328,7 @@ def test_word_resumen_notas_pagos_y_vigencia(db: Session, datos_oferente) -> Non
     # Notas de la configuración, con la distribución de bloques debajo de la primera
     assert "Las cantidades se calcularon en base al diseño de bloques configurados por el cliente." in texto
     assert "- Distribución: L=4 PANELES; A=28 PANELES; 12 BLOQUES." in texto
-    assert "Las estructuras se entregarán en bodegas de HEXtructure S.A.S. – Ibarra." in texto
+    assert "Las estructuras se entregarán en la fábrica HEXTRUCTURE-IBARRA." in texto
 
     assert "FORMA DE PAGO: [30%] ANTICIPO - [40%] ENTREGA - [30%] A 60 DÍAS DE LA ENTREGA" in texto
     # Los tramos van sobre el subtotal (sin IVA); la tabla cierra con el IVA y el total con IVA
