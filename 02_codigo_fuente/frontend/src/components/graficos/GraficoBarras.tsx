@@ -1,24 +1,18 @@
 /**
  * Barras (verticales u horizontales) sin librería externa (RF-13).
  *
- * Decisión con Joseph: a mano con SVG en vez de una librería de charts.
- * Menos peso en el bundle, los colores salen de las clases de Tailwind
- * (fill-solar-500, etc.) así que no hay que pelear con el tema oscuro,
- * y el ancho es 100% por CSS sobre un viewBox fijo: no hace falta
- * medir el contenedor con ResizeObserver, ni simularlo en las pruebas.
+ * Decisión con Joseph: a mano en vez de una librería de charts. Menos
+ * peso en el bundle y los colores salen de las clases de Tailwind, así
+ * que no hay que pelear con el tema oscuro.
  *
- * Accesible: el <svg> lleva role="img" y aria-label con la descripción
- * completa del gráfico; cada barra tiene su propio <title> (tooltip al
- * pasar el mouse, y lo que lee un lector de pantalla por esa barra).
+ * Las barras son elementos HTML con alto o ancho en %, no un <svg> con
+ * viewBox fijo: el texto queda siempre a 12 px reales, sin achicarse en
+ * las tarjetas angostas del Dashboard (revisión del 20 de diciembre).
  *
- * El texto no tiene un tamaño de letra que no cambie: al no medir el
- * contenedor, todo lo que hay adentro del <svg> (texto incluido) escala
- * con el viewBox. ANCHO_VISTA se eligió cercano al ancho real de una
- * tarjeta del tablero para que esa escala quede cerca de 1:1; en un
- * contenedor bien angosto el texto igual se achica un poco.
+ * Accesible: el contenedor es una figura con aria-label; lo que se ve
+ * queda oculto para el lector de pantalla y en su lugar va una lista con
+ * cada etiqueta y su valor. Cada barra conserva su tooltip (title).
  */
-
-import { useId } from "react";
 
 export interface BarraDato {
   etiqueta: string;
@@ -32,140 +26,103 @@ interface GraficoBarrasProps {
   orientacion?: "vertical" | "horizontal";
   /** Formatea el valor de cada barra (ej. moneda); por defecto, el número tal cual */
   formatoValor?: (valor: number) => string;
-  /** Alto del gráfico en px. En horizontal, cada fila mide 32px si se omite */
+  /** Alto del área de barras en px (solo vertical) */
   alto?: number;
+  /** "acento" (naranja) para la serie principal; "neutro" para las demás */
+  tono?: "acento" | "neutro";
 }
 
-const ANCHO_VISTA = 420;
-const ALTO_FILA_HORIZONTAL = 32;
-const LARGO_MAXIMO_ETIQUETA = 15;
+const ALTO_VERTICAL = 180;
 /**
- * Ancho mínimo de columna para que quepa una etiqueta tipo "sept 26" sin
- * chocar con la de al lado. Con el selector de 12 meses, cada columna mide
- * 420/12 = 35px y esa etiqueta (la más larga del calendario) ya no entra:
- * salía pegada a la de agosto. Por debajo del mínimo, se muestra una de
- * cada tantas columnas (y siempre la última, que es la más reciente).
+ * Con más columnas que esto, en una tarjeta angosta las etiquetas de mes
+ * (la más larga es "sept 26") salían pegadas. Se muestra una de cada dos,
+ * contando desde la más reciente, y en tarjetas anchas vuelven todas.
  */
-const ANCHO_MINIMO_ETIQUETA = 38;
+const COLUMNAS_SIN_SALTO = 8;
 
-/** Recorta con "…"; el nombre completo igual queda en el <title> de la barra. */
-function recortar(texto: string, limite = LARGO_MAXIMO_ETIQUETA): string {
-  return texto.length > limite ? `${texto.slice(0, limite - 1)}…` : texto;
-}
+const RELLENO = { acento: "bg-solar-500", neutro: "bg-acero-400" } as const;
 
 export function GraficoBarras({
   datos,
   descripcion,
   orientacion = "vertical",
   formatoValor = (valor) => String(valor),
-  alto,
+  alto = ALTO_VERTICAL,
+  tono = "acento",
 }: GraficoBarrasProps) {
-  const id = useId();
-
   if (datos.length === 0) {
     return <p className="text-sm text-acero-500">Sin datos para este rango.</p>;
   }
 
   const maximo = Math.max(1, ...datos.map((d) => d.valor));
+  const porcentaje = (valor: number) => `${(valor / maximo) * 100}%`;
+
+  const listaLectores = (
+    <ul className="sr-only">
+      {datos.map((d, i) => (
+        <li key={i}>{`${d.etiqueta}: ${formatoValor(d.valor)}`}</li>
+      ))}
+    </ul>
+  );
 
   if (orientacion === "horizontal") {
-    const altoFila = alto ?? ALTO_FILA_HORIZONTAL;
-    const altoTotal = datos.length * altoFila;
-    const anchoEtiqueta = 105;
-    const anchoDisponible = ANCHO_VISTA - anchoEtiqueta - 42;
-
     return (
-      <svg
-        role="img"
-        aria-label={descripcion}
-        viewBox={`0 0 ${ANCHO_VISTA} ${altoTotal}`}
-        style={{ width: "100%", height: altoTotal }}
-      >
-        {datos.map((d, i) => {
-          const anchoBarra = (d.valor / maximo) * anchoDisponible;
-          const y = i * altoFila;
-          return (
-            <g key={`${id}-${i}`}>
-              <title>{`${d.etiqueta}: ${formatoValor(d.valor)}`}</title>
-              <text
-                x={anchoEtiqueta - 8}
-                y={y + altoFila / 2}
-                textAnchor="end"
-                dominantBaseline="central"
-                className="fill-acero-600 text-[11px]"
-              >
-                {recortar(d.etiqueta)}
-              </text>
-              <rect
-                x={anchoEtiqueta}
-                y={y + 6}
-                width={Math.max(anchoBarra, 0)}
-                height={altoFila - 12}
-                rx={3}
-                className="fill-solar-500"
-              />
-              <text
-                x={anchoEtiqueta + anchoBarra + 6}
-                y={y + altoFila / 2}
-                dominantBaseline="central"
-                className="fill-acero-700 text-[11px]"
-              >
-                {formatoValor(d.valor)}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+      <figure aria-label={descripcion} className="m-0">
+        <div aria-hidden="true" className="grid grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-x-3 gap-y-1.5">
+          {datos.map((d, i) => (
+            <div key={i} className="contents" title={`${d.etiqueta}: ${formatoValor(d.valor)}`}>
+              <span className="truncate text-xs text-acero-600" data-barra-etiqueta>
+                {d.etiqueta}
+              </span>
+              <span className="h-2.5 rounded-sm bg-acero-100">
+                <span className={`block h-full rounded-sm ${RELLENO[tono]}`} style={{ width: porcentaje(d.valor) }} />
+              </span>
+              <span className="text-right text-xs tabular-nums text-acero-800">{formatoValor(d.valor)}</span>
+            </div>
+          ))}
+        </div>
+        {listaLectores}
+      </figure>
     );
   }
 
-  const altoGrafico = alto ?? 220;
-  const margenInferior = 36;
-  const margenSuperior = 18;
-  const altoBarras = altoGrafico - margenInferior - margenSuperior;
-  const anchoColumna = ANCHO_VISTA / datos.length;
-  const pasoEtiqueta = Math.max(1, Math.ceil(ANCHO_MINIMO_ETIQUETA / anchoColumna));
+  const conSalto = datos.length > COLUMNAS_SIN_SALTO;
 
   return (
-    <svg
-      role="img"
-      aria-label={descripcion}
-      viewBox={`0 0 ${ANCHO_VISTA} ${altoGrafico}`}
-      style={{ width: "100%", height: altoGrafico }}
-    >
-      {datos.map((d, i) => {
-        const alturaBarra = (d.valor / maximo) * altoBarras;
-        const x = i * anchoColumna;
-        const y = margenSuperior + (altoBarras - alturaBarra);
-        return (
-          <g key={`${id}-${i}`}>
-            <title>{`${d.etiqueta}: ${formatoValor(d.valor)}`}</title>
-            {d.valor > 0 && (
-              <text x={x + anchoColumna / 2} y={y - 4} textAnchor="middle" className="fill-acero-700 text-[10px]">
+    <figure aria-label={descripcion} className="@container m-0">
+      <div aria-hidden="true">
+        <div className="flex gap-1.5 border-b border-acero-300 pt-5" style={{ height: alto }}>
+          {datos.map((d, i) => (
+            <div key={i} className="relative h-full min-w-0 flex-1" title={`${d.etiqueta}: ${formatoValor(d.valor)}`}>
+              <span
+                className={`absolute inset-x-0 bottom-0 mx-auto block max-w-12 rounded-t-sm ${RELLENO[tono]}`}
+                style={{ height: porcentaje(d.valor) }}
+              />
+              <span
+                className="absolute inset-x-0 mb-1 text-center text-xs tabular-nums text-acero-700"
+                style={{ bottom: porcentaje(d.valor) }}
+              >
                 {formatoValor(d.valor)}
-              </text>
-            )}
-            <rect
-              x={x + anchoColumna * 0.15}
-              y={y}
-              width={anchoColumna * 0.7}
-              height={alturaBarra}
-              rx={3}
-              className="fill-solar-500"
-            />
-            {(datos.length - 1 - i) % pasoEtiqueta === 0 && (
-              <text
-                x={x + anchoColumna / 2}
-                y={altoGrafico - margenInferior + 14}
-                textAnchor="middle"
-                className="fill-acero-500 text-[10px]"
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-1 flex gap-1.5">
+          {datos.map((d, i) => {
+            const saltada = conSalto && (datos.length - 1 - i) % 2 === 1;
+            return (
+              <span
+                key={i}
+                data-barra-etiqueta={saltada ? "alterna" : ""}
+                className={`min-w-0 flex-1 truncate text-center text-xs text-acero-500 ${saltada ? "invisible @xl:visible" : ""}`}
               >
                 {d.etiqueta}
-              </text>
-            )}
-          </g>
-        );
-      })}
-    </svg>
+              </span>
+            );
+          })}
+        </div>
+      </div>
+      {listaLectores}
+    </figure>
   );
 }

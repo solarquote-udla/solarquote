@@ -1,15 +1,9 @@
-import { ETIQUETAS_ESTADO_COTIZACION, EstadoCotizacion } from "@/types/api";
-
-const ESTILOS: Record<EstadoCotizacion, string> = {
-  [EstadoCotizacion.COTIZADA]: "bg-sky-100 text-sky-800",
-  [EstadoCotizacion.DESPACHADA]: "bg-amber-100 text-amber-900",
-  [EstadoCotizacion.RECIBIDA]: "bg-solar-100 text-solar-800",
-  [EstadoCotizacion.INSTALADA]: "bg-green-100 text-green-800",
-};
+import { ESTILO_ETIQUETA_ESTADO } from "@/components/estadosCotizacion";
+import { ETIQUETAS_ESTADO_COTIZACION, type EstadoCotizacion } from "@/types/api";
 
 export function EstadoCotizacionBadge({ estado }: { estado: EstadoCotizacion }) {
   return (
-    <span className={`inline-block rounded-sm px-1.5 py-px text-xs font-medium ${ESTILOS[estado]}`}>
+    <span className={`inline-block rounded-sm px-1.5 py-px text-xs font-medium ${ESTILO_ETIQUETA_ESTADO[estado]}`}>
       {ETIQUETAS_ESTADO_COTIZACION[estado]}
     </span>
   );
