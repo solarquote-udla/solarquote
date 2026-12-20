@@ -26,7 +26,7 @@ instalada (`cotizaciones.instalada_at`).
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, LargeBinary, String, Text, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
 
 from app.core.database import Base
@@ -44,13 +44,10 @@ class Despacho(Base):
     # Quién registró el despacho en el sistema
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
 
-    # Trazabilidad del lote (RF-14)
-    # Nombres escritos por el operario: quienes fabrican o sueldan no
-    # siempre tienen usuario en el sistema.
-    fabricado_por: Mapped[str] = mapped_column(String(120), nullable=False)
-    soldado_por: Mapped[str] = mapped_column(String(120), nullable=False)
-    contado_por: Mapped[str] = mapped_column(String(120), nullable=False)
-    despachado_por: Mapped[str] = mapped_column(String(120), nullable=False)
+    # Encargado de empaque y calidad: el nombre del usuario conectado al
+    # registrar (plan del 19/12 con Santi). Se guarda el nombre para que el
+    # reporte no cambie si después se edita el usuario.
+    encargado: Mapped[str] = mapped_column(String(120), nullable=False)
     destino: Mapped[str] = mapped_column(String(200), nullable=False)
 
     # Obligatoria cuando alguna cantidad despachada difiere de la cotizada
@@ -152,8 +149,9 @@ class ItemRecepcion(Base):
 class FotoValidacion(Base):
     """
     Foto del lote en el despacho (con el material que muestra y lo que
-    contó la IA) o evidencia de la recepción. Se guarda en la base, como
-    el boceto: pesan poco y así el respaldo incluye todo.
+    contó la IA), evidencia de la recepción o la guía de remisión firmada
+    por el comprador (tipo "guia", una por recepción). Se guarda en la
+    base, como el boceto: pesan poco y así el respaldo incluye todo.
     """
 
     __tablename__ = "fotos_validacion"
@@ -163,6 +161,15 @@ class FotoValidacion(Base):
             name="ck_fotos_validacion_un_dueno",
         ),
         CheckConstraint("formato IN ('png', 'jpg')", name="ck_fotos_validacion_formato"),
+        CheckConstraint(
+            "tipo = 'foto' OR (tipo = 'guia' AND recepcion_id IS NOT NULL)", name="ck_fotos_validacion_tipo"
+        ),
+        Index(
+            "uq_fotos_validacion_una_guia",
+            "recepcion_id",
+            unique=True,
+            postgresql_where=text("tipo = 'guia'"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -176,6 +183,10 @@ class FotoValidacion(Base):
     formato: Mapped[str] = mapped_column(String(4), nullable=False)
     tamano_bytes: Mapped[int] = mapped_column(nullable=False)
     contenido: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+    # SHA-256 del archivo: sirve para avisar si alguien sube otra vez una foto ya usada
+    huella: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    # "guia": la guía de remisión firmada, que reemplaza la firma en la recepción (CC-17)
+    tipo: Mapped[str] = mapped_column(String(5), nullable=False, server_default="foto")
     conteo_ia: Mapped[int | None] = mapped_column(nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
