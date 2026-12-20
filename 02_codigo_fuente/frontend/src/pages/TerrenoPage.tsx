@@ -677,7 +677,7 @@ export function TerrenoPage() {
                     className={CAMPO}
                     value={datos.ubicacion}
                     maxLength={255}
-                    placeholder="Ej. Ibarra, Imbabura o 0.3517, -78.1223"
+                    placeholder="Ej. Fernández Salvador, Quito o 0.3517, -78.1223"
                     onChange={(e) => setDatos((d) => ({ ...d, ubicacion: e.target.value }))}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
@@ -690,7 +690,11 @@ export function TerrenoPage() {
                     {buscando ? "Buscando…" : "Buscar"}
                   </button>
                 </div>
-                {errorBusqueda && <p className="mt-1 text-xs text-red-600">{errorBusqueda}</p>}
+                {errorBusqueda ? (
+                  <p className="mt-1 text-xs text-red-600">{errorBusqueda}</p>
+                ) : (
+                  !resultados && <p className="mt-1 text-xs text-acero-400">Para una calle, escribe la calle y la ciudad separadas por una coma.</p>
+                )}
                 {resultados && resultados.length > 0 && (
                   <ul className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-acero-200" aria-label="Resultados de la búsqueda">
                     {resultados.map((r) => (

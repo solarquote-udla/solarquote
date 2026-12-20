@@ -3,6 +3,14 @@
  * Nominatim). Es un servicio gratuito con reglas de uso: una búsqueda por
  * acción del usuario (no mientras escribe) y la atribución visible. La URL
  * se puede cambiar con VITE_GEOCODER_URL.
+ *
+ * Revisión del 16 de diciembre: "Fernández Salvador, Quito" llevaba al
+ * Carchi. La búsqueda libre de Nominatim pesa igual cada palabra, así que
+ * una calle con el mismo nombre en otra provincia podía salir primero.
+ * Ahora, si el texto trae una coma ("calle, ciudad"), primero se busca por
+ * campos (calle y ciudad); si eso no encuentra nada, se hace la búsqueda
+ * libre. En los dos casos van primero los resultados que están en la
+ * ciudad escrita.
  */
 
 export interface ResultadoDireccion {
@@ -11,21 +19,81 @@ export interface ResultadoDireccion {
   longitud: number;
 }
 
+interface ResultadoNominatim {
+  display_name: string;
+  lat: string;
+  lon: string;
+  address?: Record<string, string>;
+}
+
 const URL_BUSQUEDA = import.meta.env.VITE_GEOCODER_URL ?? "https://nominatim.openstreetmap.org/search";
 
 /** Los proyectos de HEXtructure están en Ecuador: se busca solo ahí. */
 const PAISES = "ec";
+const MAXIMO = 5;
 
-export async function buscarDireccion(texto: string, signal?: AbortSignal): Promise<ResultadoDireccion[]> {
-  const parametros = new URLSearchParams({
-    q: texto,
+/** Campos de la dirección que pueden nombrar la ciudad o el cantón. */
+const CAMPOS_LUGAR = ["city", "town", "village", "municipality", "county", "state_district", "state", "suburb"];
+
+/** Sin tildes ni mayúsculas, para comparar "Quito" con "quito" o "Pichincha" con "pichincha". */
+function normalizar(texto: string): string {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+/**
+ * "Fernández Salvador, Quito" → calle "Fernández Salvador", ciudad "Quito".
+ * Con más de dos partes ("Av. Amazonas, Quito, Pichincha"), la calle es la
+ * primera y la ciudad la segunda. Sin coma no se separa.
+ */
+export function separarDireccion(texto: string): { calle: string; ciudad: string } | null {
+  const partes = texto
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (partes.length < 2) return null;
+  return { calle: partes[0], ciudad: partes[1] };
+}
+
+function estaEn(resultado: ResultadoNominatim, ciudad: string): boolean {
+  const buscada = normalizar(ciudad);
+  const lugares = CAMPOS_LUGAR.map((c) => resultado.address?.[c]).filter((v): v is string => Boolean(v));
+  if (lugares.some((l) => normalizar(l) === buscada)) return true;
+  // Sin detalle de la dirección, se mira el nombre completo
+  return normalizar(resultado.display_name)
+    .split(",")
+    .some((parte) => parte.trim() === buscada);
+}
+
+async function consultar(parametros: Record<string, string>, signal?: AbortSignal): Promise<ResultadoNominatim[]> {
+  const consulta = new URLSearchParams({
+    ...parametros,
     format: "jsonv2",
-    limit: "5",
+    addressdetails: "1",
+    limit: String(MAXIMO),
     countrycodes: PAISES,
     "accept-language": "es",
   });
-  const respuesta = await fetch(`${URL_BUSQUEDA}?${parametros}`, { signal, headers: { Accept: "application/json" } });
+  const respuesta = await fetch(`${URL_BUSQUEDA}?${consulta}`, { signal, headers: { Accept: "application/json" } });
   if (!respuesta.ok) throw new Error(`El buscador respondió ${respuesta.status}`);
-  const datos = (await respuesta.json()) as { display_name: string; lat: string; lon: string }[];
-  return datos.map((d) => ({ nombre: d.display_name, latitud: Number(d.lat), longitud: Number(d.lon) }));
+  return (await respuesta.json()) as ResultadoNominatim[];
+}
+
+export async function buscarDireccion(texto: string, signal?: AbortSignal): Promise<ResultadoDireccion[]> {
+  const partes = separarDireccion(texto);
+  let encontrados: ResultadoNominatim[] = [];
+  if (partes) {
+    // Una sola consulta en el caso común; la libre solo si esta no encuentra nada
+    encontrados = await consultar({ street: partes.calle, city: partes.ciudad }, signal);
+  }
+  if (encontrados.length === 0) {
+    encontrados = await consultar({ q: texto }, signal);
+  }
+  if (partes) {
+    // Los de la ciudad escrita primero, sin cambiar el orden entre ellos
+    encontrados = [
+      ...encontrados.filter((r) => estaEn(r, partes.ciudad)),
+      ...encontrados.filter((r) => !estaEn(r, partes.ciudad)),
+    ];
+  }
+  return encontrados.slice(0, MAXIMO).map((d) => ({ nombre: d.display_name, latitud: Number(d.lat), longitud: Number(d.lon) }));
 }
