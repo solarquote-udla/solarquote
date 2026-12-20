@@ -72,7 +72,7 @@ export function AppLayout() {
         </nav>
 
         <div className="shrink-0 border-t border-acero-200 px-4 py-2">
-          <p className="text-xs text-acero-400">HEXtructure S.A.S.</p>
+          <p className="text-xs text-acero-400">HEXtructure Solar S.A.S.</p>
         </div>
       </aside>
 
