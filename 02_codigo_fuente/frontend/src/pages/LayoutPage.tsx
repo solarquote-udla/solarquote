@@ -23,9 +23,14 @@
  * 17 de diciembre (Santi): los pasillos parten en 1 m, y donde van los
  * inversores el pasillo entre columnas es más ancho (3 m), cada tantas
  * columnas según el proyecto. Por defecto no hay ninguno.
+ *
+ * 17 de diciembre (Santi): vuelve "Mover bloques a mano" en el Plano. Se
+ * arrastran o se quitan bloques en un borrador; los que no se pueden
+ * guardar salen en rojo con el motivo, y al guardar el backend los vuelve
+ * a validar.
  */
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { BarraPaso } from "@/components/BarraPaso";
@@ -39,7 +44,7 @@ import { useAccionUnica } from "@/hooks/useAccionUnica";
 import { useAvisos } from "@/hooks/useAvisos";
 import { mensajeDeError } from "@/services/api";
 import { obtenerEquipo } from "@/services/equipo";
-import { generarLayout, obtenerLayout } from "@/services/layout";
+import { generarLayout, guardarBloques, obtenerLayout } from "@/services/layout";
 import { obtenerProyecto } from "@/services/proyectos";
 import { obtenerTerreno } from "@/services/terreno";
 import {
@@ -51,6 +56,7 @@ import {
   type Terreno,
 } from "@/types/api";
 import { aCompacto } from "@/utils/bloque";
+import { redondearMm, validarBloques, verticesBloque, type BloqueEdicion, type GeometriaLayout } from "@/utils/edicionLayout";
 import { formatoCantidad } from "@/utils/dinero";
 
 const CAMPO =
@@ -340,6 +346,12 @@ export function LayoutPage() {
   const unaVez = useAccionUnica();
   const navegar = useNavigate();
 
+  // Mover bloques a mano: borrador hasta guardar (null = no se está editando)
+  const [edicion, setEdicion] = useState<BloqueEdicion[] | null>(null);
+  const [seleccionado, setSeleccionado] = useState<number | null>(null);
+  const [guardandoBloques, setGuardandoBloques] = useState(false);
+  const origenArrastre = useRef<[number, number] | null>(null);
+
   // A sugerido mientras A está vacío: 3 × L, el bloque compacto
   const largoEscrito = aNumero(parametros.L);
   const largoValido =
@@ -403,12 +415,55 @@ export function LayoutPage() {
     try {
       const nuevo = await generarLayout(proyectoId, resultado.datos);
       setLayout(nuevo);
+      setEdicion(null);
+      setSeleccionado(null);
       setParametros(desdeLayout(nuevo, equipo?.potencia_objetivo_kwp ?? null));
       setAnchoManual(nuevo.parametros.paneles_ancho != null);
     } catch (e) {
       setError(mensajeDeError(e, "No se pudo generar el layout"));
     } finally {
       setGenerando(false);
+    }
+  }
+
+  function empezarEdicion() {
+    if (!layout) return;
+    // El cuarto vértice es la esquina suroeste, la que guarda el backend
+    setEdicion(layout.bloques.map((b, i) => ({ clave: i, origen: b.vertices[3], paneles_ancho: b.paneles_ancho })));
+    setSeleccionado(null);
+  }
+
+  function descartarEdicion() {
+    setEdicion(null);
+    setSeleccionado(null);
+  }
+
+  function quitarSeleccionado() {
+    setEdicion((lista) => (lista && lista.length > 1 ? lista.filter((b) => b.clave !== seleccionado) : lista));
+    setSeleccionado(null);
+  }
+
+  async function guardarEdicion() {
+    if (!edicion || !layout) return;
+    setGuardandoBloques(true);
+    setError(null);
+    try {
+      const nuevo = await guardarBloques(
+        proyectoId,
+        edicion.map((b) => ({
+          origen: redondearMm(b.origen),
+          paneles_ancho: b.paneles_ancho,
+          inversor: layout.bloques[b.clave].inversor,
+        })),
+      );
+      setLayout(nuevo);
+      setEdicion(null);
+      setSeleccionado(null);
+      avisos.exito("Bloques guardados.");
+    } catch (e) {
+      setError(mensajeDeError(e, "No se pudieron guardar los bloques"));
+    } finally {
+      setGuardandoBloques(false);
     }
   }
 
@@ -425,7 +480,15 @@ export function LayoutPage() {
   const parametrosCambiados =
     JSON.stringify(aPeticion(parametros)) !==
     JSON.stringify(aPeticion(desdeLayout(layout, equipo?.potencia_objetivo_kwp ?? null)));
-  useCambiosSinGuardar(parametrosCambiados);
+  const edicionCambiada =
+    edicion !== null &&
+    layout !== null &&
+    (edicion.length !== layout.bloques.length ||
+      edicion.some((b) => {
+        const [x, y] = layout.bloques[b.clave].vertices[3];
+        return Math.abs(b.origen[0] - x) > 0.0005 || Math.abs(b.origen[1] - y) > 0.0005;
+      }));
+  useCambiosSinGuardar(parametrosCambiados || edicionCambiada);
 
   if (!idValido) {
     return <p className="text-sm text-red-600">El identificador del proyecto no es válido.</p>;
@@ -451,7 +514,26 @@ export function LayoutPage() {
   const puedeGenerar = !faltaTerreno && !faltaEquipo;
   // Los caminos ya no se agregan; solo se dibujan los de proyectos anteriores
   const caminos = terreno?.caminos ?? [];
-  const bloquesDibujo = (layout?.bloques ?? []).map((b, i) => ({ ...b, clave: i }));
+  const geometria: GeometriaLayout | null = layout
+    ? {
+        largo_m: layout.largo_bloque_m,
+        lado_menor_m: layout.lado_menor_m,
+        separacion_ancho_m: layout.separacion_paneles_ancho_m,
+        angulo_norte: layout.angulo_norte,
+      }
+    : null;
+  const problemas =
+    edicion && geometria && terreno ? validarBloques(edicion, geometria, terreno.vertices, caminos.map((c) => c.vertices)) : new Map<number, string>();
+  const bloquesDibujo =
+    edicion && geometria && layout
+      ? edicion.map((b) => ({
+          ...layout.bloques[b.clave],
+          clave: b.clave,
+          vertices: verticesBloque(b, geometria),
+          problema: problemas.get(b.clave),
+        }))
+      : (layout?.bloques ?? []).map((b, i) => ({ ...b, clave: i }));
+  const motivosRojo = [...new Set(problemas.values())].map((m) => m.toLowerCase());
   const capacidad = layout?.capacidad ?? null;
   // Qué bloques van a cada inversor, con su color del Paso 2 (revisión del 7 de diciembre)
   const inversoresLeyenda = (layout?.inversores ?? []).map((i) => ({ numero: i.numero, bloques: i.bloques, paneles: i.paneles }));
@@ -578,16 +660,77 @@ export function LayoutPage() {
                 anguloMontaje: equipo?.angulo_montaje ?? null,
                 orientacionNorte: terreno.orientacion_norte,
               }}
+              bloqueadas={edicion ? "Guarda o descarta los cambios de los bloques." : undefined}
               plano={
-                <VistaLayout
-                  terreno={terreno.vertices}
-                  caminos={caminos.map((c) => c.vertices)}
-                  caminosGuia={caminos.map((c) => c.tipo !== TipoCamino.ACCESO)}
-                  bloques={bloquesDibujo}
-                  orientacionNorte={terreno.orientacion_norte}
-                  desactualizado={layout?.desactualizado}
-                  inversores={inversoresLeyenda}
-                />
+                <div>
+                  {layout && !layout.desactualizado && layout.bloques.length > 0 && (
+                    <div className="mb-2 flex flex-wrap items-center justify-end gap-2" aria-label="Mover bloques">
+                      {edicion ? (
+                        <>
+                          <p role="status" className={`mr-auto text-xs ${motivosRojo.length ? "text-red-600" : "text-acero-500"}`}>
+                            {motivosRojo.length
+                              ? `Los bloques en rojo no se pueden guardar: ${motivosRojo.join(", ")}.`
+                              : "Arrastra un bloque para moverlo. Para sacarlo, elígelo y usa Quitar bloque."}
+                          </p>
+                          <button
+                            type="button"
+                            className="rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50"
+                            disabled={seleccionado === null || edicion.length <= 1 || guardandoBloques}
+                            onClick={quitarSeleccionado}
+                          >
+                            Quitar bloque
+                          </button>
+                          <button
+                            type="button"
+                            className="rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50"
+                            disabled={guardandoBloques}
+                            onClick={descartarEdicion}
+                          >
+                            Descartar
+                          </button>
+                          <button
+                            type="button"
+                            className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
+                            disabled={!edicionCambiada || motivosRojo.length > 0 || guardandoBloques}
+                            onClick={() => void unaVez("guardar-bloques", guardarEdicion)}
+                          >
+                            {guardandoBloques ? "Guardando…" : "Guardar bloques"}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="rounded-md border border-solar-500 px-3 py-1.5 text-sm font-semibold text-solar-700 hover:bg-solar-50"
+                          onClick={empezarEdicion}
+                        >
+                          Mover bloques a mano
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <VistaLayout
+                    terreno={terreno.vertices}
+                    caminos={caminos.map((c) => c.vertices)}
+                    caminosGuia={caminos.map((c) => c.tipo !== TipoCamino.ACCESO)}
+                    bloques={bloquesDibujo}
+                    orientacionNorte={terreno.orientacion_norte}
+                    desactualizado={layout?.desactualizado}
+                    inversores={inversoresLeyenda}
+                    editable={edicion !== null}
+                    seleccionado={seleccionado}
+                    onSeleccionar={setSeleccionado}
+                    onIniciarArrastre={(clave) => {
+                      origenArrastre.current = edicion?.find((b) => b.clave === clave)?.origen ?? null;
+                    }}
+                    onArrastrar={(clave, [dx, dy]) => {
+                      const origen = origenArrastre.current;
+                      if (!origen) return;
+                      setEdicion((lista) =>
+                        lista ? lista.map((b) => (b.clave === clave ? { ...b, origen: [origen[0] + dx, origen[1] + dy] } : b)) : lista,
+                      );
+                    }}
+                  />
+                </div>
               }
             />
           )}
