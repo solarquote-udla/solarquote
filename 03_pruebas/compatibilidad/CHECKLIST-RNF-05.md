@@ -19,7 +19,7 @@ Con un usuario Gerente General de prueba (no uno real de HEXtructure):
 2. **Generar el layout solar** (RF-03) — un terreno simple basta: definir
    terreno, panel e inversor, generar y confirmar el layout.
 3. **Calcular y guardar una cotización** (RF-06) a partir de ese layout.
-4. **Descargar la proforma** en Word y en Excel (RF-07) desde el detalle
+4. **Descargar la proforma** en PDF y en Excel (RF-07) desde el detalle
    de la cotización.
 5. **Validación de materiales** (RF-14 a RF-16): registrar un despacho con
    el conteo de varillas y su recepción.

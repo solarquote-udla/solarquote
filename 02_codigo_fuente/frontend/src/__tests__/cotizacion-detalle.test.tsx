@@ -1,26 +1,27 @@
 /**
- * Descarga de la proforma en Word y Excel (RF-07), desde el detalle de
+ * Descarga de la proforma en PDF y Excel (RF-07), desde el detalle de
  * la cotización.
  */
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { mensajeEnvio, telefonoWhatsapp } from "@/utils/proforma";
+import { errorCorreo, telefonoWhatsapp } from "@/utils/proforma";
 import { CotizacionDetallePage } from "@/pages/CotizacionDetallePage";
 
 import { montar } from "./utilidades";
 
 const {
   obtenerCotizacion,
-  obtenerProformaWord,
+  obtenerProformaPdf,
   obtenerProformaExcel,
   editarCondicionesCotizacion,
   editarCantidadMaterial,
   editarPrecioMaterial,
   agregarMaterialCotizacion,
   quitarMaterialCotizacion,
-  marcarCotizacionEnviada,
+  enviarProformaPorCorreo,
+  prepararEnvioWhatsapp,
 } = vi.hoisted(() => {
   const cotizacion = {
     id: 7,
@@ -53,14 +54,15 @@ const {
   };
   return {
     obtenerCotizacion: vi.fn(async () => cotizacion),
-    obtenerProformaWord: vi.fn(async () => new Blob(["word"])),
+    obtenerProformaPdf: vi.fn(async () => new Blob(["pdf"])),
     obtenerProformaExcel: vi.fn(async () => new Blob(["excel"])),
     editarCondicionesCotizacion: vi.fn(),
     editarCantidadMaterial: vi.fn(),
     editarPrecioMaterial: vi.fn(),
     agregarMaterialCotizacion: vi.fn(),
     quitarMaterialCotizacion: vi.fn(),
-    marcarCotizacionEnviada: vi.fn(),
+    enviarProformaPorCorreo: vi.fn(),
+    prepararEnvioWhatsapp: vi.fn(),
   };
 });
 
@@ -82,14 +84,15 @@ vi.mock("@/services/cotizaciones", async () => {
   return {
     ...real,
     obtenerCotizacion,
-    obtenerProformaWord,
+    obtenerProformaPdf,
     obtenerProformaExcel,
     editarCondicionesCotizacion,
     editarCantidadMaterial,
     editarPrecioMaterial,
     agregarMaterialCotizacion,
     quitarMaterialCotizacion,
-    marcarCotizacionEnviada,
+    enviarProformaPorCorreo,
+  prepararEnvioWhatsapp,
   };
 });
 vi.mock("@/services/materiales", () => ({
@@ -125,10 +128,10 @@ describe("Volver desde la cotización (revisión del 9 de diciembre)", () => {
     expect(await screen.findByText("CONFIRMACION")).toBeTruthy();
   });
 
-  it("abierta directo, vuelve al historial", async () => {
+  it("abierta directo, vuelve a Consultas > Cotizaciones", async () => {
     montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
     fireEvent.click(await screen.findByRole("button", { name: "← Volver" }));
-    expect(await screen.findByText("HISTORIAL")).toBeTruthy();
+    expect(await screen.findByText("CONSULTA COTIZACIONES")).toBeTruthy();
   });
 });
 
@@ -141,15 +144,17 @@ describe("Totales de la cotización (corrida 3 de la E2E)", () => {
 });
 
 describe("Descarga de la proforma (RF-07)", () => {
-  it("descarga el Word con el nombre de la proforma", async () => {
+  it("descarga el PDF con el nombre de la proforma", async () => {
     const descargas = espiarDescargas();
     montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
     await screen.findByText("SolarAndes Instalaciones");
 
-    fireEvent.click(screen.getByText("Descargar Word"));
+    fireEvent.click(screen.getByText("Descargar PDF"));
 
-    await waitFor(() => expect(obtenerProformaWord).toHaveBeenCalledWith(7));
-    await waitFor(() => expect(descargas).toEqual(["Proforma CT-130-2026.docx"]));
+    await waitFor(() => expect(obtenerProformaPdf).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(descargas).toEqual(["Proforma CT-130-2026.pdf"]));
+    // El Word ya no se ofrece (Santi no lo usa): queda el Excel para editar
+    expect(screen.queryByText("Descargar Word")).toBeNull();
   });
 
   it("descarga el Excel con el nombre de la proforma", async () => {
@@ -163,13 +168,43 @@ describe("Descarga de la proforma (RF-07)", () => {
     await waitFor(() => expect(descargas).toEqual(["Proforma CT-130-2026.xlsx"]));
   });
 
-  it("si la descarga falla, muestra el error sin ocultar el resto de la cotización", async () => {
-    espiarDescargas();
-    obtenerProformaWord.mockRejectedValueOnce(new Error("falló"));
+  it("Ver PDF abre la proforma en otra pestaña, sin descargarla", async () => {
+    const ventana = { close: vi.fn(), location: { href: "" } };
+    const abrirVentana = vi.spyOn(window, "open").mockReturnValue(ventana as never);
+    URL.createObjectURL = vi.fn(() => "blob:proforma");
+    URL.revokeObjectURL = vi.fn();
     montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
     await screen.findByText("SolarAndes Instalaciones");
 
-    fireEvent.click(screen.getByText("Descargar Word"));
+    await act(async () => fireEvent.click(screen.getByText("Ver PDF")));
+
+    expect(abrirVentana).toHaveBeenCalledWith("", "_blank");
+    expect(obtenerProformaPdf).toHaveBeenCalledWith(7);
+    expect(ventana.location.href).toBe("blob:proforma");
+    abrirVentana.mockRestore();
+  });
+
+  it("si Ver PDF falla, cierra la pestaña y muestra el error", async () => {
+    const ventana = { close: vi.fn(), location: { href: "" } };
+    const abrirVentana = vi.spyOn(window, "open").mockReturnValue(ventana as never);
+    obtenerProformaPdf.mockRejectedValueOnce(new Error("falló"));
+    montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
+    await screen.findByText("SolarAndes Instalaciones");
+
+    await act(async () => fireEvent.click(screen.getByText("Ver PDF")));
+
+    expect(ventana.close).toHaveBeenCalled();
+    expect(await screen.findByText("No se pudo abrir la proforma")).toBeTruthy();
+    abrirVentana.mockRestore();
+  });
+
+  it("si la descarga falla, muestra el error sin ocultar el resto de la cotización", async () => {
+    espiarDescargas();
+    obtenerProformaPdf.mockRejectedValueOnce(new Error("falló"));
+    montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
+    await screen.findByText("SolarAndes Instalaciones");
+
+    fireEvent.click(screen.getByText("Descargar PDF"));
 
     await screen.findByText("No se pudo descargar la proforma");
     // El resto del detalle sigue visible: el error de descarga no reemplaza la página.
@@ -178,69 +213,143 @@ describe("Descarga de la proforma (RF-07)", () => {
   });
 });
 
-describe('Botón "Enviar cotización" (idea de Anita, 25 de noviembre)', () => {
-  it("el enlace de correo lleva el destinatario y el asunto con el número de proforma", async () => {
+/** Error de axios con el detail del backend */
+const errorApi = (status: number, detail: string) =>
+  new AxiosError(String(status), "ERR_BAD_RESPONSE", undefined, undefined, {
+    status,
+    statusText: "",
+    data: { detail },
+    headers: {},
+    config: { headers: new AxiosHeaders() },
+  } as never);
+
+describe("Enviar la proforma por correo y WhatsApp (revisión del 16 de diciembre)", () => {
+  const abrir = async () => {
     montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
     await screen.findByText("SolarAndes Instalaciones");
+  };
+  const enviada = async () => ({ ...(await obtenerCotizacion()), enviada_at: "2026-12-20T15:00:00Z" });
 
-    const enlace = screen.getByText("Enviar por correo") as HTMLAnchorElement;
-    expect(enlace.href).toMatch(/^mailto:proyectos@solarandes\.ec\?/);
-    expect(decodeURIComponent(enlace.href)).toContain("subject=Cotización CT-130-2026 - HEXtructure");
+  it("por correo: sale el del cliente, avisa que ya no se corrige y lo envía el servidor", async () => {
+    enviarProformaPorCorreo.mockResolvedValueOnce((await enviada()) as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por correo"));
+    const dialogo = screen.getByRole("dialog", { name: "Enviar la proforma por correo" });
+    expect((within(dialogo).getByLabelText("Correo del cliente") as HTMLInputElement).value).toBe("proyectos@solarandes.ec");
+    expect(within(dialogo).getByText("Después de enviarla ya no se puede corregir.")).toBeTruthy();
+
+    await act(async () => fireEvent.click(within(dialogo).getByText("Enviar correo")));
+    // El mismo correo del cliente no se manda: el backend usa el registrado
+    expect(enviarProformaPorCorreo).toHaveBeenCalledWith(7, undefined);
+    expect(await screen.findByText("Proforma enviada en PDF a proyectos@solarandes.ec.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText(/Enviada el .*: ya no se puede corregir\./)).toBeTruthy();
+    expect(screen.queryByText("Editar cotización")).toBeNull();
   });
 
-  it("el mensaje al cliente va de usted, como lo escribe Santi", async () => {
-    montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
-    await screen.findByText("SolarAndes Instalaciones");
+  it("por correo a otra dirección, y con un correo mal escrito no envía", async () => {
+    enviarProformaPorCorreo.mockResolvedValueOnce((await enviada()) as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por correo"));
+    const campo = screen.getByLabelText("Correo del cliente");
+    fireEvent.change(campo, { target: { value: "compras@otra" } });
+    await act(async () => fireEvent.click(screen.getByText("Enviar correo")));
+    expect(screen.getByText("Revisa el correo: falta la @ o el dominio.")).toBeTruthy();
+    expect(enviarProformaPorCorreo).not.toHaveBeenCalled();
 
-    const mensaje = "Estimado/a SolarAndes Instalaciones: adjunto la proforma CT-130-2026 solicitada.";
-    const correo = screen.getByText("Enviar por correo") as HTMLAnchorElement;
-    const whatsapp = screen.getByText("Enviar por WhatsApp") as HTMLAnchorElement;
-    expect(decodeURIComponent(correo.href)).toContain(`body=${mensaje}`);
-    expect(decodeURIComponent(whatsapp.href)).toContain(`text=${mensaje}`);
+    fireEvent.change(campo, { target: { value: " compras@otra.ec " } });
+    await act(async () => fireEvent.click(screen.getByText("Enviar correo")));
+    expect(enviarProformaPorCorreo).toHaveBeenCalledWith(7, "compras@otra.ec");
   });
 
-  it("sin número de proforma, el mensaje usa el número de la cotización", () => {
-    const sinNumero = { id: 8, numero_proforma: null, cliente_nombre: "Cliente Ejemplo" } as Parameters<typeof mensajeEnvio>[0];
-    expect(mensajeEnvio(sinNumero)).toBe("Estimado/a Cliente Ejemplo: adjunto la proforma #8 solicitada.");
+  it.each([
+    [422, "El cliente no tiene correo registrado: agrégalo en Clientes o escribe uno para este envío."],
+    [502, "No se pudo enviar el correo. Inténtalo de nuevo en unos minutos."],
+    [503, "El envío por correo no está configurado en el servidor."],
+  ])("si el servidor responde %i, el mensaje queda en el diálogo y no se marca nada", async (status, detail) => {
+    enviarProformaPorCorreo.mockRejectedValueOnce(errorApi(status, detail));
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por correo"));
+    await act(async () => fireEvent.click(screen.getByText("Enviar correo")));
+    const dialogo = screen.getByRole("dialog", { name: "Enviar la proforma por correo" });
+    expect(within(dialogo).getByRole("alert").textContent).toBe(detail);
+    expect((within(dialogo).getByText("Enviar correo") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText("Editar cotización")).toBeTruthy();
   });
 
-  it("el enlace de WhatsApp antepone el código de país al celular ecuatoriano", async () => {
-    montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
-    await screen.findByText("SolarAndes Instalaciones");
-
-    const enlace = screen.getByText("Enviar por WhatsApp") as HTMLAnchorElement;
-    expect(enlace.href).toMatch(/^https:\/\/wa\.me\/593991234567\?text=/);
+  it("un cliente sin correo deja escribir uno para este envío", async () => {
+    obtenerCotizacion.mockResolvedValueOnce({ ...(await obtenerCotizacion()), cliente_email: null } as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por correo"));
+    expect((screen.getByLabelText("Correo del cliente") as HTMLInputElement).value).toBe("");
+    expect(screen.getByText("El cliente no tiene correo registrado: escribe uno para este envío.")).toBeTruthy();
   });
 
-  it("sin correo ni teléfono del cliente, los enlaces quedan deshabilitados", async () => {
-    obtenerCotizacion.mockResolvedValueOnce({
-      id: 8,
-      numero_proforma: null,
-      estado: "cotizada",
-      cliente_id: null,
-      cliente_nombre: "Cliente sin contacto",
-      cliente_email: null,
-      cliente_telefono: null,
-      proyecto_id: null,
-      proyecto_nombre: null,
-      subtotal: null,
-      iva_porcentaje: null,
-      iva_monto: null,
-      total: null,
-      created_at: "2026-10-26T15:00:00Z",
-      updated_at: "2026-10-26T15:00:00Z",
-      items: [],
-      materiales: [],
+  it("por WhatsApp: la pestaña abierta en el clic va al enlace que arma el servidor", async () => {
+    const ventana = { close: vi.fn(), opener: {}, location: { href: "" } };
+    const abrirVentana = vi.spyOn(window, "open").mockReturnValue(ventana as never);
+    prepararEnvioWhatsapp.mockResolvedValueOnce({
+      enlace: "https://backend/api/proformas/abc",
+      vence: "2027-01-04T04:59:59Z",
+      mensaje: "Estimado/a SolarAndes Instalaciones: adjunto la proforma CT-130-2026 solicitada.",
+      telefono: "593991234567",
+      whatsapp_url: "https://wa.me/593991234567?text=hola",
+      cotizacion: await enviada(),
     } as never);
-    montar(<CotizacionDetallePage />, "/cotizaciones/8", ["/cotizaciones/:cotizacionId"]);
-    await screen.findByText("Cliente sin contacto");
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
+    const dialogo = screen.getByRole("dialog", { name: "Enviar la proforma por WhatsApp" });
+    expect(within(dialogo).getByText("Se abre el chat del 099 123 4567.")).toBeTruthy();
+    await act(async () => fireEvent.click(within(dialogo).getByText("Abrir WhatsApp")));
 
-    const correo = screen.getByText("Enviar por correo") as HTMLAnchorElement;
-    const whatsapp = screen.getByText("Enviar por WhatsApp") as HTMLAnchorElement;
-    expect(correo.getAttribute("href")).toBeNull();
-    expect(whatsapp.getAttribute("href")).toBeNull();
-    expect(correo.getAttribute("aria-disabled")).toBe("true");
-    expect(whatsapp.getAttribute("aria-disabled")).toBe("true");
+    expect(prepararEnvioWhatsapp).toHaveBeenCalledWith(7);
+    expect(ventana.location.href).toBe("https://wa.me/593991234567?text=hola");
+    expect(ventana.opener).toBeNull();
+    expect(await screen.findByText(/Se abrió WhatsApp con el enlace de la proforma\. Funciona hasta el /)).toBeTruthy();
+    expect(screen.queryByText("Editar cotización")).toBeNull();
+    abrirVentana.mockRestore();
+  });
+
+  it("por WhatsApp con un número sin país avisa que se elige el chat", async () => {
+    obtenerCotizacion.mockResolvedValueOnce({ ...(await obtenerCotizacion()), cliente_telefono: "2612345" } as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
+    expect(screen.getByText("No se reconoce el número del cliente: WhatsApp te va a pedir que elijas el chat.")).toBeTruthy();
+  });
+
+  it("si la proforma ya venció, cierra la pestaña y muestra el motivo", async () => {
+    const ventana = { close: vi.fn(), opener: {}, location: { href: "" } };
+    const abrirVentana = vi.spyOn(window, "open").mockReturnValue(ventana as never);
+    prepararEnvioWhatsapp.mockRejectedValueOnce(errorApi(409, "La proforma venció el 4 de enero de 2027. Haz una cotización nueva para enviarla."));
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
+    await act(async () => fireEvent.click(screen.getByText("Abrir WhatsApp")));
+    expect(ventana.close).toHaveBeenCalled();
+    expect(ventana.location.href).toBe("");
+    expect(screen.getByRole("alert").textContent).toMatch(/La proforma venció/);
+    expect(screen.getByText("Editar cotización")).toBeTruthy();
+    abrirVentana.mockRestore();
+  });
+
+  it("ya enviada se puede reenviar, sin el aviso de que ya no se corrige", async () => {
+    obtenerCotizacion.mockResolvedValueOnce((await enviada()) as never);
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por correo"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.queryByText("Después de enviarla ya no se puede corregir.")).toBeNull();
+  });
+
+  it("cancelar no envía nada, y mientras se edita los botones están deshabilitados", async () => {
+    await abrir();
+    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("Cancelar"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(prepararEnvioWhatsapp).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText("Editar cotización"));
+    for (const nombre of ["Enviar por correo", "Enviar por WhatsApp"]) {
+      expect((screen.getByText(nombre) as HTMLButtonElement).disabled).toBe(true);
+    }
   });
 
   it.each([
@@ -252,18 +361,17 @@ describe('Botón "Enviar cotización" (idea de Anita, 25 de noviembre)', () => {
     ["+1 305 555 0123", "13055550123"],
     ["2612345", null],
     ["12345678", null],
-  ])("teléfono %j para WhatsApp: %j", (telefono, esperado) => {
+    [null, null],
+  ])("teléfono %j para WhatsApp: %j (la misma regla del backend)", (telefono, esperado) => {
     expect(telefonoWhatsapp(telefono)).toBe(esperado);
   });
 
-  it("un teléfono sin país reconocible deja el botón deshabilitado y dice por qué", async () => {
-    const base = await obtenerCotizacion();
-    obtenerCotizacion.mockResolvedValueOnce({ ...base, cliente_telefono: "2612345" } as never);
-    montar(<CotizacionDetallePage />, "/cotizaciones/7", ["/cotizaciones/:cotizacionId"]);
-    await screen.findByText("SolarAndes Instalaciones");
-    const whatsapp = screen.getByText("Enviar por WhatsApp") as HTMLAnchorElement;
-    expect(whatsapp.getAttribute("href")).toBeNull();
-    expect(whatsapp.getAttribute("title")).toMatch(/No se reconoce el país del teléfono del cliente/);
+  it.each([
+    ["", "Escribe el correo al que va la proforma."],
+    ["sin-arroba", "Revisa el correo: falta la @ o el dominio."],
+    ["a@b.ec", null],
+  ])("correo %j: %j", (valor, esperado) => {
+    expect(errorCorreo(valor)).toBe(esperado);
   });
 });
 
@@ -372,61 +480,6 @@ describe("Corregir la cotización antes de enviarla (pedido de Joseph del 7 de d
     expect(within(selector).getByText(/TORNILLO_M8/)).toBeTruthy();
   });
 
-  it("enviar por WhatsApp se confirma, marca la cotización como enviada y ya no se edita", async () => {
-    const abrirVentana = vi.spyOn(window, "open").mockReturnValue(null);
-    const base = await obtenerCotizacion();
-    marcarCotizacionEnviada.mockResolvedValueOnce({ ...base, enviada_at: "2026-12-08T15:00:00Z" } as never);
-    await abrir();
-    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
-    const dialogo = screen.getByRole("alertdialog", { name: "¿Enviar la cotización?" });
-    await act(async () => fireEvent.click(within(dialogo).getByText("Enviar por WhatsApp")));
-    expect(abrirVentana).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/wa\.me\/593991234567/), "_blank", "noreferrer");
-    expect(marcarCotizacionEnviada).toHaveBeenCalledWith(7);
-    expect(await screen.findByText(/Enviada el .*: ya no se puede corregir\./)).toBeTruthy();
-    expect(screen.queryByText("Editar cotización")).toBeNull();
-  });
-
-  it("si no se puede marcar como enviada, no abre WhatsApp y sigue editable", async () => {
-    const ventana = { close: vi.fn(), opener: {}, location: { href: "" } };
-    const abrirVentana = vi.spyOn(window, "open").mockReturnValue(ventana as never);
-    marcarCotizacionEnviada.mockRejectedValueOnce(new Error("sin red"));
-    await abrir();
-    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
-    await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByText("Enviar por WhatsApp")));
-    expect(abrirVentana).toHaveBeenCalledTimes(1);
-    expect(ventana.close).toHaveBeenCalled();
-    expect(ventana.location.href).toBe("");
-    expect(await screen.findByText(/No se pudo marcar la cotización como enviada/)).toBeTruthy();
-    expect(screen.getByText("Editar cotización")).toBeTruthy();
-    abrirVentana.mockRestore();
-  });
-
-  it("marcada como enviada, la pestaña abierta en el clic va a WhatsApp", async () => {
-    const ventana = { close: vi.fn(), opener: {}, location: { href: "" } };
-    const abrirVentana = vi.spyOn(window, "open").mockReturnValue(ventana as never);
-    const base = await obtenerCotizacion();
-    marcarCotizacionEnviada.mockResolvedValueOnce({ ...base, enviada_at: "2026-12-08T15:00:00Z" } as never);
-    await abrir();
-    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
-    await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByText("Enviar por WhatsApp")));
-    expect(ventana.location.href).toMatch(/^https:\/\/wa\.me\/593991234567/);
-    expect(ventana.opener).toBeNull();
-    expect(ventana.close).not.toHaveBeenCalled();
-    abrirVentana.mockRestore();
-  });
-
-  it("mientras se edita, los botones de envío no tienen enlace ni se alcanzan con el teclado", async () => {
-    await abrir();
-    fireEvent.click(screen.getByText("Editar cotización"));
-    for (const nombre of ["Enviar por correo", "Enviar por WhatsApp"]) {
-      const enlace = screen.getByText(nombre) as HTMLAnchorElement;
-      expect(enlace.getAttribute("href")).toBeNull();
-      expect(enlace.tabIndex).toBe(-1);
-    }
-    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-  });
-
   it("sin línea de logística no se ofrece el campo; con ella, se corrige el monto", async () => {
     await abrir();
     fireEvent.click(screen.getByText("Editar cotización"));
@@ -456,13 +509,6 @@ describe("Corregir la cotización antes de enviarla (pedido de Joseph del 7 de d
     expect(editarCondicionesCotizacion).toHaveBeenCalledWith(7, { logistica_monto: 2500 });
   });
 
-  it("cancelar el envío no marca nada", async () => {
-    await abrir();
-    fireEvent.click(screen.getByText("Enviar por WhatsApp"));
-    fireEvent.click(within(screen.getByRole("alertdialog")).getByText("Cancelar"));
-    expect(marcarCotizacionEnviada).not.toHaveBeenCalled();
-    expect(screen.getByText("Editar cotización")).toBeTruthy();
-  });
 });
 
 describe("Precio unitario y textos de la edición (revisión del 16 de diciembre)", () => {
