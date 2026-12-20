@@ -64,7 +64,7 @@ export function ListaCotizacionesValidacion({ titulo, cargar, rutaDe, selecciona
           placeholder="Buscar por proforma, cliente o proyecto"
           aria-label="Buscar cotización"
           maxLength={100}
-          className="mt-2 w-full rounded-lg border border-acero-300 bg-acero-50 px-3 py-1.5 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none"
+          className="mt-2 w-full rounded-lg border border-acero-300 bg-acero-50 px-3 py-1.5 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500"
         />
       </div>
       {error ? (
