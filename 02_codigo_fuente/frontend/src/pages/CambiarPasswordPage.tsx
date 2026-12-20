@@ -139,7 +139,7 @@ export function CambiarPasswordPage() {
           <button
             type="submit"
             disabled={enviando}
-            className="w-full rounded-md bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 focus:ring-2 focus:ring-solar-300 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-md bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {enviando ? "Guardando…" : "Guardar contraseña"}
           </button>
