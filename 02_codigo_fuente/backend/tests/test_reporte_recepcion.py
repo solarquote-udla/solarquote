@@ -124,3 +124,20 @@ def test_sin_recepcion_responde_409_y_sin_cotizacion_404(api, db, h):
     r = api.get(f"/api/validacion/cotizaciones/{c.id}/recepcion/pdf", headers=h)
     assert r.status_code == 409 and r.json()["detail"] == "Todavía no se registra la recepción de esta propuesta."
     assert api.get("/api/validacion/cotizaciones/999999/recepcion/pdf", headers=h).status_code == 404
+
+
+def test_la_foto_del_celular_sale_derecha_segun_el_exif():
+    acostada = Image.new("RGB", (400, 300), "red")
+    exif = acostada.getexif()
+    exif[0x0112] = 6
+    salida = io.BytesIO()
+    acostada.save(salida, format="JPEG", exif=exif)
+    assert reporte_recepcion._preparar(salida.getvalue()).size == (300, 400)
+
+
+def test_las_fotos_grandes_se_achican_antes_de_entrar_al_pdf():
+    grande = _imagen("PNG", "blue", tamano=(4000, 3000))
+    assert reporte_recepcion._preparar(grande).size == (2000, 1500)
+    transparente = io.BytesIO()
+    Image.new("RGBA", (50, 50), (0, 0, 0, 0)).save(transparente, format="PNG")
+    assert reporte_recepcion._preparar(transparente.getvalue()).mode == "RGB"

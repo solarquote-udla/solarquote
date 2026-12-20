@@ -15,7 +15,7 @@ import io
 from datetime import datetime
 
 from fpdf import FPDF
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.core.config import settings
 from app.core.fechas import ZONA_ECUADOR
@@ -27,6 +27,7 @@ NARANJA = (245, 126, 0)
 DURAZNO = (255, 242, 231)
 GRIS_TEXTO = (89, 89, 89)
 GRIS_LINEA = (191, 191, 191)
+LADO_MAXIMO_PX = 2000
 
 ESTADOS = {"ok": "Recibido", "diferencia": "Con diferencia", "pendiente": "Pendiente"}
 
@@ -91,13 +92,24 @@ def _dato(pdf: FPDF, etiqueta: str, valor: str) -> None:
     pdf.multi_cell(0, 5, _texto(valor), new_x="LMARGIN", new_y="NEXT")
 
 
+def _preparar(contenido: bytes) -> Image.Image:
+    """Endereza la foto según el EXIF del celular y la achica: fpdf no lee la orientación."""
+    with Image.open(io.BytesIO(contenido)) as original:
+        imagen = ImageOps.exif_transpose(original).convert("RGB")
+    imagen.thumbnail((LADO_MAXIMO_PX, LADO_MAXIMO_PX))
+    return imagen
+
+
 def _imagen(pdf: FPDF, contenido: bytes, x: float, y: float, ancho_max: float, alto_max: float) -> tuple[float, float]:
     """Pone la imagen dentro de la caja sin deformarla y devuelve el tamaño que ocupó."""
-    with Image.open(io.BytesIO(contenido)) as imagen:
-        ancho_px, alto_px = imagen.size
+    imagen = _preparar(contenido)
+    ancho_px, alto_px = imagen.size
     escala = min(ancho_max / ancho_px, alto_max / alto_px)
     ancho, alto = ancho_px * escala, alto_px * escala
-    pdf.image(io.BytesIO(contenido), x=x, y=y, w=ancho, h=alto)
+    jpeg = io.BytesIO()
+    imagen.save(jpeg, format="JPEG", quality=85)
+    jpeg.seek(0)
+    pdf.image(jpeg, x=x, y=y, w=ancho, h=alto)
     return ancho, alto
 
 
