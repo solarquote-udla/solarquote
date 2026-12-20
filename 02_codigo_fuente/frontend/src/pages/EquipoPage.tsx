@@ -53,6 +53,7 @@ import {
   colorInversor,
   ocupacionTerreno,
   panelesParaPotencia,
+  repartirEnteros,
 } from "@/utils/inversores";
 
 /**
@@ -670,10 +671,15 @@ export function EquipoPage() {
           aNumero(formulario.panel_vmp_v),
         )
       : null;
-  // Paneles que le tocarían a cada inversor, en proporción a su potencia
+  // Paneles que le tocarían a cada inversor, en proporción a su potencia.
+  // "unos N paneles" y no "~N" (revisión del 16 de diciembre: el "~" se leía
+  // como "menos"). Es una estimación: sale de la potencia objetivo y el
+  // layout reparte por bloques enteros. Los restos del redondeo se reparten
+  // para que la suma dé justo los paneles del proyecto.
   const sumaPotencias = analisis ? analisis.potenciaAcKw : null;
-  const reparto = (indice: number) =>
-    panelesObjetivo && sumaPotencias ? Math.round((panelesObjetivo * (potencias[indice] ?? 0)) / sumaPotencias) : null;
+  const repartoPaneles =
+    panelesObjetivo && sumaPotencias ? repartirEnteros(panelesObjetivo, potencias.map((p) => p ?? 0)) : null;
+  const reparto = (indice: number) => repartoPaneles?.[indice] ?? null;
   // Paneles en serie por string, con la cuenta: el voltaje del string debe quedar dentro del rango del inversor
   const textoString = (minimo: number, maximo: number, inv: FormInversor) => {
     const base = `Cada string lleva de ${minimo} a ${maximo} paneles.`;
@@ -931,7 +937,7 @@ export function EquipoPage() {
                         <span className={`text-sm font-semibold ${color.texto}`}>Inversor {i + 1}</span>
                       </span>
                       <span className="flex items-center gap-3">
-                        {paneles != null && <span className="text-xs text-acero-500">~{numero(paneles, 0)} paneles</span>}
+                        {paneles != null && <span className="text-xs text-acero-500">unos {numero(paneles, 0)} paneles</span>}
                         <button
                           type="button"
                           onClick={() => quitarInversor(i)}

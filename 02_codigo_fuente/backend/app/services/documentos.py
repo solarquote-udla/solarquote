@@ -404,7 +404,7 @@ def generar_word(cotizacion: Cotizacion) -> bytes:
     encabezado = documento.add_table(rows=1, cols=2)
     _bordes(encabezado, None)
     logo, datos = encabezado.rows[0].cells
-    logo.paragraphs[0].add_run().add_picture(str(LOGO), width=Cm(6))
+    logo.paragraphs[0].add_run().add_picture(str(LOGO), width=Cm(5))
     _celda(datos, "PROFORMA", tamano=11, negrita=True, color=NARANJA, alineacion=derecha)
     _texto(datos, _numero_proforma(cotizacion), tamano=14, negrita=True, alineacion=derecha)
     _texto(datos, _fecha_larga(cotizacion), tamano=9, color=GRIS_TEXTO, alineacion=derecha)
@@ -615,7 +615,7 @@ def generar_excel(cotizacion: Cotizacion) -> bytes:
     _escribir(hoja, "G3", _numero_proforma(cotizacion), alineacion="right", tamano=13, negrita=True)
     _escribir(hoja, "G4", _fecha_larga(cotizacion), alineacion="right", tamano=9, color=GRIS_TEXTO)
     logo = ExcelImage(str(LOGO))
-    logo.width, logo.height = 230, 55
+    logo.width, logo.height = 166, 55
     hoja.add_image(logo, "A2")
 
     # Recuadros del oferente y del cliente, del mismo ancho

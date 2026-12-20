@@ -17,17 +17,25 @@ const TIMEOUT_CONTEO_MS = 100_000;
 const TIMEOUT_ENVIO_MS = 120_000;
 
 /** Cotizadas (por despachar) y despachadas (para ver su reporte). */
-export async function listarPorDespachar(buscar?: string): Promise<CotizacionAValidar[]> {
+export interface FiltroValidacion {
+  buscar?: string;
+  /** Días en formato AAAA-MM-DD, hora de Ecuador */
+  desde?: string;
+  hasta?: string;
+}
+
+/** Sin búsqueda ni fechas el backend devuelve la lista vacía. */
+export async function listarPorDespachar(filtro: FiltroValidacion = {}): Promise<CotizacionAValidar[]> {
   const { data } = await api.get<CotizacionAValidar[]>(`${BASE}/despachos/pendientes`, {
-    params: buscar ? { buscar } : undefined,
+    params: Object.fromEntries(Object.entries(filtro).filter(([, v]) => v)),
   });
   return data;
 }
 
 /** Despachadas (por recibir) y recibidas (para ver su reporte o marcarlas instaladas). */
-export async function listarPorRecibir(buscar?: string): Promise<CotizacionAValidar[]> {
+export async function listarPorRecibir(filtro: FiltroValidacion = {}): Promise<CotizacionAValidar[]> {
   const { data } = await api.get<CotizacionAValidar[]>(`${BASE}/recepciones/pendientes`, {
-    params: buscar ? { buscar } : undefined,
+    params: filtro.buscar ? { buscar: filtro.buscar } : undefined,
   });
   return data;
 }
@@ -49,10 +57,11 @@ export async function contarVarillas(cotizacionId: number, foto: File): Promise<
   return data;
 }
 
-function multipart(datos: unknown, fotos: File[]): FormData {
+function multipart(datos: unknown, fotos: File[], guia?: File): FormData {
   const formulario = new FormData();
   formulario.append("datos", JSON.stringify(datos));
   fotos.forEach((f) => formulario.append("fotos", f));
+  if (guia) formulario.append("guia", guia);
   return formulario;
 }
 
@@ -76,10 +85,11 @@ export async function confirmarRecepcion(
   cotizacionId: number,
   datos: RecepcionCrear,
   fotos: File[],
+  guia: File,
 ): Promise<Validacion> {
   const { data } = await api.post<Validacion>(
     `${BASE}/cotizaciones/${cotizacionId}/recepcion`,
-    multipart(datos, fotos),
+    multipart(datos, fotos, guia),
     {
       headers: { "Content-Type": "multipart/form-data" },
       timeout: TIMEOUT_ENVIO_MS,

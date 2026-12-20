@@ -428,8 +428,14 @@ export function TerrenoPage() {
     setBuscando(true);
     try {
       const encontrados = await buscarDireccion(texto);
-      if (encontrados.length === 0) setErrorBusqueda("No se encontró esa dirección. Prueba con la ciudad o el cantón.");
-      setResultados(encontrados);
+      if (encontrados.length === 0) {
+        setErrorBusqueda("No se encontró esa dirección. Prueba con la ciudad o el cantón.");
+        setResultados([]);
+      } else {
+        // Va directo al primero; los demás quedan abajo por si no era ese
+        elegirResultado(encontrados[0]);
+        setResultados(encontrados.slice(1));
+      }
     } catch {
       setErrorBusqueda("No se pudo buscar la dirección. Marca el punto directamente en el mapa.");
     } finally {
@@ -440,7 +446,7 @@ export function TerrenoPage() {
   function elegirResultado(r: ResultadoDireccion) {
     setDatos((d) => ({
       ...d,
-      ubicacion: r.nombre.slice(0, 255),
+      ubicacion: (r.detalle ? `${r.nombre}, ${r.detalle}` : r.nombre).slice(0, 255),
       latitud: String(r.latitud),
       longitud: String(r.longitud),
     }));
@@ -608,13 +614,12 @@ export function TerrenoPage() {
                   setDatos((d) => ({ ...d, latitud: String(latitud), longitud: String(longitud) }))
                 }
               />
-              <p className="mt-2 text-xs text-acero-500">
-                {dibujando
-                  ? "Haz clic en cada esquina del terreno; clic en la primera para cerrar."
-                  : vertices.length >= 3
-                    ? "Arrastra una esquina para moverla."
-                    : "Busca la dirección y luego dibuja el terreno en el mapa."}
-              </p>
+              {/* Solo mientras se dibuja o hay terreno: la ayuda general sobraba (revisión del 20 de diciembre) */}
+              {(dibujando || vertices.length >= 3) && (
+                <p className="mt-2 text-xs text-acero-500">
+                  {dibujando ? "Haz clic en cada esquina del terreno; clic en la primera para cerrar." : "Arrastra una esquina para moverla."}
+                </p>
+              )}
             </div>
           ) : (
             // El plano solo muestra el contorno con sus medidas: se dibuja en
@@ -677,7 +682,7 @@ export function TerrenoPage() {
                     className={CAMPO}
                     value={datos.ubicacion}
                     maxLength={255}
-                    placeholder="Ej. Ibarra, Imbabura o 0.3517, -78.1223"
+                    placeholder="Ej. Fernández Salvador, Quito o 0.3517, -78.1223"
                     onChange={(e) => setDatos((d) => ({ ...d, ubicacion: e.target.value }))}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
@@ -692,19 +697,23 @@ export function TerrenoPage() {
                 </div>
                 {errorBusqueda && <p className="mt-1 text-xs text-red-600">{errorBusqueda}</p>}
                 {resultados && resultados.length > 0 && (
-                  <ul className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-acero-200" aria-label="Resultados de la búsqueda">
-                    {resultados.map((r) => (
-                      <li key={`${r.latitud},${r.longitud},${r.nombre}`}>
-                        <button
-                          type="button"
-                          className="block w-full px-3 py-2 text-left text-xs text-acero-700 hover:bg-acero-100"
-                          onClick={() => elegirResultado(r)}
-                        >
-                          {r.nombre}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="mt-1">
+                    <p className="text-xs text-acero-500">¿No es aquí? Otros resultados:</p>
+                    <ul className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-acero-200" aria-label="Resultados de la búsqueda">
+                      {resultados.map((r) => (
+                        <li key={`${r.latitud},${r.longitud},${r.nombre}`}>
+                          <button
+                            type="button"
+                            className="block w-full px-3 py-2 text-left text-xs hover:bg-acero-100"
+                            onClick={() => elegirResultado(r)}
+                          >
+                            <span className="block font-medium text-acero-800">{r.nombre}</span>
+                            {r.detalle && <span className="block text-acero-500">{r.detalle}</span>}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
                 {coordenadas ? (
                   <p className="mt-1 flex items-center justify-between gap-2 text-xs text-acero-500">
