@@ -110,6 +110,30 @@ export function analizarInversores(
   return { paneles, potenciaDcKwp, potenciaAcKw, relacion, estado, admitidos, sugeridos, porPotencia, porEntradas, admiteModelo };
 }
 
+/**
+ * Reparte un total entero en proporción a los pesos, de modo que la suma
+ * dé justo el total (método del mayor resto). Los pesos que no son
+ * positivos reciben 0. Con todos los pesos en 0 devuelve ceros.
+ */
+export function repartirEnteros(total: number, pesos: number[]): number[] {
+  const validos = pesos.map((p) => (p > 0 ? p : 0));
+  const suma = validos.reduce((s, p) => s + p, 0);
+  if (!(suma > 0) || !(total > 0)) return validos.map(() => 0);
+  const exactos = validos.map((p) => (total * p) / suma);
+  const partes = exactos.map((x) => Math.floor(x + 1e-9));
+  let faltan = total - partes.reduce((s, x) => s + x, 0);
+  // Los restos más grandes reciben uno más; a igual resto, el primero
+  const orden = exactos.map((x, i) => ({ i, resto: x - partes[i] })).sort((a, b) => b.resto - a.resto || a.i - b.i);
+  for (const { i } of orden) {
+    if (faltan <= 0) break;
+    if (validos[i] > 0) {
+      partes[i] += 1;
+      faltan -= 1;
+    }
+  }
+  return partes;
+}
+
 export interface OcupacionTerreno {
   paneles: number;
   areaPanelesM2: number;

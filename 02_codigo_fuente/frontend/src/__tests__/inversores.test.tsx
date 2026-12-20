@@ -139,8 +139,10 @@ describe("Paso 2: varios inversores", () => {
     // 316,3 ÷ 320 = 0,99: cubren, con capacidad de sobra
     expect(ahora.textContent).toContain("Los 2 inversores cubren la potencia, pero les sobra capacidad.");
     expect(ahora.textContent).not.toMatch(/Está dentro de lo normal|más capacidad de la necesaria|Es una referencia/);
-    // Mitad de los paneles para cada uno
-    expect(within(tarjeta(1)).getByText("~288 paneles")).toBeTruthy();
+    // Mitad para cada uno, con "unos" y no "~" (revisión del 16 de diciembre); 288 + 287 = 575, los del proyecto
+    expect(within(tarjeta(1)).getByText("unos 288 paneles")).toBeTruthy();
+    expect(within(tarjeta(2)).getByText("unos 287 paneles")).toBeTruthy();
+    expect(screen.queryByText(/~\d+ paneles/)).toBeNull();
   });
 
   it.each([

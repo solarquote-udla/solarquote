@@ -28,6 +28,7 @@ from app.schemas.layout import (
 from app.services.calculo_layout import (
     Bloque,
     InversorLayout,
+    PASILLO_INVERSORES_DEFECTO_M,
     PanelLayout,
     ParametrosLayout,
     agrupar_por_tipo,
@@ -209,6 +210,8 @@ def generar(db: Session, proyecto: Proyecto, datos: LayoutGenerar) -> Layout:
             paneles_ancho=datos.paneles_ancho,
             separacion_largo_m=datos.separacion_paneles_largo_m,
             separacion_ancho_m=datos.separacion_paneles_ancho_m,
+            pasillo_inversores_cada=datos.pasillo_inversores_cada,
+            pasillo_inversores_m=datos.pasillo_inversores_m,
         ),
         orientacion_norte=terreno.orientacion_norte,
         orientacion_bloques=datos.orientacion_bloques,
@@ -256,6 +259,9 @@ def generar(db: Session, proyecto: Proyecto, datos: LayoutGenerar) -> Layout:
         "lado_menor_m": resultado.lado_menor_m,
         "separacion_paneles_ancho_m": resultado.separacion_ancho_m,
         "bloque_compacto": resultado.bloque_compacto,
+        # Pasillo de inversores (17 de diciembre), sin columna propia como los demás de aquí
+        "pasillo_inversores_cada": datos.pasillo_inversores_cada,
+        "pasillo_inversores_m": datos.pasillo_inversores_m,
         # Advertencias que no dependen de qué bloques hay (orientación,
         # orientación, sombra). Al editar se conservan y las de los
         # bloques se recalculan.
@@ -603,6 +609,8 @@ def a_respuesta(layout: Layout, huella: str, equipo: ConfiguracionEquipo | None)
             separacion_paneles_largo_m=layout.separacion_paneles_largo_m,
             separacion_paneles_ancho_m=layout.separacion_paneles_ancho_m,
             orientacion_bloques=_orientacion_del_layout(resumen),
+            pasillo_inversores_cada=resumen.get("pasillo_inversores_cada"),
+            pasillo_inversores_m=resumen.get("pasillo_inversores_m", PASILLO_INVERSORES_DEFECTO_M),
         ),
         bloques=[
             BloqueLeer(
