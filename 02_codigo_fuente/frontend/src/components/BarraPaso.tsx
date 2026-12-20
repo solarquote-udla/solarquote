@@ -21,7 +21,7 @@ interface Props {
   resumen?: ReactNode;
 }
 
-const BASE = "rounded-lg px-4 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-50";
+const BASE = "rounded-md px-4 py-1.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-50";
 const SECUNDARIO = `${BASE} border border-acero-300 text-acero-700 hover:bg-acero-100`;
 const PRIMARIO = `${BASE} bg-solar-500 font-semibold text-acero-50 hover:bg-solar-600`;
 
@@ -42,7 +42,7 @@ function Boton({ accion, clase }: { accion: Accion; clase: string }) {
 
 export function BarraPaso({ atras, adelante, resumen }: Props) {
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-acero-200 bg-superficie px-5 py-4">
+    <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-acero-200 pt-4">
       <Boton accion={atras} clase={SECUNDARIO} />
       <div className="min-w-0 flex-1 text-center text-sm text-acero-500">{resumen}</div>
       <Boton accion={adelante} clase={PRIMARIO} />
