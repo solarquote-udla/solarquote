@@ -210,45 +210,45 @@ export function UsuariosPage() {
   ];
 
   const claseFiltro =
-    "rounded-lg border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500";
+    "rounded-md border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500";
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <nav className="text-sm text-acero-500">
+    <div className="w-full">
+      <nav className="text-xs text-acero-500">
         <span>Configuración</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span>Seguridad</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span className="text-acero-700">Usuarios</span>
       </nav>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-acero-900">Usuarios</h1>
+          <h1 className="text-lg font-semibold text-acero-900">Usuarios</h1>
           <p className="mt-1 text-sm text-acero-500">Cuentas de acceso y el perfil de cada una</p>
         </div>
         <Link
           to="/seguridad/usuarios/nuevo"
-          className="rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600"
+          className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600"
         >
           + Nuevo usuario
         </Link>
       </div>
 
       {/* Indicadores */}
-      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {tarjetas.map((t) => (
           <button
             key={t.etiqueta}
             type="button"
             onClick={() => setEstado(t.filtro)}
             className={[
-              "rounded-xl border p-4 text-left transition",
+              "rounded-md border px-3 py-2 text-left transition",
               estado === t.filtro ? "border-solar-500 bg-solar-50" : "border-acero-200 bg-superficie hover:border-acero-300",
             ].join(" ")}
           >
             <p className="text-xs font-medium text-acero-500">{t.etiqueta}</p>
-            <p className="mt-1 text-2xl font-bold text-acero-900">{cargando ? "–" : t.valor}</p>
+            <p className="text-lg font-semibold tabular-nums text-acero-900">{cargando ? "–" : t.valor}</p>
           </button>
         ))}
       </div>
@@ -257,7 +257,7 @@ export function UsuariosPage() {
         <div
           role={error ? "alert" : "status"}
           className={[
-            "mt-4 rounded-lg border px-4 py-3 text-sm",
+            "mt-4 rounded-md border px-3 py-2 text-sm",
             error ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-800",
           ].join(" ")}
         >
@@ -266,7 +266,7 @@ export function UsuariosPage() {
       )}
 
       {restablecida && (
-        <div role="status" className="mt-4 rounded-lg border border-solar-200 bg-solar-50 px-4 py-3 text-sm text-solar-800">
+        <div role="status" className="mt-4 rounded-md border border-solar-200 bg-solar-50 px-3 py-2 text-sm text-solar-800">
           <p>
             Nueva contraseña temporal de <strong>{restablecida.usuario.nombre}</strong>. Entrégasela por un canal
             seguro: no se volverá a mostrar y deberá cambiarla al ingresar.
@@ -296,7 +296,7 @@ export function UsuariosPage() {
       )}
 
       {/* Filtros */}
-      <div className="mt-6 flex flex-wrap items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <input
           type="search"
           className={`w-full max-w-sm ${claseFiltro}`}
@@ -332,9 +332,9 @@ export function UsuariosPage() {
       </div>
 
       {/* Listado */}
-      <div className="mt-4 overflow-x-auto rounded-xl border border-acero-200 bg-superficie">
+      <div className="mt-4 overflow-x-auto rounded-md border border-acero-200 bg-superficie">
         {cargando ? (
-          <p className="p-6 text-sm text-acero-500">Cargando usuarios…</p>
+          <p className="p-4 text-sm text-acero-500">Cargando usuarios…</p>
         ) : visibles.length === 0 ? (
           <p className="p-10 text-center text-sm font-medium text-acero-700">
             {usuarios.length === 0 ? "Todavía no hay usuarios" : "Ningún usuario coincide con los filtros"}
@@ -343,12 +343,12 @@ export function UsuariosPage() {
           <table className="w-full text-sm">
             <thead className="bg-acero-50 text-left text-xs uppercase tracking-wide text-acero-500">
               <tr>
-                <th className="px-4 py-3 font-medium">Usuario</th>
-                <th className="px-4 py-3 font-medium">Correo</th>
-                <th className="px-4 py-3 font-medium">Perfil</th>
-                <th className="px-4 py-3 font-medium">Último acceso</th>
-                <th className="px-4 py-3 font-medium">Estado</th>
-                <th className="px-4 py-3" />
+                <th className="px-3 py-2 font-medium">Usuario</th>
+                <th className="px-3 py-2 font-medium">Correo</th>
+                <th className="px-3 py-2 font-medium">Perfil</th>
+                <th className="px-3 py-2 font-medium">Último acceso</th>
+                <th className="px-3 py-2 font-medium">Estado</th>
+                <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y divide-acero-200">
@@ -357,9 +357,9 @@ export function UsuariosPage() {
                 const motivo = motivoNoAdministrable(u);
                 return (
                   <tr key={u.id} className={u.activo ? "hover:bg-acero-100/40" : "text-acero-400"}>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2">
                       <div className="flex items-center gap-3">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-solar-100 text-xs font-semibold text-solar-700">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-acero-100 text-xs font-semibold text-acero-600">
                           {iniciales(u.nombre)}
                         </span>
                         <span className={u.activo ? "font-medium text-acero-800" : ""}>
@@ -368,20 +368,20 @@ export function UsuariosPage() {
                         </span>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-acero-600">{u.email}</td>
-                    <td className="px-4 py-3">{u.perfil.nombre}</td>
-                    <td className="px-4 py-3 text-xs text-acero-500">{fechaHora(u.ultimo_acceso, "Nunca")}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2 text-acero-600">{u.email}</td>
+                    <td className="px-3 py-2">{u.perfil.nombre}</td>
+                    <td className="px-3 py-2 text-xs text-acero-500">{fechaHora(u.ultimo_acceso, "Nunca")}</td>
+                    <td className="px-3 py-2">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${CLASE_ESTADO[u.estado]}`}>
                         {ETIQUETA_ESTADO[u.estado]}
                       </span>
                       {u.bloqueado && (
-                        <span className="ml-1.5 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+                        <span className="ml-1.5 rounded-sm bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
                           Bloqueado
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-3 py-2 text-right">
                       {motivo ? (
                         <span className="text-xs text-acero-400">{motivo}</span>
                       ) : restableciendo === u.id ? (

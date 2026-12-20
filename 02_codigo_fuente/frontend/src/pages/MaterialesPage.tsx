@@ -207,16 +207,16 @@ export function MaterialesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <nav className="text-sm text-acero-500">
+    <div className="w-full">
+      <nav className="text-xs text-acero-500">
         <span>Configuración</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span className="text-acero-700">Materiales</span>
       </nav>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-acero-900">Materiales</h1>
+          <h1 className="text-lg font-semibold text-acero-900">Materiales</h1>
           <p className="mt-1 text-sm text-acero-500">
             Catálogo usado por el cálculo. El código no se puede cambiar una vez creado.
           </p>
@@ -234,7 +234,7 @@ export function MaterialesPage() {
             setIntentoCrear(false);
             setErroresServidorNuevo({});
           }}
-          className="rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600"
+          className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600"
         >
           {mostrarForm ? "Cancelar" : "+ Nuevo material"}
         </button>
@@ -243,7 +243,7 @@ export function MaterialesPage() {
       {(error || aviso) && (
         <div
           className={[
-            "mt-4 rounded-lg border px-4 py-3 text-sm",
+            "mt-4 rounded-md border px-3 py-2 text-sm",
             error ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-800",
           ].join(" ")}
         >
@@ -252,7 +252,7 @@ export function MaterialesPage() {
       )}
 
       {mostrarForm && (
-        <div className="mt-4 rounded-xl border border-acero-200 bg-superficie p-5">
+        <div className="mt-4 rounded-md border border-acero-200 bg-superficie p-4">
           <p className="text-xs text-acero-500">
             Un código nuevo no entra al cálculo hasta que alguien lo agregue a las fórmulas f(L,A,B) en
             calc-service.
@@ -317,27 +317,27 @@ export function MaterialesPage() {
         Mostrar materiales desactivados
       </label>
 
-      <div className="mt-2 overflow-hidden rounded-xl border border-acero-200 bg-superficie">
+      <div className="mt-2 overflow-hidden rounded-md border border-acero-200 bg-superficie">
         {cargando ? (
-          <p className="p-6 text-sm text-acero-500">Cargando materiales…</p>
+          <p className="p-4 text-sm text-acero-500">Cargando materiales…</p>
         ) : materiales.length === 0 ? (
           <p className="p-10 text-center text-sm text-acero-500">Todavía no hay materiales en el catálogo.</p>
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-acero-50 text-left text-xs uppercase tracking-wide text-acero-500">
               <tr>
-                <th className="px-4 py-3 font-medium">Código</th>
-                <th className="px-4 py-3 font-medium">Nombre</th>
-                <th className="px-4 py-3 font-medium">Unidad</th>
-                <th className="px-4 py-3 font-medium">Estado</th>
-                <th className="px-4 py-3" />
+                <th className="px-3 py-2 font-medium">Código</th>
+                <th className="px-3 py-2 font-medium">Nombre</th>
+                <th className="px-3 py-2 font-medium">Unidad</th>
+                <th className="px-3 py-2 font-medium">Estado</th>
+                <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y divide-acero-100">
               {materiales.map((material) => (
                 <tr key={material.id} className={material.activo ? "hover:bg-acero-50" : "bg-acero-50/40"}>
-                  <td className="px-4 py-3 font-mono text-xs text-acero-500">{material.codigo}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2 font-mono text-xs text-acero-500">{material.codigo}</td>
+                  <td className="px-3 py-2">
                     {editandoId === material.id ? (
                       <Campo etiqueta="Nombre" error={erroresEdicion.nombre} className="text-sm">
                         <input
@@ -356,7 +356,7 @@ export function MaterialesPage() {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-acero-500">
+                  <td className="px-3 py-2 text-acero-500">
                     {editandoId === material.id ? (
                       <Campo etiqueta="Unidad" error={erroresEdicion.unidad} className="text-sm">
                         <input
@@ -372,18 +372,18 @@ export function MaterialesPage() {
                       material.unidad
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2">
                     {material.activo ? (
-                      <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
+                      <span className="rounded-sm bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
                         Activo
                       </span>
                     ) : (
-                      <span className="rounded-full bg-acero-200 px-2 py-0.5 text-xs font-medium text-acero-600">
+                      <span className="rounded-sm bg-acero-200 px-2 py-0.5 text-xs font-medium text-acero-600">
                         Inactivo
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-3 py-2 text-right">
                     {editandoId === material.id ? (
                       <div className="flex justify-end gap-3 text-sm">
                         <button

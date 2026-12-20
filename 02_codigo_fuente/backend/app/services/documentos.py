@@ -15,13 +15,14 @@ Las condiciones (plazo, validez, garantía, forma de pago) son editables
 por cotización (SQ-213, acuerdo de la reunión con Santi): lo que no se
 edita al confirmar usa el valor de `settings`, igual que antes. La
 forma de pago es una lista de tramos (nombre y porcentaje) sobre el
-subtotal; las proformas dicen "FORMA DE PAGO Y VALORES SIN IVA". El
-precio por Wp se calcula (subtotal ÷ potencia en Wp), no se edita.
+subtotal, como en las proformas de HEXtructure; la tabla cierra con el
+IVA y el total con IVA. El precio por Wp se calcula (subtotal ÷ potencia en Wp), no se edita.
 
 El Word es un documento fijo. El Excel es editable: los subtotales por
 material, el subtotal general, el IVA, el total, el precio por Wp y la
-tabla de pagos (con su fila "Total sin IVA") son fórmulas, no valores:
-si Santiago cambia una cantidad, todo lo demás se recalcula solo.
+tabla de pagos (con "Total sin IVA", el IVA y "Total con IVA") son
+fórmulas, no valores: si Santiago cambia una cantidad, todo lo demás se
+recalcula solo.
 
 Una cotización de antes de las condiciones editables (SQ-213) no tiene
 tramos de pago propios: el Word y el Excel usan los de la configuración,
@@ -138,8 +139,8 @@ def _pagos(cotizacion: Cotizacion) -> list[tuple[str, Decimal, Decimal | None]]:
     """
     (etiqueta, porcentaje, monto) para cada tramo de la forma de pago, con
     los tramos de esta cotización (editables por cotización, SQ-213) sobre
-    el **subtotal**, no el total: las proformas dicen "FORMA DE PAGO Y
-    VALORES SIN IVA". Una cotización de antes de este campo no tiene
+    el **subtotal**, no el total, como en las proformas de HEXtructure.
+    Una cotización de antes de este campo no tiene
     tramos propios: usa los de la configuración, como al confirmarla.
     """
     subtotal = cotizacion.subtotal
@@ -151,6 +152,20 @@ def _pagos(cotizacion: Cotizacion) -> list[tuple[str, Decimal, Decimal | None]]:
     return [
         (nombre, porcentaje, (subtotal * porcentaje / Decimal("100")) if subtotal is not None else None)
         for nombre, porcentaje in tramos
+    ]
+
+
+def _filas_totales_pagos(cotizacion: Cotizacion) -> list[tuple[str, str, str]]:
+    """
+    Cierre de la tabla de pagos: los tramos suman el subtotal (valores sin
+    IVA, como en las proformas de HEXtructure) y debajo van el IVA y el
+    total con IVA, para que el último valor sea el mismo TOTAL del resumen.
+    """
+    iva = f"I.V.A. {_porcentaje(cotizacion.iva_porcentaje)}" if cotizacion.iva_porcentaje is not None else "I.V.A."
+    return [
+        ("Total", "Total sin I.V.A.", _moneda(cotizacion.subtotal)),
+        ("", iva, _moneda(cotizacion.iva_monto)),
+        ("Total", "Total con I.V.A.", _moneda(cotizacion.total)),
     ]
 
 
@@ -463,7 +478,7 @@ def generar_word(cotizacion: Cotizacion) -> bytes:
         _texto(resumen, f"PRECIO: {_precio_wp(cotizacion.precio_wp)} USD/Wp", tamano=11, negrita=True, alineacion=centro)
 
     # Forma de pago y valores sin IVA
-    _titulo_seccion(documento, "FORMA DE PAGO Y VALORES SIN IVA")
+    _titulo_seccion(documento, "FORMA DE PAGO")
     tabla_pagos = documento.add_table(rows=1, cols=3)
     _bordes(tabla_pagos, None)
     for celda, texto in zip(tabla_pagos.rows[0].cells, ["Porcentaje", "Etapa", "Valor"]):
@@ -474,10 +489,11 @@ def generar_word(cotizacion: Cotizacion) -> bytes:
         for celda, texto in zip(fila, [_porcentaje(pct), etiqueta, _moneda(monto)]):
             _celda(celda, texto, tamano=8, alineacion=centro)
     if pagos:
-        total = tabla_pagos.add_row().cells
-        for celda, texto in zip(total, ["Total", "Total sin I.V.A.", _moneda(cotizacion.subtotal)]):
-            _celda(celda, texto, tamano=8, negrita=True, alineacion=centro)
-            _sombrear(celda, DURAZNO)
+        for valores in _filas_totales_pagos(cotizacion):
+            total = tabla_pagos.add_row().cells
+            for celda, texto in zip(total, valores):
+                _celda(celda, texto, tamano=8, negrita=True, alineacion=centro)
+                _sombrear(celda, DURAZNO)
     _texto(documento, _vigencia(cotizacion), tamano=9, negrita=True).paragraph_format.space_before = Pt(6)
 
     if settings.HEXTRUCTURE_BANCO:
@@ -700,7 +716,7 @@ def generar_excel(cotizacion: Cotizacion) -> bytes:
 
     # Forma de pago y valores sin IVA (A:D), con la vigencia al lado (E:G)
     fila += 2
-    _escribir(hoja, f"A{fila}", "FORMA DE PAGO Y VALORES SIN IVA", tamano=9, negrita=True, color=NARANJA)
+    _escribir(hoja, f"A{fila}", "FORMA DE PAGO", tamano=9, negrita=True, color=NARANJA)
     fila += 1
     for columna, texto in (("A", "Porcentaje"), ("B", "Etapa"), ("D", "Valor")):
         _escribir(hoja, f"{columna}{fila}", texto, alineacion="center", tamano=8, negrita=True)
@@ -719,14 +735,22 @@ def generar_excel(cotizacion: Cotizacion) -> bytes:
         pago.number_format = FORMATO_MONEDA_EXCEL
     if pagos:
         fila += 1
-        _escribir(hoja, f"A{fila}", "Total", alineacion="center", tamano=8, negrita=True)
-        _escribir(hoja, f"B{fila}", "Total sin I.V.A.", alineacion="center", tamano=8, negrita=True)
-        hoja.merge_cells(f"B{fila}:C{fila}")
-        formula = f"=SUM(D{primera_fila_pago}:D{fila - 1})"
-        total_pagos = _escribir(hoja, f"D{fila}", formula, alineacion="center", tamano=8, negrita=True)
-        total_pagos.number_format = FORMATO_MONEDA_EXCEL
-        for columna in _rango("A", "D"):
-            hoja[f"{columna}{fila}"].fill = _relleno(DURAZNO)
+        fila_sin_iva = fila
+        formulas = (
+            f"=SUM(D{primera_fila_pago}:D{fila - 1})",
+            f"=G{fila_iva}",
+            f"=D{fila_sin_iva}+D{fila_sin_iva + 1}",
+        )
+        for (porcentaje, etapa, _), formula in zip(_filas_totales_pagos(cotizacion), formulas):
+            _escribir(hoja, f"A{fila}", porcentaje, alineacion="center", tamano=8, negrita=True)
+            _escribir(hoja, f"B{fila}", etapa, alineacion="center", tamano=8, negrita=True)
+            hoja.merge_cells(f"B{fila}:C{fila}")
+            total_pagos = _escribir(hoja, f"D{fila}", formula, alineacion="center", tamano=8, negrita=True)
+            total_pagos.number_format = FORMATO_MONEDA_EXCEL
+            for columna in _rango("A", "D"):
+                hoja[f"{columna}{fila}"].fill = _relleno(DURAZNO)
+            fila += 1
+        fila -= 1
 
     if settings.HEXTRUCTURE_BANCO:
         fila += 2

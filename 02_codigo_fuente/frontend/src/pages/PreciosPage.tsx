@@ -131,15 +131,15 @@ export function PreciosPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <nav className="text-sm text-acero-500">
+    <div className="w-full">
+      <nav className="text-xs text-acero-500">
         <span>Configuración</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span className="text-acero-700">Precios unitarios</span>
       </nav>
 
       <div className="mt-2">
-        <h1 className="text-2xl font-bold text-acero-900">Precios de materiales</h1>
+        <h1 className="text-lg font-semibold text-acero-900">Precios de materiales</h1>
         <p className="mt-1 text-sm text-acero-500">
           Cambiar un precio no afecta las cotizaciones ya emitidas
         </p>
@@ -148,7 +148,7 @@ export function PreciosPage() {
       {(error || aviso) && (
         <div
           className={[
-            "mt-4 rounded-lg border px-4 py-3 text-sm",
+            "mt-4 rounded-md border px-3 py-2 text-sm",
             error ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-800",
           ].join(" ")}
         >
@@ -156,32 +156,32 @@ export function PreciosPage() {
         </div>
       )}
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-acero-200 bg-superficie">
+      <div className="mt-4 overflow-hidden rounded-md border border-acero-200 bg-superficie">
         {cargando ? (
-          <p className="p-6 text-sm text-acero-500">Cargando materiales…</p>
+          <p className="p-4 text-sm text-acero-500">Cargando materiales…</p>
         ) : materiales.length === 0 ? (
           <p className="p-10 text-center text-sm text-acero-500">Todavía no hay materiales en el catálogo.</p>
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-acero-50 text-left text-xs uppercase tracking-wide text-acero-500">
               <tr>
-                <th className="px-4 py-3 font-medium">Material</th>
-                <th className="px-4 py-3 font-medium">Unidad</th>
-                <th className="px-4 py-3 text-right font-medium">Precio vigente</th>
-                <th className="px-4 py-3 font-medium">Desde</th>
-                <th className="px-4 py-3" />
+                <th className="px-3 py-2 font-medium">Material</th>
+                <th className="px-3 py-2 font-medium">Unidad</th>
+                <th className="px-3 py-2 text-right font-medium">Precio vigente</th>
+                <th className="px-3 py-2 font-medium">Desde</th>
+                <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y divide-acero-100">
               {materiales.map((material) => (
                 <Fragment key={material.id}>
                   <tr className="hover:bg-acero-50">
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2">
                       <p className="font-medium text-acero-800">{material.nombre}</p>
                       <p className="font-mono text-xs text-acero-400">{material.codigo}</p>
                     </td>
-                    <td className="px-4 py-3 text-acero-500">{material.unidad}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-3 py-2 text-acero-500">{material.unidad}</td>
+                    <td className="px-3 py-2 text-right">
                       {editandoId === material.id ? (
                         <div className="flex items-center justify-end gap-2">
                           <span className="text-acero-400">$</span>
@@ -204,10 +204,10 @@ export function PreciosPage() {
                         <span className="font-medium text-acero-800">{formatoMoneda(material.precio_vigente)}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-acero-500">
+                    <td className="px-3 py-2 text-acero-500">
                       {material.vigente_desde ? formatearFecha(material.vigente_desde) : "—"}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-3 py-2 text-right">
                       {editandoId === material.id ? (
                         <div className="flex justify-end gap-3 text-sm">
                           <button
@@ -248,7 +248,7 @@ export function PreciosPage() {
                   </tr>
                   {historialAbiertoId === material.id && (
                     <tr>
-                      <td colSpan={5} className="bg-acero-50/60 px-4 py-3">
+                      <td colSpan={5} className="bg-acero-50/60 px-3 py-2">
                         {cargandoHistorial ? (
                           <p className="text-xs text-acero-500">Cargando historial…</p>
                         ) : historial.length === 0 ? (
