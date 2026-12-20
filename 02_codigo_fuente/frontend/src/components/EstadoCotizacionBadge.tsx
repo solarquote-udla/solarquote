@@ -9,7 +9,7 @@ const ESTILOS: Record<EstadoCotizacion, string> = {
 
 export function EstadoCotizacionBadge({ estado }: { estado: EstadoCotizacion }) {
   return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${ESTILOS[estado]}`}>
+    <span className={`inline-block rounded-sm px-1.5 py-px text-xs font-medium ${ESTILOS[estado]}`}>
       {ETIQUETAS_ESTADO_COTIZACION[estado]}
     </span>
   );

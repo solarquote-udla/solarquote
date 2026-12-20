@@ -331,7 +331,8 @@ def test_word_resumen_notas_pagos_y_vigencia(db: Session, datos_oferente) -> Non
     assert "Las estructuras se entregarán en bodegas de HEXtructure S.A.S. – Ibarra." in texto
 
     assert "FORMA DE PAGO: [30%] ANTICIPO - [40%] ENTREGA - [30%] A 60 DÍAS DE LA ENTREGA" in texto
-    # Sobre el subtotal (sin IVA), no el total: "FORMA DE PAGO Y VALORES SIN IVA"
+    # Los tramos van sobre el subtotal (sin IVA); la tabla cierra con el IVA y el total con IVA
+    assert "FORMA DE PAGO Y VALORES SIN IVA" not in texto
     assert ["Porcentaje", "Etapa", "Valor"] in filas
     assert ["30%", "Anticipo", "$ 132,00"] in filas
     assert ["40%", "Entrega", "$ 176,00"] in filas
@@ -511,6 +512,8 @@ def test_excel_forma_de_pago_cierra_con_el_mismo_total_del_resumen(db: Session, 
     assert (fila_iva, fila_con_iva) == (fila_sin_iva + 1, fila_sin_iva + 2)
     assert hoja[f"D{fila_iva}"].value == f"=G{fila_iva_resumen}"
     assert hoja[f"D{fila_con_iva}"].value == f"=D{fila_sin_iva}+D{fila_iva}"
+    titulos = [c.value for c in hoja["A"] if isinstance(c.value, str) and c.value.startswith("FORMA DE PAGO")]
+    assert "FORMA DE PAGO" in titulos and "FORMA DE PAGO Y VALORES SIN IVA" not in titulos
 
 
 def test_excel_sin_tramos_propios_usa_los_de_la_configuracion(db: Session, datos_oferente) -> None:
