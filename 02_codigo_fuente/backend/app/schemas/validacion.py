@@ -148,6 +148,7 @@ class RecepcionLeer(BaseModel):
     registrado_por: str
     created_at: datetime
     items: list[ItemRecepcionLeer]
+    guia: FotoLeer | None = Field(description="Foto de la guía de remisión firmada por el comprador")
     fotos: list[FotoLeer]
     revisados: int
     diferencias: int

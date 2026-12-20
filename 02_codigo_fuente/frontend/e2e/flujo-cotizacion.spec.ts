@@ -222,6 +222,7 @@ test("Caso de referencia: despacho en planta y recepción en terreno", async ({ 
     }
     await page.getByLabel(/^Recibido por/).fill("Instalador de obra");
     await page.getByTestId("foto-recepcion").setInputFiles(fotoNueva("lote-en-obra.png"));
+    await page.getByTestId("foto-guia").setInputFiles(fotoNueva("guia-firmada.png"));
     await capturar(page, info, "10-recepcion");
     await page.getByRole("button", { name: "Generar reporte de recepción" }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/seguimiento/${cotizacionId}$`));
@@ -303,6 +304,7 @@ test("Personal de Producción: despacho completo y recepción con faltantes", as
     await page.getByLabel("Observación VAR1650", { exact: true }).fill("Llegaron 2 varillas dobladas por el transporte.");
     await page.getByLabel(/^Recibido por/).fill("Instalador de obra");
     await page.getByTestId("foto-recepcion").setInputFiles(fotoNueva("lote-en-obra.png"));
+    await page.getByTestId("foto-guia").setInputFiles(fotoNueva("guia-firmada.png"));
     await capturar(page, info, "14-recepcion-con-faltantes");
     await page.getByRole("button", { name: "Generar reporte de recepción" }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/seguimiento/${id}$`));

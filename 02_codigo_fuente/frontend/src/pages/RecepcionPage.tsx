@@ -137,10 +137,12 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
   const [recibidoPor, setRecibidoPor] = useState("");
   const [observaciones, setObservaciones] = useState("");
   const [fotos, setFotos] = useState<File[]>([]);
+  const [guia, setGuia] = useState<File | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const entrada = useRef<HTMLInputElement>(null);
+  const entradaGuia = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelado = false;
@@ -185,7 +187,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
   const hayCambios =
     porRecibir &&
     !enviando &&
-    (conteo.revisados > 0 || recibidoPor.trim() !== "" || observaciones.trim() !== "" || fotos.length > 0);
+    (conteo.revisados > 0 || recibidoPor.trim() !== "" || observaciones.trim() !== "" || fotos.length > 0 || guia !== null);
   const permitirSalida = useCambiosSinGuardar(hayCambios);
 
   const impedimento = !validacion
@@ -194,7 +196,9 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
       ? `Completa los materiales con diferencia: ${filasConProblema.map((i) => i.codigo).join(", ")}.`
       : !recibidoPor.trim()
         ? "Indica quién recibió el lote."
-        : null;
+        : !guia
+          ? "Sube la foto de la guía de remisión firmada."
+          : null;
 
   function cambiarFila(materialId: number, cambios: Partial<FilaChecklist>) {
     setFilas((actuales) => ({ ...actuales, [materialId]: { ...actuales[materialId], ...cambios } }));
@@ -220,16 +224,29 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
     setFotos((f) => [...f, archivo]);
   }
 
+  function elegirGuia(lista: FileList | null) {
+    const archivo = lista?.[0];
+    if (!archivo) return;
+    const problema = problemaDeLaFoto(archivo);
+    if (problema) {
+      setError(problema);
+      return;
+    }
+    setError(null);
+    setGuia(archivo);
+  }
+
   function limpiar() {
     if (!validacion) return;
     setFilas(checklistInicial(validacion));
     setObservaciones("");
     setFotos([]);
+    setGuia(null);
     setError(null);
   }
 
   async function confirmar() {
-    if (!validacion || impedimento) return;
+    if (!validacion || impedimento || !guia) return;
     setError(null);
     setEnviando(true);
     try {
@@ -249,6 +266,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
           }),
         },
         fotos,
+        guia,
       );
       permitirSalida();
       void navegar(`/validacion/seguimiento/${validacion.cotizacion_id}`);
@@ -440,6 +458,30 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                   onChange={(e) => setObservaciones(e.target.value)}
                 />
               </label>
+              <div>
+                <p className={ETIQUETA}>Guía de remisión firmada</p>
+                <input
+                  ref={entradaGuia}
+                  type="file"
+                  className="hidden"
+                  data-testid="foto-guia"
+                  accept={EXTENSIONES_FOTO.join(",")}
+                  onChange={(e) => {
+                    elegirGuia(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+                <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-acero-700">
+                  <button
+                    type="button"
+                    onClick={() => entradaGuia.current?.click()}
+                    className="rounded-lg border border-acero-300 px-4 py-2 text-sm text-acero-700 hover:bg-acero-100"
+                  >
+                    {guia ? "Cambiar foto de la guía" : "Subir foto de la guía"}
+                  </button>
+                  {guia && <span>{guia.name}</span>}
+                </div>
+              </div>
               <div>
                 <input
                   ref={entrada}

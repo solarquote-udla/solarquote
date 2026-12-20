@@ -380,14 +380,26 @@ def registrar_despacho(
 
 
 def registrar_recepcion(
-    db: Session, cotizacion_id: int, datos: RecepcionCrear, fotos: list[Foto], usuario: Usuario
+    db: Session,
+    cotizacion_id: int,
+    datos: RecepcionCrear,
+    fotos: list[Foto],
+    usuario: Usuario,
+    guia: Foto | None = None,
 ) -> Cotizacion:
+    """
+    La guía de remisión firmada por el comprador es obligatoria: es la
+    prueba de que el material llegó (CC-17, HEXtructure no va a la obra).
+    """
+    if guia is None:
+        raise DatosNoValidos("Sube la foto de la guía de remisión firmada.")
     if len(fotos) > MAXIMO_FOTOS:
         raise DatosNoValidos(f"Se admiten hasta {MAXIMO_FOTOS} fotos por recepción.")
+    formato_guia = validar_foto(guia)
     formatos = [validar_foto(f) for f in fotos]
 
     cotizacion = _bloquear(db, cotizacion_id, EstadoCotizacion.DESPACHADA, "registrar la recepción")
-    _revisar_fotos_repetidas(db, fotos)
+    _revisar_fotos_repetidas(db, [guia, *fotos])
     despacho = db.scalar(select(Despacho).where(Despacho.cotizacion_id == cotizacion_id).options(selectinload(Despacho.items)))
     if despacho is None:  # el CHECK de estados lo impide; se cubre igual
         raise EstadoNoPermitido("La propuesta no tiene un despacho registrado.")
@@ -436,8 +448,9 @@ def registrar_recepcion(
                 tamano_bytes=len(foto.contenido),
                 contenido=foto.contenido,
                 huella=huella(foto.contenido),
+                tipo=tipo,
             )
-            for foto, formato in zip(fotos, formatos)
+            for foto, formato, tipo in zip([guia, *fotos], [formato_guia, *formatos], ["guia", *["foto"] * len(fotos)])
         ],
     )
     db.add(recepcion)
@@ -521,7 +534,8 @@ def _recepcion(r: Recepcion) -> RecepcionLeer:
         registrado_por=r.usuario.nombre,
         created_at=r.created_at,
         items=items,
-        fotos=_fotos(r.fotos),
+        guia=next(iter(_fotos([f for f in r.fotos if f.tipo == "guia"])), None),
+        fotos=_fotos([f for f in r.fotos if f.tipo != "guia"]),
         revisados=sum(1 for i in items if i.estado != "pendiente"),
         diferencias=sum(1 for i in items if i.estado == "diferencia"),
         pendientes=sum(1 for i in items if i.estado == "pendiente"),
