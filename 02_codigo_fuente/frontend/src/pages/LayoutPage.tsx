@@ -19,9 +19,18 @@
  *
  * 13 de diciembre: A se llena solo con 3 × L y queda bloqueado, como el
  * panel del catálogo en el Paso 2. Con "Ingresar a mano" se escribe otro.
+ *
+ * 17 de diciembre (Santi): los pasillos parten en 1 m, y donde van los
+ * inversores el pasillo entre columnas es más ancho (3 m), cada tantas
+ * columnas según el proyecto. Por defecto no hay ninguno.
+ *
+ * 17 de diciembre (Santi): vuelve "Mover bloques a mano" en el Plano. Se
+ * arrastran o se quitan bloques en un borrador; los que no se pueden
+ * guardar salen en rojo con el motivo, y al guardar el backend los vuelve
+ * a validar.
  */
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { BarraPaso } from "@/components/BarraPaso";
@@ -35,7 +44,7 @@ import { useAccionUnica } from "@/hooks/useAccionUnica";
 import { useAvisos } from "@/hooks/useAvisos";
 import { mensajeDeError } from "@/services/api";
 import { obtenerEquipo } from "@/services/equipo";
-import { generarLayout, obtenerLayout } from "@/services/layout";
+import { generarLayout, guardarBloques, obtenerLayout } from "@/services/layout";
 import { obtenerProyecto } from "@/services/proyectos";
 import { obtenerTerreno } from "@/services/terreno";
 import {
@@ -47,6 +56,7 @@ import {
   type Terreno,
 } from "@/types/api";
 import { aCompacto } from "@/utils/bloque";
+import { redondearMm, validarBloques, verticesBloque, type BloqueEdicion, type GeometriaLayout } from "@/utils/edicionLayout";
 import { formatoCantidad } from "@/utils/dinero";
 
 const CAMPO =
@@ -57,10 +67,13 @@ const PARAMETROS_DEFECTO = {
   L: "4",
   A: "",
   // Pasillo entre columnas de bloques (separación este-oeste) y entre
-  // bloques de una misma columna (norte-sur), en metros. 1,5 m como en las
-  // proformas de HEXtructure (revisión del 9 de diciembre).
-  pasilloColumnas: "1,5",
-  pasilloDentro: "1,5",
+  // bloques de una misma columna (norte-sur), en metros. 1 m, lo normal
+  // según Santi (17 de diciembre).
+  pasilloColumnas: "1",
+  pasilloDentro: "1",
+  // Pasillo de inversores: cada cuántas columnas ("" = ninguno) y su ancho
+  inversoresCada: "",
+  pasilloInversores: "3",
   kwp: "",
 };
 type Parametros = typeof PARAMETROS_DEFECTO;
@@ -70,6 +83,8 @@ const L_MAXIMO = 40;
 const A_MAXIMO = 500;
 /** Igual que el límite de los pasillos en schemas/layout.py. */
 const PASILLO_MAXIMO = 20;
+/** Igual que el máximo de pasillo_inversores_cada en schemas/layout.py. */
+const INVERSORES_CADA_MAXIMO = 50;
 
 /**
  * Parámetros del formulario. La capacidad deseada parte de la potencia
@@ -85,6 +100,8 @@ function desdeLayout(l: Layout | null, objetivoKwp: number | null = null): Param
     A: l.parametros.paneles_ancho == null ? "" : String(l.parametros.paneles_ancho),
     pasilloColumnas: String(l.parametros.pasillo_este_oeste_m),
     pasilloDentro: String(l.parametros.pasillo_norte_sur_m),
+    inversoresCada: l.parametros.pasillo_inversores_cada == null ? "" : String(l.parametros.pasillo_inversores_cada),
+    pasilloInversores: String(l.parametros.pasillo_inversores_m ?? 3),
     kwp: usarObjetivo
       ? objetivo
       : l.parametros.capacidad_deseada_kwp == null
@@ -107,6 +124,8 @@ function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } 
   const ancho = aNumero(p.A);
   const pasilloColumnas = aNumero(p.pasilloColumnas);
   const pasilloDentro = aNumero(p.pasilloDentro);
+  const inversoresCada = aNumero(p.inversoresCada);
+  const pasilloInversores = aNumero(p.pasilloInversores);
   const kwp = aNumero(p.kwp);
 
   if (largo === null || !Number.isInteger(largo) || largo < 2 || largo > L_MAXIMO || largo % 2)
@@ -120,6 +139,16 @@ function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } 
     if (valor === null || Number.isNaN(valor) || valor < 0 || valor > PASILLO_MAXIMO)
       return { error: `Revisa ${nombre}: debe ser un número entre 0 y ${PASILLO_MAXIMO} m.` };
   }
+  if (inversoresCada !== null) {
+    if (!Number.isInteger(inversoresCada) || inversoresCada < 1 || inversoresCada > INVERSORES_CADA_MAXIMO)
+      return { error: `Revisa cada cuántas columnas va el pasillo de inversores: un número entero entre 1 y ${INVERSORES_CADA_MAXIMO}, o vacío si no hay.` };
+    // Al menos 1 m y no más angosto que el pasillo normal (revisión de Esteban del #202)
+    const minimo = Math.max(1, pasilloColumnas ?? 1);
+    if (pasilloInversores === null || Number.isNaN(pasilloInversores) || pasilloInversores < minimo || pasilloInversores > PASILLO_MAXIMO)
+      return {
+        error: `Revisa el ancho del pasillo de inversores: entre ${numero(minimo)} y ${PASILLO_MAXIMO} m (no puede ser más angosto que el pasillo entre columnas).`,
+      };
+  }
   if (kwp !== null && Number.isNaN(kwp)) return { error: "Revisa la capacidad deseada: debe ser un número en kWp." };
   return {
     datos: {
@@ -127,6 +156,9 @@ function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } 
       paneles_ancho: ancho,
       pasillo_este_oeste_m: pasilloColumnas as number,
       pasillo_norte_sur_m: pasilloDentro as number,
+      pasillo_inversores_cada: inversoresCada,
+      // Sin pasillo de inversores el ancho no importa: se manda el de siempre
+      pasillo_inversores_m: inversoresCada !== null ? (pasilloInversores as number) : 3,
       capacidad_deseada_kwp: kwp,
       // Siempre bloques completos, nunca cortos (revisión del 9 de diciembre): A mínimo = A
       paneles_ancho_minimo: ancho ?? aCompacto(largo),
@@ -211,13 +243,21 @@ function TarjetaInversores({ layout }: { layout: Layout }) {
 function CamposPasillos({
   columnas,
   dentro,
+  inversoresCada,
+  inversoresAncho,
   onColumnas,
   onDentro,
+  onInversoresCada,
+  onInversoresAncho,
 }: {
   columnas: string;
   dentro: string;
+  inversoresCada: string;
+  inversoresAncho: string;
   onColumnas: (valor: string) => void;
   onDentro: (valor: string) => void;
+  onInversoresCada: (valor: string) => void;
+  onInversoresAncho: (valor: string) => void;
 }) {
   return (
     <fieldset className="rounded-lg border border-acero-200 p-3 sm:col-span-3">
@@ -252,6 +292,34 @@ function CamposPasillos({
               Entre bloques de la misma columna
             </span>
           </label>
+          <label className="block text-xs font-medium text-acero-600">
+            Pasillo de inversores
+            <select
+              className={`mt-1 ${CAMPO}`}
+              aria-label="Pasillo de inversores"
+              value={inversoresCada}
+              onChange={(e) => onInversoresCada(e.target.value)}
+            >
+              <option value="">Ninguno</option>
+              {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={String(n)}>
+                  {n === 1 ? "Después de cada columna" : `Cada ${n} columnas`}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block font-normal text-acero-400">Un pasillo más ancho donde van los inversores</span>
+          </label>
+          <label className="block text-xs font-medium text-acero-600">
+            Ancho del pasillo de inversores (m)
+            <input
+              className={`mt-1 ${CAMPO} disabled:opacity-50`}
+              inputMode="decimal"
+              aria-label="Ancho del pasillo de inversores (m)"
+              value={inversoresAncho}
+              disabled={inversoresCada === ""}
+              onChange={(e) => onInversoresAncho(e.target.value)}
+            />
+          </label>
         </div>
       </div>
     </fieldset>
@@ -277,6 +345,12 @@ export function LayoutPage() {
   const setError = avisos.error;
   const unaVez = useAccionUnica();
   const navegar = useNavigate();
+
+  // Mover bloques a mano: borrador hasta guardar (null = no se está editando)
+  const [edicion, setEdicion] = useState<BloqueEdicion[] | null>(null);
+  const [seleccionado, setSeleccionado] = useState<number | null>(null);
+  const [guardandoBloques, setGuardandoBloques] = useState(false);
+  const origenArrastre = useRef<[number, number] | null>(null);
 
   // A sugerido mientras A está vacío: 3 × L, el bloque compacto
   const largoEscrito = aNumero(parametros.L);
@@ -341,12 +415,55 @@ export function LayoutPage() {
     try {
       const nuevo = await generarLayout(proyectoId, resultado.datos);
       setLayout(nuevo);
+      setEdicion(null);
+      setSeleccionado(null);
       setParametros(desdeLayout(nuevo, equipo?.potencia_objetivo_kwp ?? null));
       setAnchoManual(nuevo.parametros.paneles_ancho != null);
     } catch (e) {
       setError(mensajeDeError(e, "No se pudo generar el layout"));
     } finally {
       setGenerando(false);
+    }
+  }
+
+  function empezarEdicion() {
+    if (!layout) return;
+    // El cuarto vértice es la esquina suroeste, la que guarda el backend
+    setEdicion(layout.bloques.map((b, i) => ({ clave: i, origen: b.vertices[3], paneles_ancho: b.paneles_ancho })));
+    setSeleccionado(null);
+  }
+
+  function descartarEdicion() {
+    setEdicion(null);
+    setSeleccionado(null);
+  }
+
+  function quitarSeleccionado() {
+    setEdicion((lista) => (lista && lista.length > 1 ? lista.filter((b) => b.clave !== seleccionado) : lista));
+    setSeleccionado(null);
+  }
+
+  async function guardarEdicion() {
+    if (!edicion || !layout) return;
+    setGuardandoBloques(true);
+    setError(null);
+    try {
+      const nuevo = await guardarBloques(
+        proyectoId,
+        edicion.map((b) => ({
+          origen: redondearMm(b.origen),
+          paneles_ancho: b.paneles_ancho,
+          inversor: layout.bloques[b.clave].inversor,
+        })),
+      );
+      setLayout(nuevo);
+      setEdicion(null);
+      setSeleccionado(null);
+      avisos.exito("Bloques guardados.");
+    } catch (e) {
+      setError(mensajeDeError(e, "No se pudieron guardar los bloques"));
+    } finally {
+      setGuardandoBloques(false);
     }
   }
 
@@ -363,7 +480,15 @@ export function LayoutPage() {
   const parametrosCambiados =
     JSON.stringify(aPeticion(parametros)) !==
     JSON.stringify(aPeticion(desdeLayout(layout, equipo?.potencia_objetivo_kwp ?? null)));
-  useCambiosSinGuardar(parametrosCambiados);
+  const edicionCambiada =
+    edicion !== null &&
+    layout !== null &&
+    (edicion.length !== layout.bloques.length ||
+      edicion.some((b) => {
+        const [x, y] = layout.bloques[b.clave].vertices[3];
+        return Math.abs(b.origen[0] - x) > 0.0005 || Math.abs(b.origen[1] - y) > 0.0005;
+      }));
+  useCambiosSinGuardar(parametrosCambiados || edicionCambiada);
 
   if (!idValido) {
     return <p className="text-sm text-red-600">El identificador del proyecto no es válido.</p>;
@@ -389,7 +514,26 @@ export function LayoutPage() {
   const puedeGenerar = !faltaTerreno && !faltaEquipo;
   // Los caminos ya no se agregan; solo se dibujan los de proyectos anteriores
   const caminos = terreno?.caminos ?? [];
-  const bloquesDibujo = (layout?.bloques ?? []).map((b, i) => ({ ...b, clave: i }));
+  const geometria: GeometriaLayout | null = layout
+    ? {
+        largo_m: layout.largo_bloque_m,
+        lado_menor_m: layout.lado_menor_m,
+        separacion_ancho_m: layout.separacion_paneles_ancho_m,
+        angulo_norte: layout.angulo_norte,
+      }
+    : null;
+  const problemas =
+    edicion && geometria && terreno ? validarBloques(edicion, geometria, terreno.vertices, caminos.map((c) => c.vertices)) : new Map<number, string>();
+  const bloquesDibujo =
+    edicion && geometria && layout
+      ? edicion.map((b) => ({
+          ...layout.bloques[b.clave],
+          clave: b.clave,
+          vertices: verticesBloque(b, geometria),
+          problema: problemas.get(b.clave),
+        }))
+      : (layout?.bloques ?? []).map((b, i) => ({ ...b, clave: i }));
+  const motivosRojo = [...new Set(problemas.values())].map((m) => m.toLowerCase());
   const capacidad = layout?.capacidad ?? null;
   // Qué bloques van a cada inversor, con su color del Paso 2 (revisión del 7 de diciembre)
   const inversoresLeyenda = (layout?.inversores ?? []).map((i) => ({ numero: i.numero, bloques: i.bloques, paneles: i.paneles }));
@@ -471,8 +615,12 @@ export function LayoutPage() {
               <CamposPasillos
                 columnas={parametros.pasilloColumnas}
                 dentro={parametros.pasilloDentro}
+                inversoresCada={parametros.inversoresCada}
+                inversoresAncho={parametros.pasilloInversores}
                 onColumnas={(v) => actualizar("pasilloColumnas", v)}
                 onDentro={(v) => actualizar("pasilloDentro", v)}
+                onInversoresCada={(v) => actualizar("inversoresCada", v)}
+                onInversoresAncho={(v) => actualizar("pasilloInversores", v)}
               />
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
@@ -512,16 +660,77 @@ export function LayoutPage() {
                 anguloMontaje: equipo?.angulo_montaje ?? null,
                 orientacionNorte: terreno.orientacion_norte,
               }}
+              bloqueadas={edicion ? "Guarda o descarta los cambios de los bloques." : undefined}
               plano={
-                <VistaLayout
-                  terreno={terreno.vertices}
-                  caminos={caminos.map((c) => c.vertices)}
-                  caminosGuia={caminos.map((c) => c.tipo !== TipoCamino.ACCESO)}
-                  bloques={bloquesDibujo}
-                  orientacionNorte={terreno.orientacion_norte}
-                  desactualizado={layout?.desactualizado}
-                  inversores={inversoresLeyenda}
-                />
+                <div>
+                  {layout && !layout.desactualizado && layout.bloques.length > 0 && (
+                    <div className="mb-2 flex flex-wrap items-center justify-end gap-2" aria-label="Mover bloques">
+                      {edicion ? (
+                        <>
+                          <p role="status" className={`mr-auto text-xs ${motivosRojo.length ? "text-red-600" : "text-acero-500"}`}>
+                            {motivosRojo.length
+                              ? `Los bloques en rojo no se pueden guardar: ${motivosRojo.join(", ")}.`
+                              : "Arrastra un bloque para moverlo. Para sacarlo, elígelo y usa Quitar bloque."}
+                          </p>
+                          <button
+                            type="button"
+                            className="rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50"
+                            disabled={seleccionado === null || edicion.length <= 1 || guardandoBloques}
+                            onClick={quitarSeleccionado}
+                          >
+                            Quitar bloque
+                          </button>
+                          <button
+                            type="button"
+                            className="rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50"
+                            disabled={guardandoBloques}
+                            onClick={descartarEdicion}
+                          >
+                            Descartar
+                          </button>
+                          <button
+                            type="button"
+                            className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
+                            disabled={!edicionCambiada || motivosRojo.length > 0 || guardandoBloques}
+                            onClick={() => void unaVez("guardar-bloques", guardarEdicion)}
+                          >
+                            {guardandoBloques ? "Guardando…" : "Guardar bloques"}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="rounded-md border border-solar-500 px-3 py-1.5 text-sm font-semibold text-solar-700 hover:bg-solar-50"
+                          onClick={empezarEdicion}
+                        >
+                          Mover bloques a mano
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <VistaLayout
+                    terreno={terreno.vertices}
+                    caminos={caminos.map((c) => c.vertices)}
+                    caminosGuia={caminos.map((c) => c.tipo !== TipoCamino.ACCESO)}
+                    bloques={bloquesDibujo}
+                    orientacionNorte={terreno.orientacion_norte}
+                    desactualizado={layout?.desactualizado}
+                    inversores={inversoresLeyenda}
+                    editable={edicion !== null}
+                    seleccionado={seleccionado}
+                    onSeleccionar={setSeleccionado}
+                    onIniciarArrastre={(clave) => {
+                      origenArrastre.current = edicion?.find((b) => b.clave === clave)?.origen ?? null;
+                    }}
+                    onArrastrar={(clave, [dx, dy]) => {
+                      const origen = origenArrastre.current;
+                      if (!origen) return;
+                      setEdicion((lista) =>
+                        lista ? lista.map((b) => (b.clave === clave ? { ...b, origen: [origen[0] + dx, origen[1] + dy] } : b)) : lista,
+                      );
+                    }}
+                  />
+                </div>
               }
             />
           )}

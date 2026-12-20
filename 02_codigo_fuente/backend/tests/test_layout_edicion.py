@@ -11,6 +11,7 @@ a 0°, norte hacia arriba. El layout generado tiene 9 franjas con
 2 bloques 4×24 y uno 4×1 cada una (ver test_layout.py): 1764 paneles.
 """
 
+from functools import partial
 import math
 from datetime import datetime
 
@@ -29,7 +30,7 @@ from app.services import layout as servicio
 from app.services.calculo_layout import (
     EdicionInvalida,
     PanelLayout,
-    ParametrosLayout,
+    ParametrosLayout as _ParametrosLayout,
     construir_bloque,
     generar_layout,
     validar_bloques,
@@ -37,6 +38,10 @@ from app.services.calculo_layout import (
 )
 from app.services.equipo import guardar_configuracion, obtener_configuracion
 from app.services.terreno import actualizar_terreno, crear_terreno
+
+# Estas pruebas se escribieron con pasillos de 2 m; desde el 17 de diciembre el
+# defecto es 1 m (Santi). Se fijan en 2 para que sigan midiendo lo mismo.
+ParametrosLayout = partial(_ParametrosLayout, pasillo_este_oeste_m=2.0, pasillo_norte_sur_m=2.0)
 
 LARGO = 9.112   # 4 × 2,278 m, a 0°
 LADO_MENOR = 1.134

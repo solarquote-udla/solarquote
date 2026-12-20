@@ -43,7 +43,7 @@ export function PlantaCotizacion({ cotizacionId }: { cotizacionId: number }) {
   const layout = planta?.layout ?? null;
 
   return (
-    <section className="mt-6 overflow-hidden rounded-xl border border-acero-200 bg-superficie" aria-label="Planta del proyecto">
+    <section className="mt-4 overflow-hidden rounded-md border border-acero-200 bg-superficie" aria-label="Planta del proyecto">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-acero-200 bg-acero-50 px-5 py-3">
         <h2 className="text-sm font-semibold text-acero-900">Planta del proyecto</h2>
         {planta?.proyecto_id && layout && tienePermiso(Permiso.GENERAR_LAYOUT) && (
@@ -53,7 +53,7 @@ export function PlantaCotizacion({ cotizacionId }: { cotizacionId: number }) {
         )}
       </div>
 
-      <div className="p-5">
+      <div className="p-4">
         {estado === "cargando" ? (
           <p className="text-sm text-acero-500">Cargando la planta…</p>
         ) : estado === "error" ? (
@@ -67,7 +67,7 @@ export function PlantaCotizacion({ cotizacionId }: { cotizacionId: number }) {
         ) : (
           <>
             {planta?.cambio_despues_de_cotizar && (
-              <p role="status" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <p role="status" className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 El terreno o el layout se modificaron después de emitir esta cotización: el plano puede no coincidir con
                 los ítems cotizados.
               </p>

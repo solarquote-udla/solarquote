@@ -34,6 +34,21 @@ export async function generarLayout(proyectoId: number, datos: LayoutGenerar): P
 }
 
 /**
+ * Guarda los bloques movidos o quitados a mano (pedido de Santi del 17 de
+ * diciembre). Se mandan todos los que quedan, con su esquina suroeste, su
+ * A y su inversor; los que no vienen se eliminan. 422 si alguno se sale
+ * del terreno, pisa un camino o se superpone con otro; 409 si el layout
+ * quedó desactualizado.
+ */
+export async function guardarBloques(
+  proyectoId: number,
+  bloques: { origen: [number, number]; paneles_ancho: number; inversor: number }[],
+): Promise<Layout> {
+  const { data } = await api.put<Layout>(`${ruta(proyectoId)}/bloques`, { bloques });
+  return data;
+}
+
+/**
  * "Confirmar y generar cotización" (RF-05): confirma el diseño y emite la
  * cotización con los bloques del layout. 409 si ya se cotizó, si el
  * layout quedó desactualizado o si hay bloques fuera de proporción sin

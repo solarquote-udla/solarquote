@@ -12,6 +12,7 @@ Con montaje a 0° el largo en planta es el nominal, y los óptimos de los
 terrenos rectangulares se pueden contar a mano.
 """
 
+from functools import partial
 import itertools
 import math
 
@@ -23,7 +24,7 @@ from app.services.calculo_layout import (
     InversorLayout,
     LayoutImposible,
     PanelLayout,
-    ParametrosLayout,
+    ParametrosLayout as _ParametrosLayout,
     asignar_inversores,
     aviso_reparto,
     cumple_proporcion,
@@ -34,6 +35,10 @@ from app.services.calculo_layout import (
     paneles_que_entran,
     proporcion_bloque,
 )
+
+# Estas pruebas se escribieron con pasillos de 2 m; desde el 17 de diciembre el
+# defecto es 1 m (Santi). Se fijan en 2 para que sigan midiendo lo mismo.
+ParametrosLayout = partial(_ParametrosLayout, pasillo_este_oeste_m=2.0, pasillo_norte_sur_m=2.0)
 
 PANEL_PLANO = PanelLayout(largo_mm=2278, ancho_mm=1134, potencia_wp=580, angulo_montaje=0)
 PANEL_INCLINADO = PanelLayout(largo_mm=2278, ancho_mm=1134, potencia_wp=580, angulo_montaje=7.5)
