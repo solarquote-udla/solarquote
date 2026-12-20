@@ -35,13 +35,11 @@ export const ZOOM_MAXIMO = 20;
  */
 export const ZOOM_IMAGEN = 18;
 /**
- * Los nombres de calles y lugares se piden hasta este zoom: más cerca, Esri
- * agrega los números de casa y quedaba mucho ruido sobre la imagen
+ * Los nombres de calles y lugares, y el mapa de calles, se piden hasta este
+ * zoom: más cerca, Esri agrega los números de casa y quedaba mucho ruido
  * (revisión del 20 de diciembre). Se agranda la de este nivel.
  */
 const ZOOM_NOMBRES = 17;
-/** El mapa de calles sí llega más cerca: ahí los números no tapan nada */
-const ZOOM_CALLES = 19;
 
 /** Satélite con nombres encima; se puede cambiar a la vista de calles. */
 export function crearMapaSatelital(contenedor: HTMLElement, centro: L.LatLngTuple, zoom: number): L.Map {
@@ -51,7 +49,7 @@ export function crearMapaSatelital(contenedor: HTMLElement, centro: L.LatLngTupl
     L.tileLayer(CALLES_ENCIMA_URL, { attribution: ATRIBUCION_NOMBRES, maxZoom: ZOOM_MAXIMO, maxNativeZoom: ZOOM_NOMBRES }),
     L.tileLayer(LUGARES_ENCIMA_URL, { maxZoom: ZOOM_MAXIMO, maxNativeZoom: ZOOM_NOMBRES }),
   ]);
-  const calles = L.tileLayer(CALLES_URL, { attribution: "Mapa: Esri", maxZoom: ZOOM_MAXIMO, maxNativeZoom: ZOOM_CALLES });
+  const calles = L.tileLayer(CALLES_URL, { attribution: "Mapa: Esri", maxZoom: ZOOM_MAXIMO, maxNativeZoom: ZOOM_NOMBRES });
   satelite.addTo(mapa);
   L.control.layers({ Satélite: satelite, Calles: calles }, undefined, { position: "bottomleft", collapsed: false }).addTo(mapa);
   return mapa;

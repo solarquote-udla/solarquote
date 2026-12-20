@@ -614,13 +614,12 @@ export function TerrenoPage() {
                   setDatos((d) => ({ ...d, latitud: String(latitud), longitud: String(longitud) }))
                 }
               />
-              <p className="mt-2 text-xs text-acero-500">
-                {dibujando
-                  ? "Haz clic en cada esquina del terreno; clic en la primera para cerrar."
-                  : vertices.length >= 3
-                    ? "Arrastra una esquina para moverla."
-                    : "Busca la dirección y luego dibuja el terreno en el mapa."}
-              </p>
+              {/* Solo mientras se dibuja o hay terreno: la ayuda general sobraba (revisión del 20 de diciembre) */}
+              {(dibujando || vertices.length >= 3) && (
+                <p className="mt-2 text-xs text-acero-500">
+                  {dibujando ? "Haz clic en cada esquina del terreno; clic en la primera para cerrar." : "Arrastra una esquina para moverla."}
+                </p>
+              )}
             </div>
           ) : (
             // El plano solo muestra el contorno con sus medidas: se dibuja en

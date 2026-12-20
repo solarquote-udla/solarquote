@@ -25,12 +25,19 @@ describe("MapaUbicacion", () => {
   });
 
   it("se puede pasar a la vista de calles", () => {
-    const { container } = render(<MapaUbicacion valor={null} onCambio={vi.fn()} />);
+    const { container } = render(<MapaUbicacion valor={{ latitud: 0.2288, longitud: -78.2614 }} onCambio={vi.fn()} />);
     const calles = screen.getByLabelText("Calles") as HTMLInputElement;
     fireEvent.click(calles);
     const tiles = Array.from(container.querySelectorAll("img.leaflet-tile")).map((i) => i.getAttribute("src") ?? "");
     expect(tiles.some((src) => src.includes("World_Street_Map"))).toBe(true);
     expect(tiles.some((src) => src.includes("World_Imagery"))).toBe(false);
+    // Tampoco con los números de casa: el mapa de calles se pide hasta el zoom 17
+    for (let i = 0; i < 6; i++) fireEvent.click(screen.getByTitle("Zoom in"));
+    const calleCerca = Array.from(container.querySelectorAll("img.leaflet-tile"))
+      .map((i) => i.getAttribute("src") ?? "")
+      .filter((src) => src.includes("World_Street_Map"));
+    expect(calleCerca.length).toBeGreaterThan(0);
+    expect(calleCerca.every((src) => /\/tile\/17\//.test(src))).toBe(true);
   });
 
   it("más cerca que la imagen disponible, se agranda la última en vez de pedir una que no existe", () => {
