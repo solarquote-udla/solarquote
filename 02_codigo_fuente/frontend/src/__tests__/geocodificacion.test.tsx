@@ -47,8 +47,11 @@ describe("buscarDireccion", () => {
     expect(pedidas[0].searchParams.get("city")).toBe("Quito");
     expect(pedidas[0].searchParams.get("countrycodes")).toBe("ec");
     expect(pedidas[0].searchParams.get("q")).toBeNull();
-    expect(resultados.map((r) => r.nombre)).toEqual([QUITO.display_name, CARCHI.display_name]);
-    expect(resultados[0]).toMatchObject({ latitud: -0.19, longitud: -78.49 });
+    // Nombre corto (la calle) y aparte el barrio, la ciudad y la provincia
+    expect(resultados).toEqual([
+      { nombre: "Calle Fernández Salvador", detalle: "Quito, Pichincha", latitud: -0.19, longitud: -78.49 },
+      { nombre: "Fernández Salvador", detalle: "Tulcán, Carchi", latitud: 0.81, longitud: -77.71 },
+    ]);
   });
 
   it("si la búsqueda por campos no encuentra nada, hace la libre y también ordena por la ciudad", async () => {
@@ -57,7 +60,7 @@ describe("buscarDireccion", () => {
     expect(pedidas).toHaveLength(2);
     expect(pedidas[1].searchParams.get("q")).toBe("Fernandez Salvador, quito");
     // Sin tildes ni mayúsculas también reconoce la ciudad
-    expect(resultados[0].nombre).toBe(QUITO.display_name);
+    expect(resultados[0].detalle).toBe("Quito, Pichincha");
   });
 
   it("sin coma hace solo la búsqueda libre, como antes", async () => {
@@ -74,11 +77,22 @@ describe("buscarDireccion", () => {
     const otro = lugar("Bolívar, Portoviejo, Manabí, Ecuador", { city: "Portoviejo", state: "Manabí" });
     fetchFalso([otro, sinDetalle, enImbabura]);
     const resultados = await buscarDireccion("Bolívar, Imbabura");
-    expect(resultados.map((r) => r.nombre)).toEqual([sinDetalle.display_name, enImbabura.display_name, otro.display_name]);
+    expect(resultados.map((r) => r.detalle)).toEqual(["Otavalo, Imbabura", "Imbabura", "Portoviejo, Manabí"]);
   });
 
   it("si el buscador falla, avisa con un error", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 503 })));
     await expect(buscarDireccion("Fernández Salvador, Quito")).rejects.toThrow("503");
+  });
+
+  it("el detalle lleva barrio, ciudad y provincia sin repetir, y el número de casa va con la calle", async () => {
+    fetchFalso([
+      lugar("x", { road: "Av. Amazonas", house_number: "N34-120", suburb: "La Carolina", city: "Quito", state: "Pichincha", postcode: "170135" }),
+      { display_name: "Parque El Ejido, Quito, Pichincha, 170143, Ecuador", lat: "0", lon: "0" },
+    ]);
+    const [calle, parque] = await buscarDireccion("Amazonas");
+    expect(calle).toMatchObject({ nombre: "Av. Amazonas N34-120", detalle: "La Carolina, Quito, Pichincha" });
+    // Sin detalle: se toma del nombre completo, sin el país ni el código postal
+    expect(parque).toMatchObject({ nombre: "Parque El Ejido", detalle: "Quito, Pichincha" });
   });
 });

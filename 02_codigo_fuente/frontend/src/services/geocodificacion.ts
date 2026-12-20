@@ -11,10 +11,17 @@
  * campos (calle y ciudad); si eso no encuentra nada, se hace la búsqueda
  * libre. En los dos casos van primero los resultados que están en la
  * ciudad escrita.
+ *
+ * Cada resultado trae un nombre corto (la calle o el lugar) y aparte el
+ * barrio, la ciudad y la provincia, en vez del nombre completo de
+ * Nominatim con todos los sectores y el código postal.
  */
 
 export interface ResultadoDireccion {
+  /** La calle o el lugar: "Fernández Salvador" */
   nombre: string;
+  /** Barrio, ciudad y provincia: "La Concepción, Quito, Pichincha". Null si no hay detalle. */
+  detalle: string | null;
   latitud: number;
   longitud: number;
 }
@@ -34,6 +41,13 @@ const MAXIMO = 5;
 
 /** Campos de la dirección que pueden nombrar la ciudad o el cantón. */
 const CAMPOS_LUGAR = ["city", "town", "village", "municipality", "county", "state_district", "state", "suburb"];
+
+/** Barrio, ciudad y provincia, en ese orden, sin repetir */
+const CAMPOS_DETALLE = [
+  ["neighbourhood", "suburb", "quarter", "hamlet"],
+  ["city", "town", "village", "municipality", "county"],
+  ["state"],
+];
 
 /** Sin tildes ni mayúsculas, para comparar "Quito" con "quito" o "Pichincha" con "pichincha". */
 function normalizar(texto: string): string {
@@ -62,6 +76,30 @@ function estaEn(resultado: ResultadoNominatim, ciudad: string): boolean {
   return normalizar(resultado.display_name)
     .split(",")
     .some((parte) => parte.trim() === buscada);
+}
+
+/** Nombre corto y detalle, a partir de la dirección que devuelve Nominatim. */
+function aResultado(r: ResultadoNominatim): ResultadoDireccion {
+  const a = r.address ?? {};
+  const calle = a.road ? [a.road, a.house_number].filter(Boolean).join(" ") : null;
+  const nombre = calle ?? r.display_name.split(",")[0].trim();
+  const detalle: string[] = [];
+  for (const campos of CAMPOS_DETALLE) {
+    const valor = campos.map((c) => a[c]).find(Boolean);
+    if (valor && valor !== nombre && !detalle.includes(valor)) detalle.push(valor);
+  }
+  if (detalle.length === 0) {
+    // Sin detalle de la dirección: lo que sigue al nombre, sin el país ni el código postal
+    detalle.push(
+      ...r.display_name
+        .split(",")
+        .slice(1)
+        .map((p) => p.trim())
+        .filter((p) => p && p !== "Ecuador" && !/^\d+$/.test(p))
+        .slice(-3),
+    );
+  }
+  return { nombre, detalle: detalle.length ? detalle.join(", ") : null, latitud: Number(r.lat), longitud: Number(r.lon) };
 }
 
 async function consultar(parametros: Record<string, string>, signal?: AbortSignal): Promise<ResultadoNominatim[]> {
@@ -95,5 +133,5 @@ export async function buscarDireccion(texto: string, signal?: AbortSignal): Prom
       ...encontrados.filter((r) => !estaEn(r, partes.ciudad)),
     ];
   }
-  return encontrados.slice(0, MAXIMO).map((d) => ({ nombre: d.display_name, latitud: Number(d.lat), longitud: Number(d.lon) }));
+  return encontrados.slice(0, MAXIMO).map(aResultado);
 }

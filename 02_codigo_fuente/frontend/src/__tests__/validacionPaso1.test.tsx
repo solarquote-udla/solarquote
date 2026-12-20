@@ -186,23 +186,40 @@ describe("Paso 1: ubicación en el mapa", () => {
 describe("Paso 1: buscar la dirección", () => {
   const direccion = () => screen.getByLabelText("Dirección o lugar") as HTMLInputElement;
 
-  it("busca, muestra los resultados y al elegir uno marca el punto y va al mapa", async () => {
+  it("busca, va directo al primer resultado y deja los demás por si no era ese", async () => {
     vi.mocked(geocodificacion.buscarDireccion).mockResolvedValue([
-      { nombre: "Quito, Pichincha, Ecuador", latitud: -0.2201641, longitud: -78.5123274 },
-      { nombre: "Quito, Esmeraldas, Ecuador", latitud: 0.9, longitud: -79.6 },
+      { nombre: "Fernández Salvador", detalle: "La Concepción, Quito, Pichincha", latitud: -0.1337, longitud: -78.4977 },
+      { nombre: "Fernández Salvador", detalle: "Tulcán, Carchi", latitud: 0.81, longitud: -77.71 },
     ]);
     existente();
     await listo();
-    escribir(direccion(), "Quito");
+    escribir(direccion(), "Fernández Salvador, Quito");
     await act(async () => fireEvent.click(screen.getByText("Buscar")));
 
-    expect(geocodificacion.buscarDireccion).toHaveBeenCalledWith("Quito");
-    const lista = screen.getByRole("list", { name: "Resultados de la búsqueda" });
-    fireEvent.click(within(lista).getByText("Quito, Pichincha, Ecuador"));
-
+    expect(geocodificacion.buscarDireccion).toHaveBeenCalledWith("Fernández Salvador, Quito");
+    // Directo al primero: punto, mapa y la dirección corta
     expect(screen.getByRole("tab", { name: "Mapa" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByTestId("marcador").textContent).toBe("-0.2201641,-78.5123274");
-    expect(direccion().value).toBe("Quito, Pichincha, Ecuador");
+    expect(screen.getByTestId("marcador").textContent).toBe("-0.1337,-78.4977");
+    expect(direccion().value).toBe("Fernández Salvador, La Concepción, Quito, Pichincha");
+
+    // Los otros quedan abajo, con el nombre y el detalle aparte
+    expect(screen.getByText("¿No es aquí? Otros lugares con ese nombre:")).toBeTruthy();
+    const lista = screen.getByRole("list", { name: "Resultados de la búsqueda" });
+    fireEvent.click(within(lista).getByText("Tulcán, Carchi"));
+    expect(screen.getByTestId("marcador").textContent).toBe("0.81,-77.71");
+    expect(direccion().value).toBe("Fernández Salvador, Tulcán, Carchi");
+    expect(screen.queryByRole("list", { name: "Resultados de la búsqueda" })).toBeNull();
+  });
+
+  it("con un solo resultado va directo y no muestra lista", async () => {
+    vi.mocked(geocodificacion.buscarDireccion).mockResolvedValue([
+      { nombre: "Simón Bolívar", detalle: "Otavalo, Imbabura", latitud: 0.2288, longitud: -78.2614 },
+    ]);
+    existente();
+    await listo();
+    escribir(direccion(), "Simón Bolívar, Otavalo");
+    await act(async () => fireEvent.click(screen.getByText("Buscar")));
+    expect(screen.getByTestId("marcador").textContent).toBe("0.2288,-78.2614");
     expect(screen.queryByRole("list", { name: "Resultados de la búsqueda" })).toBeNull();
   });
 
