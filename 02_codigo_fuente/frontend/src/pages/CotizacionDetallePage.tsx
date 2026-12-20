@@ -9,8 +9,9 @@
  * reportes de despacho y recepción. Después de los ítems, la planta del
  * proyecto (pedido de Santi, 17 de noviembre).
  *
- * Mientras no se haya enviado al cliente, "Editar cotización" corrige las
- * condiciones y los materiales (pedido de Joseph del 7 de diciembre). Al
+ * Mientras no se haya enviado al cliente, "Editar cotización" (junto a
+ * los materiales) corrige las condiciones, las cantidades y los precios
+ * unitarios (pedido de Joseph del 7 de diciembre). Al
  * enviarla por correo o WhatsApp se pide confirmar, porque desde ahí ya no
  * se puede corregir.
  */
@@ -199,18 +200,6 @@ export function CotizacionDetallePage() {
                 <p className="mt-1 text-xs text-acero-500">Enviada el {fechaHora(cotizacion.enviada_at)}: ya no se puede corregir.</p>
               )}
               <div className="mt-3 flex justify-end gap-2">
-                {puedeEditar && !editando && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAvisoEdicion(null);
-                      setEditando(true);
-                    }}
-                    className="rounded-lg border border-solar-500 px-4 py-2 text-sm font-semibold text-solar-700 hover:bg-solar-50"
-                  >
-                    Editar cotización
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => void descargarProforma("docx")}
@@ -356,7 +345,7 @@ export function CotizacionDetallePage() {
                 setEditando(false);
                 setAvisoEdicion(
                   errorGuardado
-                    ? { tipo: "error", texto: `${errorGuardado}. Abajo está la cotización como quedó.` }
+                    ? { tipo: "error", texto: `${errorGuardado.replace(/\.$/, "")}. Abajo está la cotización como quedó.` }
                     : { tipo: "ok", texto: "Cotización corregida: el Word y el Excel ya salen con los valores nuevos." },
                 );
               }}
@@ -364,9 +353,22 @@ export function CotizacionDetallePage() {
           ) : (
             <>
           <section className="mt-6 overflow-hidden rounded-xl border border-acero-200 bg-superficie">
-            <h2 className="border-b border-acero-200 bg-acero-50 px-5 py-3 text-sm font-semibold text-acero-900">
-              Materiales
-            </h2>
+            {/* El botón va junto a lo que corrige (revisión del 16 de diciembre) */}
+            <div className="flex items-center justify-between gap-3 border-b border-acero-200 bg-acero-50 px-5 py-2">
+              <h2 className="py-1 text-sm font-semibold text-acero-900">Materiales</h2>
+              {puedeEditar && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAvisoEdicion(null);
+                    setEditando(true);
+                  }}
+                  className="rounded-lg border border-solar-500 px-3 py-1.5 text-sm font-semibold text-solar-700 hover:bg-solar-50"
+                >
+                  Editar cotización
+                </button>
+              )}
+            </div>
             <table className="w-full text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-acero-500">
                 <tr>
@@ -387,7 +389,7 @@ export function CotizacionDetallePage() {
                     <td className="px-5 py-2 text-right text-acero-700">
                       {formatoCantidad(m.cantidad)}
                       {m.cantidad_calculada != null && m.cantidad_calculada !== m.cantidad && (
-                        <span className="block text-xs text-acero-400">fórmula: {formatoCantidad(m.cantidad_calculada)}</span>
+                        <span className="block text-xs text-acero-400">El sistema calculó {formatoCantidad(m.cantidad_calculada)}</span>
                       )}
                       {m.cantidad_calculada === null && <span className="block text-xs text-acero-400">agregado a mano</span>}
                     </td>
