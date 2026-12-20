@@ -120,7 +120,7 @@ class _Proforma(FPDF):
 
 def _encabezado(pdf: _Proforma, cotizacion: Cotizacion) -> None:
     arriba = pdf.get_y()
-    pdf.image(str(LOGO), x=MARGEN, y=arriba, w=60)
+    pdf.image(str(LOGO), x=MARGEN, y=arriba, h=18)
     pdf.set_xy(MARGEN + 90, arriba)
     pdf.linea("PROFORMA", 11, ancho=90, alineacion="R", negrita=True, color=NARANJA)
     pdf.linea(_numero_proforma(cotizacion), 14, ancho=90, alineacion="R", negrita=True)
