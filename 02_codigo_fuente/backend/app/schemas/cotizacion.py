@@ -185,6 +185,31 @@ class MaterialCotizadoCantidadEditar(BaseModel):
     cantidad: int = Field(gt=0, le=MAXIMO_CANTIDAD_MATERIAL)
 
 
+# Tope del precio unitario escrito a mano: atrapa un dígito de más antes de
+# que llegue a la base (precio_unitario es Numeric(10,2)). Ningún material
+# de una estructura cuesta tanto por unidad.
+PRECIO_UNITARIO_MAXIMO = Decimal("10000")
+
+
+class MaterialCotizadoPrecioEditar(BaseModel):
+    """
+    Cambia el precio unitario de una línea ya puesta, para esta cotización
+    nada más (revisión con Santi del 15 de diciembre: los precios del
+    catálogo son la base y en cada proforma se ajustan). El catálogo no se
+    toca. La logística no pasa por aquí: su monto se cambia en las
+    condiciones.
+    """
+
+    precio_unitario: Decimal = Field(gt=0, le=PRECIO_UNITARIO_MAXIMO)
+
+    @field_validator("precio_unitario")
+    @classmethod
+    def validar_centavos(cls, valor: Decimal) -> Decimal:
+        if valor != valor.quantize(Decimal("0.01")):
+            raise ValueError("El precio va con dos decimales como máximo.")
+        return valor
+
+
 class CotizacionCrear(BaseModel):
     # Nullable a propósito, igual que en el modelo: permite cotizar a un
     # cliente que todavía no está en el catálogo (RF-12). Si se manda

@@ -21,6 +21,11 @@
      del texto atenuado (acero-400): ~4,3:1.
    ──────────────────────────────────────────────────────── */
 @theme {
+  /* Esquinas rectas en toda la app: rounded-lg y rounded-xl quedan en
+     4 y 6 px, como una herramienta de trabajo y no una tarjeta de folleto. */
+  --radius-lg: 0.25rem;
+  --radius-xl: 0.375rem;
+
   --color-superficie: #101a2d;
 
   --color-acero-50: #0a1120;

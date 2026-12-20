@@ -9,6 +9,7 @@ from app.models.usuario import Usuario
 from tests.fabricas import perfil_gerente
 from app.schemas.cliente import ClienteActualizar, ClienteCrear
 from app.services.cliente import (
+    ClienteConTrabajo,
     IdentificacionDuplicada,
     actualizar_cliente,
     crear_cliente,
@@ -362,6 +363,74 @@ class TestDarDeBaja:
 
     def test_devuelve_none_si_no_existe(self, db: Session) -> None:
         assert dar_de_baja(db, 999999) is None
+
+    def test_no_da_de_baja_a_un_cliente_con_proyectos(self, db: Session) -> None:
+        from app.models.proyecto import Proyecto
+
+        cliente = Cliente(nombre="Envasur", tipo_identificacion=TipoIdentificacion.CEDULA, identificacion=CEDULA_VALIDA)
+        db.add(cliente)
+        db.flush()
+        usuario = _crear_usuario(db)
+        db.add_all(
+            [
+                Proyecto(nombre="P1", cliente_id=cliente.id, usuario_id=usuario.id),
+                Proyecto(nombre="P2", cliente_id=cliente.id, usuario_id=usuario.id),
+            ]
+        )
+        db.flush()
+
+        with pytest.raises(ClienteConTrabajo, match="No se puede dar de baja a Envasur: tiene 2 proyectos."):
+            dar_de_baja(db, cliente.id)
+        assert db.get(Cliente, cliente.id).activo is True
+
+    def test_no_da_de_baja_a_un_cliente_con_cotizaciones(self, db: Session) -> None:
+        from decimal import Decimal
+
+        from app.models.cotizacion import Cotizacion
+
+        cliente = Cliente(nombre="Envasur", tipo_identificacion=TipoIdentificacion.CEDULA, identificacion=CEDULA_VALIDA)
+        db.add(cliente)
+        db.flush()
+        db.add(
+            Cotizacion(
+                usuario_id=_crear_usuario(db).id,
+                cliente_id=cliente.id,
+                cliente_nombre="Envasur",
+                proyecto_nombre="Planta",
+                total=Decimal("1.00"),
+            )
+        )
+        db.flush()
+
+        with pytest.raises(ClienteConTrabajo, match="tiene 1 cotización. Se queda en la lista"):
+            dar_de_baja(db, cliente.id)
+
+    def test_cuenta_las_cotizaciones_que_llegan_por_el_proyecto(self, db: Session) -> None:
+        from decimal import Decimal
+
+        from app.models.cotizacion import Cotizacion
+        from app.models.proyecto import Proyecto
+
+        cliente = Cliente(nombre="Envasur", tipo_identificacion=TipoIdentificacion.CEDULA, identificacion=CEDULA_VALIDA)
+        db.add(cliente)
+        db.flush()
+        usuario = _crear_usuario(db)
+        proyecto = Proyecto(nombre="P1", cliente_id=cliente.id, usuario_id=usuario.id)
+        db.add(proyecto)
+        db.flush()
+        db.add(
+            Cotizacion(
+                usuario_id=usuario.id,
+                proyecto_id=proyecto.id,
+                cliente_nombre="Envasur",
+                proyecto_nombre="P1",
+                total=Decimal("1.00"),
+            )
+        )
+        db.flush()
+
+        with pytest.raises(ClienteConTrabajo, match="tiene 1 proyecto y 1 cotización"):
+            dar_de_baja(db, cliente.id)
 
 
 class TestObtenerCliente:
