@@ -75,7 +75,7 @@ def test_resumen_notas_pagos_vigencia_banco_y_firma(db: Session, datos_oferente)
     assert "PRECIO: $ 0,0380 USD/Wp" in texto
     assert "- Distribución: L=4 PANELES; A=28 PANELES; 12 BLOQUES." in texto
     # La raya de la nota no existe en las fuentes del PDF: sale como guion
-    assert "bodegas de HEXtructure S.A.S. - Ibarra." in texto
+    assert "la fábrica HEXTRUCTURE-IBARRA." in texto
     assert "FORMA DE PAGO" in texto and "VALORES SIN IVA" not in texto
     assert "Anticipo" in texto and "$ 132,00" in texto and "$ 176,00" in texto
     assert "Total sin I.V.A." in texto and "$ 440,00" in texto

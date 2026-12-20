@@ -5,7 +5,11 @@
  * materiales del catálogo y quitarlos. Desde la revisión con Anita del 13
  * de diciembre también se quitan los de la fórmula; solo la logística se
  * queda, porque su monto va en las condiciones. Si se corrige una
- * cantidad de la fórmula, la original se muestra como "fórmula: 348".
+ * cantidad de la fórmula, la original se muestra como "El sistema
+ * calculó 348" (revisión del 16 de diciembre: "fórmula" no se entendía).
+ *
+ * El precio unitario también se corrige, solo para esta cotización (Santi,
+ * 15 de diciembre: el catálogo es la base y en cada proforma se ajusta).
  *
  * Los cambios se juntan en pantalla y se mandan al guardar; el backend
  * recalcula subtotal, IVA, total y precio por Wp en cada paso.
@@ -19,6 +23,7 @@ import {
   agregarMaterialCotizacion,
   editarCantidadMaterial,
   editarCondicionesCotizacion,
+  editarPrecioMaterial,
   obtenerCotizacion,
   quitarMaterialCotizacion,
 } from "@/services/cotizaciones";
@@ -31,9 +36,11 @@ import { formatoCantidad, formatoMoneda } from "@/utils/dinero";
 /** Igual que MAXIMO_CANTIDAD_MATERIAL del backend. */
 const CANTIDAD_MAXIMA = 1_000_000;
 const CODIGO_LOGISTICA = "LOG";
+/** Igual que PRECIO_UNITARIO_MAXIMO del backend. */
+const PRECIO_MAXIMO = 10_000;
 
 const CELDA = "w-24 rounded border bg-acero-50 px-2 py-1 text-right text-sm text-acero-900 focus:outline-none focus:ring-1";
-const BOTON_SECUNDARIO = "rounded-lg border border-acero-300 px-4 py-2 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50";
+const BOTON_SECUNDARIO = "rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50";
 
 const texto = (v: number | string | null | undefined) => (v == null ? "" : String(Number(v)));
 
@@ -56,6 +63,24 @@ function errorCantidad(valor: string): string | null {
   return null;
 }
 
+/** Precio escrito, con coma o punto. NaN si no es un número. */
+const aPrecio = (valor: string) => (valor.trim() === "" ? NaN : Number(valor.trim().replace(",", ".")));
+
+/** Error de un precio escrito, o null si está bien. */
+function errorPrecio(valor: string): string | null {
+  const n = aPrecio(valor);
+  if (!Number.isFinite(n) || n <= 0) return "Número mayor que 0.";
+  if (n > PRECIO_MAXIMO) return `Máximo ${formatoMoneda(PRECIO_MAXIMO)}.`;
+  if (Math.abs(Math.round(n * 100) - n * 100) > 1e-6) return "Dos decimales como máximo.";
+  return null;
+}
+
+/** Subtotal de la línea mientras se escribe; null si algo no es válido. */
+function subtotalLinea(cantidad: string, precio: string): number | null {
+  if (errorCantidad(cantidad) !== null || errorPrecio(precio) !== null) return null;
+  return Number(cantidad.trim()) * aPrecio(precio);
+}
+
 interface Props {
   cotizacion: CotizacionDetalle;
   /** Detalle después de guardar (o el actual, si algo falló a medio camino) */
@@ -69,8 +94,11 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
   const [cantidades, setCantidades] = useState<Record<number, string>>(() =>
     Object.fromEntries(cotizacion.materiales.map((m) => [m.material_id, String(m.cantidad)])),
   );
+  const [precios, setPrecios] = useState<Record<number, string>>(() =>
+    Object.fromEntries(cotizacion.materiales.map((m) => [m.material_id, texto(m.precio_unitario)])),
+  );
   const [quitados, setQuitados] = useState<Set<number>>(new Set());
-  const [nuevos, setNuevos] = useState<{ material: Material; cantidad: string }[]>([]);
+  const [nuevos, setNuevos] = useState<{ material: Material; cantidad: string; precio: string }[]>([]);
   const [catalogo, setCatalogo] = useState<Material[]>([]);
   const [elegido, setElegido] = useState("");
   const [cantidadNueva, setCantidadNueva] = useState("1");
@@ -125,18 +153,32 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
       ...nuevos.map((n) => [n.material.id, errorCantidad(n.cantidad)]),
     ].filter(([, e]) => e !== null),
   ) as Record<number, string>;
-  const hayErrores = Object.keys(erroresForm).length > 0 || Object.keys(erroresCantidad).length > 0;
+  const erroresPrecio = Object.fromEntries(
+    [
+      ...visibles.filter((m) => m.codigo !== CODIGO_LOGISTICA).map((m) => [m.material_id, errorPrecio(precios[m.material_id] ?? "")]),
+      ...nuevos.map((n) => [n.material.id, errorPrecio(n.precio)]),
+    ].filter(([, e]) => e !== null),
+  ) as Record<number, string>;
+  const hayErrores =
+    Object.keys(erroresForm).length > 0 || Object.keys(erroresCantidad).length > 0 || Object.keys(erroresPrecio).length > 0;
 
   const cantidadesCambiadas = cotizacion.materiales.filter(
     (m) => !quitados.has(m.material_id) && Number(cantidades[m.material_id]) !== m.cantidad,
   );
+  const preciosCambiados = visibles.filter(
+    (m) => m.codigo !== CODIGO_LOGISTICA && aPrecio(precios[m.material_id] ?? "") !== Number(m.precio_unitario),
+  );
   const hayCambios =
-    Object.keys(cambiosCondiciones).length > 0 || cantidadesCambiadas.length > 0 || quitados.size > 0 || nuevos.length > 0;
+    Object.keys(cambiosCondiciones).length > 0 ||
+    cantidadesCambiadas.length > 0 ||
+    preciosCambiados.length > 0 ||
+    quitados.size > 0 ||
+    nuevos.length > 0;
 
   function agregar() {
     const material = disponibles.find((m) => String(m.id) === elegido);
     if (!material) return;
-    setNuevos((lista) => [...lista, { material, cantidad: cantidadNueva }]);
+    setNuevos((lista) => [...lista, { material, cantidad: cantidadNueva, precio: texto(material.precio_vigente) }]);
     setElegido("");
     setCantidadNueva("1");
   }
@@ -146,8 +188,15 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
     let actual = cotizacion;
     try {
       for (const id of quitados) actual = await quitarMaterialCotizacion(cotizacion.id, id);
-      for (const n of nuevos) actual = await agregarMaterialCotizacion(cotizacion.id, n.material.id, Number(n.cantidad));
+      for (const n of nuevos) {
+        actual = await agregarMaterialCotizacion(cotizacion.id, n.material.id, Number(n.cantidad));
+        // Entra al precio del catálogo; si se cambió en pantalla, se corrige enseguida
+        if (aPrecio(n.precio) !== Number(n.material.precio_vigente)) {
+          actual = await editarPrecioMaterial(cotizacion.id, n.material.id, aPrecio(n.precio));
+        }
+      }
       for (const m of cantidadesCambiadas) actual = await editarCantidadMaterial(cotizacion.id, m.material_id, Number(cantidades[m.material_id]));
+      for (const m of preciosCambiados) actual = await editarPrecioMaterial(cotizacion.id, m.material_id, aPrecio(precios[m.material_id]));
       if (Object.keys(cambiosCondiciones).length > 0) actual = await editarCondicionesCotizacion(cotizacion.id, cambiosCondiciones);
       onTerminar(actual);
     } catch (e) {
@@ -165,7 +214,7 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
   }
 
   return (
-    <div className="mt-6 space-y-6" aria-label="Editar cotización">
+    <div className="mt-4 space-y-4" aria-label="Editar cotización">
       <FormularioCondiciones
         estado={{
           formulario,
@@ -179,16 +228,17 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
         deshabilitado={guardando}
       />
 
-      <section className="overflow-hidden rounded-xl border border-acero-200 bg-superficie">
+      <section className="overflow-hidden rounded-md border border-acero-200 bg-superficie">
         <h2 className="border-b border-acero-200 bg-acero-50 px-5 py-3 text-sm font-semibold text-acero-900">Materiales</h2>
         <table className="w-full text-sm">
           <thead className="text-left text-xs uppercase tracking-wide text-acero-500">
             <tr>
-              <th className="px-5 py-2 font-medium">Código</th>
-              <th className="px-5 py-2 font-medium">Material</th>
-              <th className="px-5 py-2 text-right font-medium">Cantidad</th>
-              <th className="px-5 py-2 text-right font-medium">Precio unitario</th>
-              <th className="px-5 py-2" />
+              <th className="px-4 py-1.5 font-medium">Código</th>
+              <th className="px-4 py-1.5 font-medium">Material</th>
+              <th className="px-4 py-1.5 text-right font-medium">Cantidad</th>
+              <th className="px-4 py-1.5 text-right font-medium">Precio unitario</th>
+              <th className="px-4 py-1.5 text-right font-medium">Subtotal</th>
+              <th className="px-4 py-1.5" />
             </tr>
           </thead>
           <tbody className="divide-y divide-acero-100">
@@ -196,14 +246,23 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
               const logistica = m.codigo === CODIGO_LOGISTICA;
               const aMano = m.cantidad_calculada === null;
               const error = erroresCantidad[m.material_id];
+              const errorDePrecio = erroresPrecio[m.material_id];
+              const precioCambiado = !logistica && aPrecio(precios[m.material_id] ?? "") !== Number(m.precio_unitario);
+              // La logística sigue al monto que se escribe en las condiciones
+              const montoLogistica = aPrecio(formulario.logistica);
+              const subtotal = logistica
+                ? Number.isFinite(montoLogistica) && montoLogistica >= 0
+                  ? m.cantidad * montoLogistica
+                  : null
+                : subtotalLinea(cantidades[m.material_id] ?? "", precios[m.material_id] ?? "");
               return (
                 <tr key={m.material_id} className="align-top">
-                  <td className="px-5 py-2 font-mono text-xs text-acero-500">{m.codigo}</td>
-                  <td className="px-5 py-2 text-acero-700">
+                  <td className="px-4 py-1.5 font-mono text-xs text-acero-500">{m.codigo}</td>
+                  <td className="px-4 py-1.5 text-acero-700">
                     {m.nombre}
                     {aMano && <span className="ml-2 text-xs text-acero-400">agregado a mano</span>}
                   </td>
-                  <td className="px-5 py-2 text-right">
+                  <td className="px-4 py-1.5 text-right">
                     {logistica ? (
                       <span className="text-acero-700">{m.cantidad}</span>
                     ) : (
@@ -217,14 +276,32 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
                       />
                     )}
                     {m.cantidad_calculada != null && Number(cantidades[m.material_id]) !== m.cantidad_calculada && (
-                      <p className="mt-0.5 text-xs text-acero-400">fórmula: {formatoCantidad(m.cantidad_calculada)}</p>
+                      <p className="mt-0.5 text-xs text-acero-400">El sistema calculó {formatoCantidad(m.cantidad_calculada)}</p>
                     )}
                     {error && <p className="mt-0.5 text-xs text-red-600">{error}</p>}
                   </td>
-                  <td className="px-5 py-2 text-right text-acero-700">
-                    {logistica ? "Arriba, en Logística" : formatoMoneda(m.precio_unitario)}
+                  <td className="px-4 py-1.5 text-right text-acero-700">
+                    {logistica ? (
+                      <span className="text-xs text-acero-500">Se cambia en Condiciones, campo Logística</span>
+                    ) : (
+                      <>
+                        <input
+                          aria-label={`Precio unitario de ${m.codigo}`}
+                          inputMode="decimal"
+                          className={`${CELDA} ${bordeCampo(errorDePrecio ?? undefined)}`}
+                          value={precios[m.material_id] ?? ""}
+                          disabled={guardando}
+                          onChange={(e) => setPrecios((p) => ({ ...p, [m.material_id]: e.target.value }))}
+                        />
+                        {precioCambiado && !errorDePrecio && (
+                          <p className="mt-0.5 text-xs text-acero-400">Antes {formatoMoneda(m.precio_unitario)}</p>
+                        )}
+                        {errorDePrecio && <p className="mt-0.5 text-xs text-red-600">{errorDePrecio}</p>}
+                      </>
+                    )}
                   </td>
-                  <td className="px-5 py-2 text-right">
+                  <td className="px-4 py-1.5 text-right font-medium text-acero-800">{formatoMoneda(subtotal)}</td>
+                  <td className="px-4 py-1.5 text-right">
                     {!logistica && (
                       <button
                         type="button"
@@ -243,14 +320,15 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
             })}
             {nuevos.map((n, i) => {
               const error = erroresCantidad[n.material.id];
+              const errorDePrecio = erroresPrecio[n.material.id];
               return (
                 <tr key={`nuevo-${n.material.id}`} className="align-top">
-                  <td className="px-5 py-2 font-mono text-xs text-acero-500">{n.material.codigo}</td>
-                  <td className="px-5 py-2 text-acero-700">
+                  <td className="px-4 py-1.5 font-mono text-xs text-acero-500">{n.material.codigo}</td>
+                  <td className="px-4 py-1.5 text-acero-700">
                     {n.material.nombre}
                     <span className="ml-2 text-xs text-solar-700">nuevo</span>
                   </td>
-                  <td className="px-5 py-2 text-right">
+                  <td className="px-4 py-1.5 text-right">
                     <input
                       aria-label={`Cantidad de ${n.material.codigo}`}
                       inputMode="numeric"
@@ -261,8 +339,21 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
                     />
                     {error && <p className="mt-0.5 text-xs text-red-600">{error}</p>}
                   </td>
-                  <td className="px-5 py-2 text-right text-acero-700">{formatoMoneda(n.material.precio_vigente)}</td>
-                  <td className="px-5 py-2 text-right">
+                  <td className="px-4 py-1.5 text-right">
+                    <input
+                      aria-label={`Precio unitario de ${n.material.codigo}`}
+                      inputMode="decimal"
+                      className={`${CELDA} ${bordeCampo(errorDePrecio ?? undefined)}`}
+                      value={n.precio}
+                      disabled={guardando}
+                      onChange={(e) => setNuevos((lista) => lista.map((x, k) => (k === i ? { ...x, precio: e.target.value } : x)))}
+                    />
+                    {errorDePrecio && <p className="mt-0.5 text-xs text-red-600">{errorDePrecio}</p>}
+                  </td>
+                  <td className="px-4 py-1.5 text-right font-medium text-acero-800">
+                    {formatoMoneda(subtotalLinea(n.cantidad, n.precio))}
+                  </td>
+                  <td className="px-4 py-1.5 text-right">
                     <button
                       type="button"
                       aria-label={`Quitar ${n.material.codigo}`}
@@ -284,7 +375,7 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
             <label className="text-xs font-medium text-acero-600">
               Agregar material
               <select
-                className="mt-1 block w-64 rounded-lg border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900"
+                className="mt-1 block w-64 rounded-md border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900"
                 value={elegido}
                 disabled={guardando}
                 onChange={(e) => setElegido(e.target.value)}
@@ -309,7 +400,7 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
             </label>
             <button
               type="button"
-              className="rounded-lg border border-solar-500 px-3 py-2 text-sm font-semibold text-solar-700 hover:bg-solar-50 disabled:opacity-50"
+              className="rounded-md border border-solar-500 px-3 py-2 text-sm font-semibold text-solar-700 hover:bg-solar-50 disabled:opacity-50"
               disabled={guardando || elegido === "" || errorCantidad(cantidadNueva) !== null}
               onClick={agregar}
             >
@@ -325,7 +416,7 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
         </button>
         <button
           type="button"
-          className="rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={guardando || hayErrores || !hayCambios}
           onClick={() => void unaVez("guardar-cotizacion", guardar)}
         >

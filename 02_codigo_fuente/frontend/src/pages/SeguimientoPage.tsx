@@ -148,10 +148,7 @@ export function SeguimientoPage() {
           </div>
           <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
             {[
-              ["Fabricó", despacho.fabricado_por],
-              ["Soldó", despacho.soldado_por],
-              ["Contó", despacho.contado_por],
-              ["Despachó", despacho.despachado_por],
+              ["Empaque y calidad", despacho.encargado],
               ["Destino", despacho.destino],
             ].map(([titulo, valor]) => (
               <div key={titulo} className="flex justify-between gap-4">

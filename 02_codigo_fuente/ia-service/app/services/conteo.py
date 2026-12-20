@@ -23,7 +23,7 @@ MAX_TOKENS = 1024
 TIPOS_MEDIO = {"png": "image/png", "jpg": "image/jpeg"}
 
 INSTRUCCIONES = """\
-Eres un asistente de control de calidad de HEXtructure S.A.S., fabricante de estructuras
+Eres un asistente de control de calidad de HEXtructure Solar S.A.S., fabricante de estructuras
 metálicas para plantas fotovoltaicas. Antes de despachar un lote, el operario fotografía de
 frente un atado de varillas de acero galvanizado y necesita saber cuántas varillas contiene.
 

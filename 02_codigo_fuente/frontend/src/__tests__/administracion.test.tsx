@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { hayCambiosPendientes } from "@/hooks/useCambiosSinGuardar";
@@ -93,6 +94,52 @@ describe("Clientes", () => {
       fireEvent.click(registrar);
     });
     expect(clientes.crearCliente).toHaveBeenCalledOnce();
+  });
+
+  describe("Baja de clientes (revisión del 16 de diciembre)", () => {
+    const cliente = (id: number, nombre: string, total_proyectos: number) => ({
+      id, nombre, tipo_identificacion: "ruc", identificacion: `171003406500${id}`, email: null, telefono: null, direccion: null, activo: true, total_proyectos,
+    });
+
+    it("con proyectos no ofrece la baja y explica por qué", async () => {
+      vi.mocked(clientes.buscarClientes).mockResolvedValue([cliente(1, "Con trabajo", 2)] as never);
+      pagina();
+      const fila = (await screen.findByText("Con trabajo")).closest("tr")!;
+      fireEvent.click(within(fila).getByText("Dar de baja"));
+      expect(within(fila).getByText("No se puede dar de baja: tiene 2 proyectos. Se queda en la lista para no perder su historial.")).toBeTruthy();
+      expect(within(fila).queryAllByText("Dar de baja")).toHaveLength(0);
+      fireEvent.click(within(fila).getByText("Entendido"));
+      expect(within(fila).getByText("Editar")).toBeTruthy();
+      expect(clientes.darDeBajaCliente).not.toHaveBeenCalled();
+    });
+
+    it("sin proyectos se da de baja con un aviso corto", async () => {
+      vi.mocked(clientes.buscarClientes).mockResolvedValue([cliente(1, "Sin trabajo", 0)] as never);
+      vi.mocked(clientes.darDeBajaCliente).mockResolvedValue(undefined as never);
+      pagina();
+      const fila = (await screen.findByText("Sin trabajo")).closest("tr")!;
+      fireEvent.click(within(fila).getByText("Dar de baja"));
+      expect(within(fila).getByText("No podrás crearle proyectos nuevos hasta reactivarlo.")).toBeTruthy();
+      await act(async () => fireEvent.click(within(fila).getAllByText("Dar de baja").at(-1)!));
+      expect(await screen.findByText("Sin trabajo fue dado de baja.")).toBeTruthy();
+    });
+
+    it("si el backend la rechaza por cotizaciones, muestra el motivo y cierra la confirmación", async () => {
+      const detalle = "No se puede dar de baja a Sin proyecto: tiene 1 cotización. Se queda en la lista para no perder su historial.";
+      vi.mocked(clientes.buscarClientes).mockResolvedValue([cliente(1, "Sin proyecto", 0)] as never);
+      vi.mocked(clientes.darDeBajaCliente).mockRejectedValue(
+        new AxiosError("409", "ERR_BAD_REQUEST", undefined, undefined, {
+          status: 409, statusText: "", data: { detail: detalle }, headers: {}, config: { headers: new AxiosHeaders() },
+        } as never),
+      );
+      pagina();
+      const fila = (await screen.findByText("Sin proyecto")).closest("tr")!;
+      fireEvent.click(within(fila).getByText("Dar de baja"));
+      await act(async () => fireEvent.click(within(fila).getAllByText("Dar de baja").at(-1)!));
+      expect(await screen.findByText(detalle)).toBeTruthy();
+      expect(within(fila).queryByText("No podrás crearle proyectos nuevos hasta reactivarlo.")).toBeNull();
+      expect(within(fila).getByText("Editar")).toBeTruthy();
+    });
   });
 });
 
