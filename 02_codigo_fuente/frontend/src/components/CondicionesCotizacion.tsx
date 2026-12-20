@@ -19,12 +19,12 @@ export function CondicionesCotizacion({ cotizacion }: { cotizacion: CotizacionDe
   const sinCondiciones = plazo_dias === null && validez_dias === null && garantia_anios === null && pagos.length === 0;
 
   return (
-    <section className="mt-6 rounded-xl border border-acero-200 bg-superficie p-5" aria-label="Condiciones de la proforma">
+    <section className="mt-4 rounded-md border border-acero-200 bg-superficie p-4" aria-label="Condiciones de la proforma">
       <h2 className="text-sm font-semibold text-acero-900">Condiciones de la proforma</h2>
       {sinCondiciones ? (
         <p className="mt-2 text-sm text-acero-500">Esta cotización se emitió antes de que el sistema guardara las condiciones, así que no las tiene.</p>
       ) : (
-        <div className="mt-3 grid gap-6 sm:grid-cols-2">
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <dl className="space-y-1 text-sm">
             <div className="flex justify-between gap-4">
               <dt className="text-acero-500">Plazo de entrega</dt>

@@ -40,7 +40,7 @@ const CODIGO_LOGISTICA = "LOG";
 const PRECIO_MAXIMO = 10_000;
 
 const CELDA = "w-24 rounded border bg-acero-50 px-2 py-1 text-right text-sm text-acero-900 focus:outline-none focus:ring-1";
-const BOTON_SECUNDARIO = "rounded-lg border border-acero-300 px-4 py-2 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50";
+const BOTON_SECUNDARIO = "rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50";
 
 const texto = (v: number | string | null | undefined) => (v == null ? "" : String(Number(v)));
 
@@ -214,7 +214,7 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
   }
 
   return (
-    <div className="mt-6 space-y-6" aria-label="Editar cotización">
+    <div className="mt-4 space-y-4" aria-label="Editar cotización">
       <FormularioCondiciones
         estado={{
           formulario,
@@ -228,17 +228,17 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
         deshabilitado={guardando}
       />
 
-      <section className="overflow-hidden rounded-xl border border-acero-200 bg-superficie">
+      <section className="overflow-hidden rounded-md border border-acero-200 bg-superficie">
         <h2 className="border-b border-acero-200 bg-acero-50 px-5 py-3 text-sm font-semibold text-acero-900">Materiales</h2>
         <table className="w-full text-sm">
           <thead className="text-left text-xs uppercase tracking-wide text-acero-500">
             <tr>
-              <th className="px-5 py-2 font-medium">Código</th>
-              <th className="px-5 py-2 font-medium">Material</th>
-              <th className="px-5 py-2 text-right font-medium">Cantidad</th>
-              <th className="px-5 py-2 text-right font-medium">Precio unitario</th>
-              <th className="px-5 py-2 text-right font-medium">Subtotal</th>
-              <th className="px-5 py-2" />
+              <th className="px-4 py-1.5 font-medium">Código</th>
+              <th className="px-4 py-1.5 font-medium">Material</th>
+              <th className="px-4 py-1.5 text-right font-medium">Cantidad</th>
+              <th className="px-4 py-1.5 text-right font-medium">Precio unitario</th>
+              <th className="px-4 py-1.5 text-right font-medium">Subtotal</th>
+              <th className="px-4 py-1.5" />
             </tr>
           </thead>
           <tbody className="divide-y divide-acero-100">
@@ -257,12 +257,12 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
                 : subtotalLinea(cantidades[m.material_id] ?? "", precios[m.material_id] ?? "");
               return (
                 <tr key={m.material_id} className="align-top">
-                  <td className="px-5 py-2 font-mono text-xs text-acero-500">{m.codigo}</td>
-                  <td className="px-5 py-2 text-acero-700">
+                  <td className="px-4 py-1.5 font-mono text-xs text-acero-500">{m.codigo}</td>
+                  <td className="px-4 py-1.5 text-acero-700">
                     {m.nombre}
                     {aMano && <span className="ml-2 text-xs text-acero-400">agregado a mano</span>}
                   </td>
-                  <td className="px-5 py-2 text-right">
+                  <td className="px-4 py-1.5 text-right">
                     {logistica ? (
                       <span className="text-acero-700">{m.cantidad}</span>
                     ) : (
@@ -280,7 +280,7 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
                     )}
                     {error && <p className="mt-0.5 text-xs text-red-600">{error}</p>}
                   </td>
-                  <td className="px-5 py-2 text-right text-acero-700">
+                  <td className="px-4 py-1.5 text-right text-acero-700">
                     {logistica ? (
                       <span className="text-xs text-acero-500">Se cambia en Condiciones, campo Logística</span>
                     ) : (
@@ -300,8 +300,8 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
                       </>
                     )}
                   </td>
-                  <td className="px-5 py-2 text-right font-medium text-acero-800">{formatoMoneda(subtotal)}</td>
-                  <td className="px-5 py-2 text-right">
+                  <td className="px-4 py-1.5 text-right font-medium text-acero-800">{formatoMoneda(subtotal)}</td>
+                  <td className="px-4 py-1.5 text-right">
                     {!logistica && (
                       <button
                         type="button"
@@ -323,12 +323,12 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
               const errorDePrecio = erroresPrecio[n.material.id];
               return (
                 <tr key={`nuevo-${n.material.id}`} className="align-top">
-                  <td className="px-5 py-2 font-mono text-xs text-acero-500">{n.material.codigo}</td>
-                  <td className="px-5 py-2 text-acero-700">
+                  <td className="px-4 py-1.5 font-mono text-xs text-acero-500">{n.material.codigo}</td>
+                  <td className="px-4 py-1.5 text-acero-700">
                     {n.material.nombre}
                     <span className="ml-2 text-xs text-solar-700">nuevo</span>
                   </td>
-                  <td className="px-5 py-2 text-right">
+                  <td className="px-4 py-1.5 text-right">
                     <input
                       aria-label={`Cantidad de ${n.material.codigo}`}
                       inputMode="numeric"
@@ -339,7 +339,7 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
                     />
                     {error && <p className="mt-0.5 text-xs text-red-600">{error}</p>}
                   </td>
-                  <td className="px-5 py-2 text-right">
+                  <td className="px-4 py-1.5 text-right">
                     <input
                       aria-label={`Precio unitario de ${n.material.codigo}`}
                       inputMode="decimal"
@@ -350,10 +350,10 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
                     />
                     {errorDePrecio && <p className="mt-0.5 text-xs text-red-600">{errorDePrecio}</p>}
                   </td>
-                  <td className="px-5 py-2 text-right font-medium text-acero-800">
+                  <td className="px-4 py-1.5 text-right font-medium text-acero-800">
                     {formatoMoneda(subtotalLinea(n.cantidad, n.precio))}
                   </td>
-                  <td className="px-5 py-2 text-right">
+                  <td className="px-4 py-1.5 text-right">
                     <button
                       type="button"
                       aria-label={`Quitar ${n.material.codigo}`}
@@ -375,7 +375,7 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
             <label className="text-xs font-medium text-acero-600">
               Agregar material
               <select
-                className="mt-1 block w-64 rounded-lg border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900"
+                className="mt-1 block w-64 rounded-md border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900"
                 value={elegido}
                 disabled={guardando}
                 onChange={(e) => setElegido(e.target.value)}
@@ -400,7 +400,7 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
             </label>
             <button
               type="button"
-              className="rounded-lg border border-solar-500 px-3 py-2 text-sm font-semibold text-solar-700 hover:bg-solar-50 disabled:opacity-50"
+              className="rounded-md border border-solar-500 px-3 py-2 text-sm font-semibold text-solar-700 hover:bg-solar-50 disabled:opacity-50"
               disabled={guardando || elegido === "" || errorCantidad(cantidadNueva) !== null}
               onClick={agregar}
             >
@@ -416,7 +416,7 @@ export function EdicionCotizacion({ cotizacion, onTerminar, onCancelar }: Props)
         </button>
         <button
           type="button"
-          className="rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={guardando || hayErrores || !hayCambios}
           onClick={() => void unaVez("guardar-cotizacion", guardar)}
         >
