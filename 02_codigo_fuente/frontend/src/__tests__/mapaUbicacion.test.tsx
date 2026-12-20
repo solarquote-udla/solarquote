@@ -43,6 +43,12 @@ describe("MapaUbicacion", () => {
     for (let i = 0; i < 6; i++) fireEvent.click(screen.getByTitle("Zoom in"));
     expect(imagenes().length).toBeGreaterThan(0);
     expect(imagenes().every((src) => /\/tile\/18\//.test(src))).toBe(true);
+    // Los nombres, hasta el 17: más cerca Esri agrega los números de casa
+    const nombres = Array.from(container.querySelectorAll("img.leaflet-tile"))
+      .map((i) => i.getAttribute("src") ?? "")
+      .filter((src) => src.includes("Reference/"));
+    expect(nombres.length).toBeGreaterThan(0);
+    expect(nombres.every((src) => /\/tile\/17\//.test(src))).toBe(true);
   });
 
   it("sin ubicación no hay marcador; con ubicación aparece y se quita", () => {

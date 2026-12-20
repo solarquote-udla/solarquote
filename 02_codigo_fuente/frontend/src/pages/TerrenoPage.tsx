@@ -696,11 +696,7 @@ export function TerrenoPage() {
                     {buscando ? "Buscando…" : "Buscar"}
                   </button>
                 </div>
-                {errorBusqueda ? (
-                  <p className="mt-1 text-xs text-red-600">{errorBusqueda}</p>
-                ) : (
-                  !resultados && <p className="mt-1 text-xs text-acero-400">Para una calle, escribe la calle y la ciudad separadas por una coma.</p>
-                )}
+                {errorBusqueda && <p className="mt-1 text-xs text-red-600">{errorBusqueda}</p>}
                 {resultados && resultados.length > 0 && (
                   <div className="mt-1">
                     <p className="text-xs text-acero-500">¿No es aquí? Otros lugares con ese nombre:</p>
