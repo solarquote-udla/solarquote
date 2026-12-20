@@ -22,7 +22,7 @@ import { ETIQUETAS_ESTADO_ITEM, EstadoCotizacion, Permiso, type Validacion } fro
 import { formatoCantidad } from "@/utils/dinero";
 import { fechaHora } from "@/utils/fechas";
 
-const TARJETA = "rounded-xl border border-acero-200 bg-superficie p-5 print:break-inside-avoid";
+const TARJETA = "rounded-md border border-acero-200 bg-superficie p-4 print:break-inside-avoid";
 const TITULO_TARJETA = "text-xs font-semibold tracking-wider text-acero-400";
 
 const firmado = (n: number) => (n > 0 ? `+${formatoCantidad(n)}` : formatoCantidad(n));
@@ -73,7 +73,7 @@ export function SeguimientoPage() {
   if (cargando) return <p className="text-sm text-acero-500">Cargando seguimiento…</p>;
   if (error || !validacion) {
     return (
-      <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+      <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
         {error ?? "No se encontró la cotización."}
       </p>
     );
@@ -86,19 +86,19 @@ export function SeguimientoPage() {
     validacion.materiales.find((m) => m.material_id === materialId)?.codigo ?? null;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <nav className="text-sm text-acero-500 print:hidden">
+    <div className="w-full space-y-4">
+      <nav className="text-xs text-acero-500 print:hidden">
         <span>Operaciones</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span>Validación de materiales</span>
-        <span className="mx-2">/</span>
+        <span className="mx-1.5">/</span>
         <span className="text-acero-700">Seguimiento</span>
       </nav>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-mono text-sm text-solar-700">{validacion.numero_proforma}</p>
-          <h1 className="text-2xl font-bold text-acero-900">{validacion.cliente_nombre}</h1>
+          <h1 className="text-lg font-semibold text-acero-900">{validacion.cliente_nombre}</h1>
           {validacion.proyecto_nombre && <p className="text-sm text-acero-500">{validacion.proyecto_nombre}</p>}
         </div>
         <div className="flex items-center gap-3">
@@ -106,7 +106,7 @@ export function SeguimientoPage() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="rounded-lg border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100 print:hidden"
+            className="rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100 print:hidden"
           >
             Imprimir o guardar PDF
           </button>
@@ -119,18 +119,18 @@ export function SeguimientoPage() {
           <LineaTiempoPropuesta eventos={validacion.linea_tiempo} />
         </div>
         {errorAccion && (
-          <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
+          <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">
             {errorAccion}
           </p>
         )}
         {puedeInstalar && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 p-4 print:hidden">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-sky-200 bg-sky-50 p-4 print:hidden">
             <p className="text-sm text-sky-800">Cuando la instalación concluya, registra la etapa final.</p>
             <button
               type="button"
               onClick={() => void unaVez("instalar", instalar)}
               disabled={instalando}
-              className="rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 hover:bg-solar-600 disabled:opacity-50"
+              className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 hover:bg-solar-600 disabled:opacity-50"
             >
               {instalando ? "Registrando…" : "Marcar como instalada"}
             </button>
@@ -188,7 +188,7 @@ export function SeguimientoPage() {
             </tbody>
           </table>
           {despacho.justificacion && (
-            <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               <p className="font-semibold">Justificación de las diferencias</p>
               <p className="mt-1">{despacho.justificacion}</p>
             </div>
@@ -253,7 +253,7 @@ export function SeguimientoPage() {
             </tbody>
           </table>
           {recepcion.observaciones && (
-            <div className="mt-4 rounded-lg border border-acero-200 bg-acero-50 p-3 text-sm text-acero-700">
+            <div className="mt-4 rounded-md border border-acero-200 bg-acero-50 p-3 text-sm text-acero-700">
               <p className="font-semibold">Observaciones</p>
               <p className="mt-1">{recepcion.observaciones}</p>
             </div>

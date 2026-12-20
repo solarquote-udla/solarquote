@@ -111,6 +111,21 @@ class Settings(BaseSettings):
     HEXTRUCTURE_BANCO_NUMERO_CUENTA: str = ""
     HEXTRUCTURE_BANCO_TITULAR: str = ""
 
+    # Envío de la proforma por correo, con la API de Brevo (ver
+    # services/correo.py). Sin la clave o sin el remitente, enviar
+    # responde 503 y el resto funciona igual. El remitente debe estar
+    # verificado en Brevo. Las respuestas del cliente van a
+    # CORREO_RESPONDER_A o, si está vacío, a HEXTRUCTURE_CORREO.
+    CORREO_BREVO_API_KEY: str | None = None
+    CORREO_REMITENTE: str = ""
+    CORREO_REMITENTE_NOMBRE: str = "HEXtructure"
+    CORREO_RESPONDER_A: str = ""
+
+    # Dirección pública del backend, para el enlace de descarga de la
+    # proforma que va por WhatsApp (ej. https://...up.railway.app). Vacía:
+    # se usa la dirección con la que llegó la petición.
+    BACKEND_URL_PUBLICA: str = ""
+
     # Condiciones comerciales de la proforma (RF-07)
     # A diferencia de los datos del oferente, esto no es sensible: son
     # las condiciones comerciales de HEXtructure, no datos de contacto o
