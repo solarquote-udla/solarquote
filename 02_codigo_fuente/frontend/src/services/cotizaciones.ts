@@ -63,6 +63,18 @@ export async function editarCantidadMaterial(cotizacionId: number, materialId: n
   return data;
 }
 
+/**
+ * Cambia el precio unitario de una línea solo en esta cotización; el
+ * catálogo no se toca. Va como texto con dos decimales para no perder
+ * centavos en el camino. La logística no pasa por aquí.
+ */
+export async function editarPrecioMaterial(cotizacionId: number, materialId: number, precioUnitario: number): Promise<CotizacionDetalle> {
+  const { data } = await api.patch<CotizacionDetalle>(`/api/cotizaciones/${cotizacionId}/materiales/${materialId}/precio`, {
+    precio_unitario: precioUnitario.toFixed(2),
+  });
+  return data;
+}
+
 /** Agrega un material del catálogo, a su precio vigente. */
 export async function agregarMaterialCotizacion(cotizacionId: number, materialId: number, cantidad: number): Promise<CotizacionDetalle> {
   const { data } = await api.post<CotizacionDetalle>(`/api/cotizaciones/${cotizacionId}/materiales`, {
