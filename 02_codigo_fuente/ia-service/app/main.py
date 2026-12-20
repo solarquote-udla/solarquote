@@ -6,7 +6,7 @@ from app.routers import bocetos, health, varillas
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="Interpretación de bocetos (RF-04) y conteo de varillas (RF-14) — HEXtructure S.A.S.",
+    description="Interpretación de bocetos (RF-04) y conteo de varillas (RF-14) — HEXtructure Solar S.A.S.",
     docs_url="/docs",
     redoc_url="/redoc",
 )
