@@ -207,6 +207,25 @@ describe("Despacho en planta", () => {
     expect(botonDespachar().disabled).toBe(true);
   });
 
+  it("la lista no pide nada hasta que se busque o se elijan fechas", async () => {
+    await abrirDespacho();
+    expect(screen.getByText("Busca una cotización o elige un rango de fechas.")).toBeTruthy();
+    expect(servicio.listarPorDespachar).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-10-20" } });
+    fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "2026-10-01" } });
+    expect(screen.getByText("La fecha Desde es posterior a Hasta.")).toBeTruthy();
+    expect(servicio.listarPorDespachar).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "2026-10-31" } });
+    expect(await screen.findByRole("link", { name: /CT-024-2026/ })).toBeTruthy();
+    expect(servicio.listarPorDespachar).toHaveBeenLastCalledWith({
+      buscar: undefined,
+      desde: "2026-10-20",
+      hasta: "2026-10-31",
+    });
+  });
+
   it("una cantidad distinta a la cotizada exige justificación", async () => {
     await abrirDespacho();
     fireEvent.change(despachada("VAR1650"), { target: { value: "350" } });

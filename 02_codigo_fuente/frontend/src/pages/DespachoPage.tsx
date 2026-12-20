@@ -76,6 +76,7 @@ export function DespachoPage() {
             rutaDe={(c) => `/validacion/despacho/${c}`}
             seleccionada={cotizacionId}
             vacio="No hay cotizaciones por despachar."
+            conFechas
           />
         </aside>
         <section className="space-y-4 lg:col-span-2">
