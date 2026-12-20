@@ -142,8 +142,12 @@ function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } 
   if (inversoresCada !== null) {
     if (!Number.isInteger(inversoresCada) || inversoresCada < 1 || inversoresCada > INVERSORES_CADA_MAXIMO)
       return { error: `Revisa cada cuántas columnas va el pasillo de inversores: un número entero entre 1 y ${INVERSORES_CADA_MAXIMO}, o vacío si no hay.` };
-    if (pasilloInversores === null || Number.isNaN(pasilloInversores) || pasilloInversores < 0 || pasilloInversores > PASILLO_MAXIMO)
-      return { error: `Revisa el ancho del pasillo de inversores: debe ser un número entre 0 y ${PASILLO_MAXIMO} m.` };
+    // Al menos 1 m y no más angosto que el pasillo normal (revisión de Esteban del #202)
+    const minimo = Math.max(1, pasilloColumnas ?? 1);
+    if (pasilloInversores === null || Number.isNaN(pasilloInversores) || pasilloInversores < minimo || pasilloInversores > PASILLO_MAXIMO)
+      return {
+        error: `Revisa el ancho del pasillo de inversores: entre ${numero(minimo)} y ${PASILLO_MAXIMO} m (no puede ser más angosto que el pasillo entre columnas).`,
+      };
   }
   if (kwp !== null && Number.isNaN(kwp)) return { error: "Revisa la capacidad deseada: debe ser un número en kWp." };
   return {

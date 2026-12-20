@@ -89,9 +89,11 @@ export function ClientesPage() {
     try {
       await darDeBajaCliente(cliente.id);
       setConfirmandoBaja(null);
-      setAviso(`${cliente.nombre} fue dado de baja. Sus proyectos y cotizaciones se conservan.`);
+      setAviso(`${cliente.nombre} fue dado de baja.`);
       setRecarga((n) => n + 1);
     } catch (e) {
+      // Por ejemplo, tiene cotizaciones sin proyecto: el backend dice cuántas (409)
+      setConfirmandoBaja(null);
       setError(mensajeDeError(e, "No se pudo dar de baja al cliente"));
     } finally {
       setProcesando(null);
@@ -232,23 +234,26 @@ export function ClientesPage() {
                   <td className="px-3 py-2 text-right">
                     {confirmandoBaja === c.id ? (
                       <div className="ml-auto max-w-xs text-left">
+                        {/* Con trabajo no se da de baja: se queda por su historial (revisión del 16 de diciembre) */}
                         <p className="text-xs text-acero-700">
                           {c.total_proyectos > 0
-                            ? `Tiene ${c.total_proyectos} proyecto(s): se conservan, pero no podrás crearle nuevos.`
+                            ? `No se puede dar de baja: tiene ${c.total_proyectos === 1 ? "1 proyecto" : `${c.total_proyectos} proyectos`}. Se queda en la lista para no perder su historial.`
                             : "No podrás crearle proyectos nuevos hasta reactivarlo."}
                         </p>
                         <div className="mt-2 flex justify-end gap-2">
                           <button type="button" onClick={() => setConfirmandoBaja(null)} className="rounded-md border border-acero-300 px-2.5 py-1 text-xs text-acero-700 hover:bg-acero-100">
-                            Cancelar
+                            {c.total_proyectos > 0 ? "Entendido" : "Cancelar"}
                           </button>
-                          <button
-                            type="button"
-                            disabled={procesando === c.id}
-                            onClick={() => void unaVez(`baja-${c.id}`, () => darDeBaja(c))}
-                            className="rounded-md bg-red-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-400 disabled:opacity-50"
-                          >
-                            Dar de baja
-                          </button>
+                          {c.total_proyectos === 0 && (
+                            <button
+                              type="button"
+                              disabled={procesando === c.id}
+                              onClick={() => void unaVez(`baja-${c.id}`, () => darDeBaja(c))}
+                              className="rounded-md bg-red-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-400 disabled:opacity-50"
+                            >
+                              Dar de baja
+                            </button>
+                          )}
                         </div>
                       </div>
                     ) : (

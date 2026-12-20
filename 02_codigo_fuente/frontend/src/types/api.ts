@@ -875,6 +875,10 @@ export interface MaterialAValidar {
   unidad: string;
   /** Cantidad cotizada */
   cantidad: number;
+  /** Va en el despacho de planta (las varillas) */
+  se_despacha: boolean;
+  /** Se revisa en la recepción (todo menos la logística) */
+  se_recibe: boolean;
 }
 
 export interface FotoValidacion {
@@ -895,10 +899,8 @@ export interface ItemDespacho {
 }
 
 export interface Despacho {
-  fabricado_por: string;
-  soldado_por: string;
-  contado_por: string;
-  despachado_por: string;
+  /** Encargado de empaque y calidad: el usuario que registró el despacho */
+  encargado: string;
   destino: string;
   justificacion: string | null;
   registrado_por: string;
@@ -926,6 +928,8 @@ export interface Recepcion {
   created_at: string;
   items: ItemRecepcion[];
   fotos: FotoValidacion[];
+  /** Foto de la guía de remisión firmada por quien recibe */
+  guia: FotoValidacion | null;
   revisados: number;
   diferencias: number;
   pendientes: number;
@@ -951,13 +955,11 @@ export interface Validacion {
   despacho: Despacho | null;
   recepcion: Recepcion | null;
   linea_tiempo: EventoEstado[];
+  /** Dirección del proyecto, para el destino del despacho */
+  destino_sugerido: string | null;
 }
 
 export interface DespachoCrear {
-  fabricado_por: string;
-  soldado_por: string;
-  contado_por: string;
-  despachado_por: string;
   destino: string;
   justificacion: string | null;
   items: { material_id: number; cantidad_despachada: number; conteo_ia: number | null }[];

@@ -55,9 +55,10 @@ vi.mock("@/services/validacion", async (original) => ({
 }));
 
 const MATERIALES = [
-  { material_id: 10, codigo: "VAR1650", nombre: "Varilla 1650 mm", unidad: "u", cantidad: 352 },
-  { material_id: 11, codigo: "VAR1350", nombre: "Varilla 1350 mm", unidad: "u", cantidad: 374 },
-  { material_id: 12, codigo: "LOG", nombre: "Logística", unidad: "servicio", cantidad: 1 },
+  { material_id: 10, codigo: "VAR1650", nombre: "Varilla 1650 mm", unidad: "u", cantidad: 352, se_despacha: true, se_recibe: true },
+  { material_id: 11, codigo: "VAR1350", nombre: "Varilla 1350 mm", unidad: "u", cantidad: 374, se_despacha: true, se_recibe: true },
+  { material_id: 12, codigo: "CLAMP_F", nombre: "Clamp final", unidad: "u", cantidad: 120, se_despacha: false, se_recibe: true },
+  { material_id: 13, codigo: "LOG", nombre: "Logística", unidad: "servicio", cantidad: 1, se_despacha: false, se_recibe: false },
 ];
 
 const etapas = (alcanzadas: number) =>
@@ -69,10 +70,7 @@ const etapas = (alcanzadas: number) =>
   }));
 
 const DESPACHO = {
-  fabricado_por: "Carlos Pozo",
-  soldado_por: "Luis Andrade",
-  contado_por: "María Tapia",
-  despachado_por: "Jorge Vela",
+  encargado: "Jorge Vela",
   destino: "San Pablo",
   justificacion: "Dos varillas con fallas",
   registrado_por: "Operario",
@@ -96,15 +94,6 @@ const DESPACHO = {
       conteo_ia: null,
       diferencia: 0,
     },
-    {
-      material_id: 12,
-      codigo: "LOG",
-      nombre: "Logística",
-      cantidad_cotizada: 1,
-      cantidad_despachada: 1,
-      conteo_ia: null,
-      diferencia: 0,
-    },
   ],
   fotos: [{ id: 5, nombre_archivo: "lote.jpg", material_id: 10, conteo_ia: 348 }],
   con_diferencias: true,
@@ -116,6 +105,7 @@ const RECEPCION = {
   registrado_por: "Operario",
   created_at: "2026-10-22T10:00:00Z",
   fotos: [],
+  guia: null,
   revisados: 2,
   diferencias: 1,
   pendientes: 1,
@@ -142,9 +132,9 @@ const RECEPCION = {
     },
     {
       material_id: 12,
-      codigo: "LOG",
-      nombre: "Logística",
-      cantidad_esperada: 1,
+      codigo: "CLAMP_F",
+      nombre: "Clamp final",
+      cantidad_esperada: 120,
       cantidad_recibida: null,
       estado: "pendiente" as const,
       observacion: null,
@@ -161,6 +151,7 @@ const VALIDACION = (cambios: Partial<Validacion> = {}): Validacion => ({
   estado: "cotizada",
   created_at: "2026-10-20T10:00:00Z",
   materiales: MATERIALES,
+  destino_sugerido: null,
   despacho: null,
   recepcion: null,
   linea_tiempo: etapas(1),
@@ -197,31 +188,46 @@ async function abrirDespacho(v = VALIDACION()) {
 const despachada = (codigo: string) => screen.getByLabelText(`Despachada ${codigo}`) as HTMLInputElement;
 const botonDespachar = () => screen.getByText("Confirmar despacho") as HTMLButtonElement;
 
-function completarTrazabilidad() {
-  const nombres = screen.getAllByPlaceholderText("Nombre y apellido");
-  ["Carlos Pozo", "Luis Andrade", "María Tapia", "Jorge Vela"].forEach((n, i) =>
-    fireEvent.change(nombres[i], { target: { value: n } }),
-  );
-}
 
 describe("Despacho en planta", () => {
   it("lista las cotizaciones por despachar y carga el lote con lo cotizado", async () => {
     await abrirDespacho();
     expect(screen.getAllByText("Hacienda San Pablo").length).toBeGreaterThan(0);
     expect(despachada("VAR1650").value).toBe("352");
-    expect(despachada("LOG").value).toBe("1");
+    // En planta solo salen las varillas (plan del 19/12 con Santi)
+    expect(screen.queryByLabelText("Despachada CLAMP_F")).toBeNull();
+    expect(screen.queryByLabelText("Despachada LOG")).toBeNull();
+    expect(screen.getByText("Encargado de empaque y calidad")).toBeTruthy();
+    expect(screen.queryByPlaceholderText("Nombre y apellido")).toBeNull();
     // El destino se propone con el proyecto
-    expect((screen.getByPlaceholderText("Proyecto o dirección de entrega") as HTMLInputElement).value).toBe(
-      "San Pablo",
-    );
-    expect(botonDespachar().disabled).toBe(true);
-    completarTrazabilidad();
+    const destino = screen.getByPlaceholderText("Proyecto o dirección de entrega") as HTMLInputElement;
+    expect(destino.value).toBe("San Pablo");
     expect(botonDespachar().disabled).toBe(false);
+    fireEvent.change(destino, { target: { value: " " } });
+    expect(botonDespachar().disabled).toBe(true);
+  });
+
+  it("la lista no pide nada hasta que se busque o se elijan fechas", async () => {
+    await abrirDespacho();
+    expect(screen.getByText("Busca una cotización o elige un rango de fechas.")).toBeTruthy();
+    expect(servicio.listarPorDespachar).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-10-20" } });
+    fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "2026-10-01" } });
+    expect(screen.getByText("La fecha Desde es posterior a Hasta.")).toBeTruthy();
+    expect(servicio.listarPorDespachar).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "2026-10-31" } });
+    expect(await screen.findByRole("link", { name: /CT-024-2026/ })).toBeTruthy();
+    expect(servicio.listarPorDespachar).toHaveBeenLastCalledWith({
+      buscar: undefined,
+      desde: "2026-10-20",
+      hasta: "2026-10-31",
+    });
   });
 
   it("una cantidad distinta a la cotizada exige justificación", async () => {
     await abrirDespacho();
-    completarTrazabilidad();
     fireEvent.change(despachada("VAR1650"), { target: { value: "350" } });
     expect(botonDespachar().disabled).toBe(true);
     expect(screen.getByText(/escribe la justificación/)).toBeTruthy();
@@ -256,7 +262,6 @@ describe("Despacho en planta", () => {
     expect(screen.getByText(/IA: 148 varillas · confianza 60 %/)).toBeTruthy();
     expect(vi.mocked(servicio.contarVarillas)).toHaveBeenCalledWith(1, expect.any(File));
     // 348 ≠ 352: la diferencia pide justificación
-    completarTrazabilidad();
     expect(botonDespachar().disabled).toBe(true);
   });
 
@@ -286,7 +291,6 @@ describe("Despacho en planta", () => {
     const archivo = new File([new Uint8Array(10)], "lote.jpg");
     await act(async () => fireEvent.change(screen.getByTestId("foto-lote"), { target: { files: [archivo] } }));
     await waitFor(() => expect(screen.getByText(/IA: 352 varillas/)).toBeTruthy());
-    completarTrazabilidad();
 
     await act(async () => {
       fireEvent.click(botonDespachar());
@@ -296,16 +300,11 @@ describe("Despacho en planta", () => {
     expect(servicio.confirmarDespacho).toHaveBeenCalledOnce();
     const [id, datos, fotos] = vi.mocked(servicio.confirmarDespacho).mock.calls[0];
     expect(id).toBe(1);
-    expect(datos).toMatchObject({
-      fabricado_por: "Carlos Pozo",
-      despachado_por: "Jorge Vela",
-      destino: "San Pablo",
-      justificacion: null,
-    });
+    expect(datos).toEqual(expect.objectContaining({ destino: "San Pablo", justificacion: null }));
+    expect(datos).not.toHaveProperty("fabricado_por");
     expect(datos.items).toEqual([
       { material_id: 10, cantidad_despachada: 352, conteo_ia: 352 },
       { material_id: 11, cantidad_despachada: 374, conteo_ia: null },
-      { material_id: 12, cantidad_despachada: 1, conteo_ia: null },
     ]);
     expect(datos.fotos).toEqual([{ material_id: 10, conteo_ia: 352 }]);
     expect(fotos).toEqual([archivo]);
@@ -315,7 +314,6 @@ describe("Despacho en planta", () => {
   it("muestra el error del servidor y permite reintentar", async () => {
     vi.mocked(servicio.confirmarDespacho).mockRejectedValue(errorApi(409, "La propuesta ya está despachada."));
     await abrirDespacho();
-    completarTrazabilidad();
     await act(async () => fireEvent.click(botonDespachar()));
     expect(screen.getByRole("alert").textContent).toContain("ya está despachada");
     expect(botonDespachar().disabled).toBe(false);
@@ -344,6 +342,12 @@ async function abrirRecepcion() {
 const fila = (codigo: string) => screen.getByTestId(`fila-${codigo}`);
 const botonRecibir = () => screen.getByText("Generar reporte de recepción") as HTMLButtonElement;
 
+function subirGuia() {
+  const guia = new File([new Uint8Array(10)], "guia-firmada.jpg", { type: "image/jpeg" });
+  fireEvent.change(screen.getByTestId("foto-guia"), { target: { files: [guia] } });
+  return guia;
+}
+
 describe("Recepción en terreno", () => {
   it("espera lo despachado, no lo cotizado, y cuenta revisados y diferencias", async () => {
     await abrirRecepcion();
@@ -364,7 +368,7 @@ describe("Recepción en terreno", () => {
     );
     montar(<RecepcionPage />, "/validacion/recepcion/1", ["/validacion/recepcion/:cotizacionId"]);
     await screen.findByText("Checklist de materiales");
-    expect(screen.getAllByText("1.043").length).toBe(2);
+    expect(screen.getByText("1.515")).toBeTruthy();
     expect(within(fila("VAR1350")).getByText("1.043")).toBeTruthy();
     expect(screen.queryByText("1043")).toBeNull();
   });
@@ -372,6 +376,8 @@ describe("Recepción en terreno", () => {
   it("una diferencia exige la cantidad recibida y la observación", async () => {
     await abrirRecepcion();
     fireEvent.change(screen.getByPlaceholderText(/Instalador u operario/), { target: { value: "Ing. Pérez" } });
+    expect(botonRecibir().title).toBe("Sube la foto de la guía de remisión firmada.");
+    subirGuia();
     expect(botonRecibir().disabled).toBe(false);
 
     fireEvent.click(within(fila("VAR1650")).getByText("Diferencia"));
@@ -397,6 +403,7 @@ describe("Recepción en terreno", () => {
     fireEvent.click(within(fila("VAR1650")).getByText("Diferencia"));
     fireEvent.change(screen.getByLabelText("Recibidas VAR1650"), { target: { value: "342" } });
     fireEvent.change(screen.getByLabelText("Observación VAR1650"), { target: { value: "8 dobladas" } });
+    const guia = subirGuia();
 
     await act(async () => {
       fireEvent.click(botonRecibir());
@@ -404,7 +411,7 @@ describe("Recepción en terreno", () => {
     });
 
     expect(servicio.confirmarRecepcion).toHaveBeenCalledOnce();
-    const [, datos, fotos] = vi.mocked(servicio.confirmarRecepcion).mock.calls[0];
+    const [, datos, fotos, guiaEnviada] = vi.mocked(servicio.confirmarRecepcion).mock.calls[0];
     expect(datos).toEqual({
       recibido_por: "Ing. Pérez",
       observaciones: null,
@@ -414,7 +421,9 @@ describe("Recepción en terreno", () => {
         { material_id: 12, estado: "pendiente", cantidad_recibida: null, observacion: null },
       ],
     });
+    expect(datos.items.map((i) => i.material_id)).not.toContain(13);
     expect(fotos).toEqual([]);
+    expect(guiaEnviada).toBe(guia);
     expect(await screen.findByText("SEGUIMIENTO")).toBeTruthy();
   });
 

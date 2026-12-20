@@ -6,7 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.cotizacion import CondicionesProforma
 from app.schemas.equipo import MAX_INVERSORES, AnalisisInversoresLeer
@@ -76,9 +76,9 @@ class LayoutGenerar(BaseModel):
     )
     pasillo_inversores_m: float = Field(
         default=PASILLO_INVERSORES_DEFECTO_M,
-        ge=0,
+        ge=1,
         le=20,
-        description="Ancho del pasillo de inversores, en metros",
+        description="Ancho del pasillo de inversores, en metros. Al menos 1 m y no menos que el pasillo entre columnas.",
     )
     tolerancia_proporcion: float = Field(
         default=TOLERANCIA_DEFECTO,
@@ -110,6 +110,15 @@ class LayoutGenerar(BaseModel):
             "paneles ubica (la que usa la pantalla desde el 6 de diciembre)."
         ),
     )
+
+    @model_validator(mode="after")
+    def validar_pasillo_inversores(self) -> "LayoutGenerar":
+        # Si no es más ancho que el pasillo normal, no es pasillo de inversores
+        if self.pasillo_inversores_cada and self.pasillo_inversores_m < self.pasillo_este_oeste_m:
+            raise ValueError(
+                "El pasillo de inversores no puede ser más angosto que el pasillo entre columnas."
+            )
+        return self
 
     @field_validator("paneles_largo")
     @classmethod

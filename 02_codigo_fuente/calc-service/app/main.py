@@ -6,7 +6,7 @@ from app.routers import cotizacion, health
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="Servicio de cálculo de materiales y generación de cotizaciones — HEXtructure S.A.S.",
+    description="Servicio de cálculo de materiales y generación de cotizaciones — HEXtructure Solar S.A.S.",
     docs_url="/docs",
     redoc_url="/redoc",
 )

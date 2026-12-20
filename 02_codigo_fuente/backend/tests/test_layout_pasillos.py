@@ -77,13 +77,24 @@ def test_sin_pasillo_de_inversores_todas_las_franjas_van_al_pasillo_normal():
     assert set(_huecos(_columnas(r))) == {1.0}
 
 
-def test_con_caminos_internos_avisa_que_no_agrega_el_pasillo_de_inversores():
+def test_con_un_camino_interno_a_lo_largo_de_las_columnas_avisa_que_no_agrega_el_pasillo_de_inversores():
     camino = rectangulo(4, 60, x=50)
     r = generar_layout(
         rectangulo(120, 60), [camino], PANEL_PLANO,
         ParametrosLayout(paneles_ancho=24, pasillo_inversores_cada=2), orientacion_norte=0, caminos_guia=[True],
     )
     assert any("no se agrega el pasillo de inversores" in a for a in r.advertencias)
+
+
+def test_un_camino_interno_atravesado_no_ancla_columnas_y_el_pasillo_de_inversores_si_se_pone():
+    """Revisión de Esteban del #202: terreno de 120 × 60 y camino de 120 × 4 en y = 28."""
+    camino = rectangulo(120, 4, y=28)
+    r = generar_layout(
+        rectangulo(120, 60), [camino], PANEL_PLANO,
+        ParametrosLayout(paneles_ancho=10, pasillo_inversores_cada=2), orientacion_norte=0, caminos_guia=[True],
+    )
+    assert _huecos(_columnas(r))[:4] == [1.0, 3.0, 1.0, 3.0]
+    assert not any("no se agrega el pasillo de inversores" in a for a in r.advertencias)
 
 
 def test_la_api_guarda_y_devuelve_el_pasillo_de_inversores(api, proyecto):  # noqa: F811
@@ -98,6 +109,12 @@ def test_la_api_guarda_y_devuelve_el_pasillo_de_inversores(api, proyecto):  # no
 
 def test_la_api_rechaza_un_pasillo_de_inversores_fuera_de_rango(api, proyecto):  # noqa: F811
     pid, h = proyecto
-    for malo in ({"pasillo_inversores_cada": 0}, {"pasillo_inversores_m": 25}):
+    for malo in (
+        {"pasillo_inversores_cada": 0},
+        {"pasillo_inversores_m": 25},
+        # Revisión de Esteban del #202: ni 0 m ni más angosto que el pasillo normal
+        {"pasillo_inversores_cada": 2, "pasillo_inversores_m": 0},
+        {"pasillo_inversores_cada": 2, "pasillo_inversores_m": 1.5, "pasillo_este_oeste_m": 2},
+    ):
         r = api.post(f"/api/proyectos/{pid}/layout", headers=h, json={**PARAMETROS, **malo})
         assert r.status_code == 422, malo
