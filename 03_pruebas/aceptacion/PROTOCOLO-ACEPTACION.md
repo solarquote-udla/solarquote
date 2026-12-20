@@ -110,9 +110,13 @@ observación.
 | CA-03 | RF-04, RF-05 | Santiago carga un boceto real en PDF o imagen, revisa los bloques y los confirma | Los bloques confirmados coinciden con los de su proforma; el diagrama aparece en ≤ 30 s (M2) |
 | CA-04 | RF-04 | Santiago carga un plano DXF (si HEXtructure tiene uno) | Los bloques coinciden sin correcciones |
 | CA-05 | RF-06, RF-07 | Con el resultado de CA-02 o CA-03, Santiago revisa la cotización, ajusta cantidades o precios si hace falta, descarga la proforma en PDF y en Excel y la envía por correo y por WhatsApp | Los diez materiales coinciden con su proforma manual; la proforma sale en PDF y Excel y se envía por correo y por WhatsApp; Santiago acepta el formato para enviarla a un cliente |
-| CA-06 | RF-08 a RF-10, RF-12, RF-13 | Santiago actualiza un precio, registra un cliente, busca la cotización en el historial y revisa el tablero | El precio nuevo se usa en la siguiente cotización y no cambia las anteriores; el tablero refleja las cotizaciones de la sesión |
+| CA-06 | RF-08 a RF-10, RF-12, RF-13 | Santiago actualiza un precio, registra un cliente, busca la cotización en Consultas > Cotizaciones y revisa el tablero | El precio nuevo se usa en la siguiente cotización y no cambia las anteriores; el tablero refleja las cotizaciones de la sesión |
 | CA-07 | RF-14 | El encargado de empaque y calidad registra el despacho del lote de CA-05 con la foto de un atado real | El despacho es solo de varillas y queda a nombre del encargado conectado; el número que sugiere la IA se puede corregir; si difiere de lo cotizado, el sistema pide justificación; avisa si la foto se repite |
 | CA-08 | RF-15, RF-16 | El encargado registra la recepción con la foto de la guía de remisión firmada por el comprador y Santiago marca la instalación | La recepción queda con la foto de la guía y cada material como OK, diferencia o pendiente, con su reporte en PDF; la línea de tiempo muestra cotizada, despachada, recibida e instalada con fechas y responsables |
+
+Si el día de la sesión el envío por correo todavía no funciona en el
+ambiente, en CA-05 se prueba solo el envío por WhatsApp y el correo queda
+como pendiente en el acta.
 
 Al final de la sesión HEXtructure firma el acta con una de tres
 decisiones: acepta, acepta con observaciones o no acepta. Lo que quede
