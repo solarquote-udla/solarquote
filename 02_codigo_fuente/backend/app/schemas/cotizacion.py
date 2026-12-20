@@ -76,9 +76,10 @@ class ResultadoCalculoCotizacion(BaseModel):
 
 
 # Máximos de las condiciones (revisión del 9 de diciembre: se aceptaba un
-# plazo de 450 días). Iguales en el frontend (utils/condiciones.ts).
+# plazo de 450 días). Iguales en el frontend (utils/condiciones.ts). La
+# validez la fijó Santi el 15 de diciembre: 15 días lo normal, 30 como máximo.
 PLAZO_MAXIMO_DIAS = 365
-VALIDEZ_MAXIMA_DIAS = 180
+VALIDEZ_MAXIMA_DIAS = 30
 GARANTIA_MAXIMA_ANIOS = 25
 
 
@@ -182,6 +183,31 @@ class MaterialCotizadoCantidadEditar(BaseModel):
     """
 
     cantidad: int = Field(gt=0, le=MAXIMO_CANTIDAD_MATERIAL)
+
+
+# Tope del precio unitario escrito a mano: atrapa un dígito de más antes de
+# que llegue a la base (precio_unitario es Numeric(10,2)). Ningún material
+# de una estructura cuesta tanto por unidad.
+PRECIO_UNITARIO_MAXIMO = Decimal("10000")
+
+
+class MaterialCotizadoPrecioEditar(BaseModel):
+    """
+    Cambia el precio unitario de una línea ya puesta, para esta cotización
+    nada más (revisión con Santi del 15 de diciembre: los precios del
+    catálogo son la base y en cada proforma se ajustan). El catálogo no se
+    toca. La logística no pasa por aquí: su monto se cambia en las
+    condiciones.
+    """
+
+    precio_unitario: Decimal = Field(gt=0, le=PRECIO_UNITARIO_MAXIMO)
+
+    @field_validator("precio_unitario")
+    @classmethod
+    def validar_centavos(cls, valor: Decimal) -> Decimal:
+        if valor != valor.quantize(Decimal("0.01")):
+            raise ValueError("El precio va con dos decimales como máximo.")
+        return valor
 
 
 class CotizacionCrear(BaseModel):
@@ -323,6 +349,25 @@ class CotizacionDetalleLeer(BaseModel):
 
     items: list[ItemCotizacionLeer]
     materiales: list[MaterialCotizadoLeer]
+
+
+class EnvioCorreoProforma(BaseModel):
+    """Los dos campos son opcionales: sin ellos va al correo del cliente con el texto de siempre."""
+
+    destinatario: EmailStr | None = None
+    mensaje: str | None = Field(default=None, max_length=5000)
+
+
+class EnlaceWhatsappLeer(BaseModel):
+    """Lo que la pantalla necesita para abrir WhatsApp con el mensaje listo."""
+
+    enlace: str
+    vence: datetime
+    mensaje: str
+    # Solo dígitos, con el código de país; null si no se reconoce el país.
+    telefono: str | None
+    whatsapp_url: str
+    cotizacion: CotizacionDetalleLeer
 
 
 class CotizacionesPaginaLeer(BaseModel):

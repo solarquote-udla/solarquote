@@ -9,6 +9,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.models.cliente import Cliente
+from app.models.cotizacion import Cotizacion
 from app.models.proyecto import Proyecto
 from app.schemas.cliente import ClienteActualizar, ClienteCrear
 from app.services.validaciones_identificacion import validar_identificacion
@@ -22,6 +23,38 @@ class IdentificacionDuplicada(ValueError):
         super().__init__(
             f"Ya existe un cliente con la identificación {identificacion}: {cliente_existente.nombre}"
         )
+
+
+class ClienteConTrabajo(ValueError):
+    """El cliente tiene proyectos o cotizaciones: se mantiene para el historial."""
+
+    def __init__(self, cliente: Cliente, proyectos: int, cotizaciones: int) -> None:
+        partes = [
+            _contar(proyectos, "proyecto", "proyectos"),
+            _contar(cotizaciones, "cotización", "cotizaciones"),
+        ]
+        detalle = " y ".join(parte for parte in partes if parte)
+        super().__init__(
+            f"No se puede dar de baja a {cliente.nombre}: tiene {detalle}. "
+            "Se queda en la lista para no perder su historial."
+        )
+
+
+def _contar(cantidad: int, singular: str, plural: str) -> str:
+    if cantidad == 0:
+        return ""
+    return f"1 {singular}" if cantidad == 1 else f"{cantidad} {plural}"
+
+
+def _total_cotizaciones(db: Session, cliente_id: int) -> int:
+    """Las del cliente directo y las de sus proyectos (una cotización puede venir solo por el proyecto)."""
+    return (
+        db.query(func.count(Cotizacion.id))
+        .outerjoin(Proyecto, Cotizacion.proyecto_id == Proyecto.id)
+        .filter(or_(Cotizacion.cliente_id == cliente_id, Proyecto.cliente_id == cliente_id))
+        .scalar()
+        or 0
+    )
 
 
 def _total_proyectos(db: Session, cliente_id: int) -> int:
@@ -124,10 +157,18 @@ def actualizar_cliente(
 
 
 def dar_de_baja(db: Session, cliente_id: int) -> Cliente | None:
-    """Baja lógica. Idempotente: dar de baja a uno ya inactivo no es error."""
+    """
+    Baja lógica. Idempotente: dar de baja a uno ya inactivo no es error.
+    Solo para clientes sin proyectos ni cotizaciones: los que tienen
+    trabajo se quedan por el historial (revisión de Anita del 16/12).
+    """
     cliente = db.get(Cliente, cliente_id)
     if cliente is None:
         return None
+    if cliente.activo:
+        proyectos, cotizaciones = _total_proyectos(db, cliente_id), _total_cotizaciones(db, cliente_id)
+        if proyectos or cotizaciones:
+            raise ClienteConTrabajo(cliente, proyectos, cotizaciones)
     cliente.activo = False
     db.commit()
     db.refresh(cliente)
