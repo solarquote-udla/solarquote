@@ -7,21 +7,24 @@ Endpoints de cotización.
   GET  /api/cotizaciones/{id}     → detalle completo de una cotización (RF-10)
   PATCH /api/cotizaciones/{id}/materiales/{material_id}/precio
                                    → precio unitario de una línea, solo en esta cotización
+  POST /api/cotizaciones/{id}/enviar-correo → proforma en PDF al correo del cliente
+  POST /api/cotizaciones/{id}/enlace-whatsapp → enlace de descarga y mensaje para WhatsApp
 
 Crear exige poder cotizar (lo mismo que generar un layout o cargar un
 boceto); el historial exige el permiso del menú CÁLCULO > Historial, o
 GENERAR_LAYOUT (quien genera layouts retoma sus propios proyectos desde
 ahí), la misma regla que la ruta /historial del frontend. Los documentos
 de la proforma (RF-07) se descargan con el mismo permiso que el detalle:
-es la misma información, solo que en Word o Excel.
+es la misma información, solo que en Word, Excel o PDF.
 """
 
 from datetime import date
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import requiere_permiso
 from app.core.permisos import Permiso
@@ -34,6 +37,8 @@ from app.schemas.cotizacion import (
     CotizacionesPaginaLeer,
     CotizacionLeer,
     CotizacionResumenLeer,
+    EnlaceWhatsappLeer,
+    EnvioCorreoProforma,
     ItemCotizacionLeer,
     MaterialCotizadoAgregar,
     MaterialCotizadoCantidadEditar,
@@ -43,8 +48,9 @@ from app.schemas.cotizacion import (
     TramoPagoLeer,
 )
 from app.services import cotizacion as servicio
-from app.services import documentos
+from app.services import documentos, documentos_pdf, enlace_proforma, envio_proforma
 from app.services.calc_service import CalcServiceError
+from app.services.correo import CorreoNoConfigurado, CorreoNoEnviado
 from app.services.cotizacion import (
     CotizacionNoEditable,
     CotizacionNoEncontrada,
@@ -67,6 +73,7 @@ puede_ver_historial = requiere_permiso(Permiso.HISTORIAL, Permiso.GENERAR_LAYOUT
 TIPOS_MEDIO_PROFORMA = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "pdf": "application/pdf",
 }
 
 router = APIRouter(prefix="/api/cotizaciones", tags=["Cotización"])
@@ -221,6 +228,13 @@ def proforma_excel(cotizacion_id: int, db: Session = Depends(get_db)) -> Respons
     return _respuesta_proforma(cotizacion, "xlsx", documentos.generar_excel(cotizacion))
 
 
+@router.get("/{cotizacion_id}/proforma.pdf", dependencies=[Depends(puede_ver_historial)])
+def proforma_pdf(cotizacion_id: int, db: Session = Depends(get_db)) -> Response:
+    """Proforma en PDF: la misma hoja del Word, la que se envía al cliente por correo o WhatsApp."""
+    cotizacion = _obtener_o_404(db, cotizacion_id)
+    return _respuesta_proforma(cotizacion, "pdf", documentos_pdf.generar_pdf(cotizacion))
+
+
 # Edición mientras no se haya enviado
 
 
@@ -363,3 +377,52 @@ def marcar_enviada(cotizacion_id: int, db: Session = Depends(get_db)) -> Cotizac
     except CotizacionNoEncontrada as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     return _detalle(cotizacion)
+
+
+@router.post(
+    "/{cotizacion_id}/enviar-correo", response_model=CotizacionDetalleLeer, dependencies=[Depends(puede_ver_historial)]
+)
+def enviar_correo(
+    cotizacion_id: int, datos: EnvioCorreoProforma | None = None, db: Session = Depends(get_db)
+) -> CotizacionDetalleLeer:
+    """
+    Envía la proforma en PDF al correo del cliente y la marca como enviada.
+    Sirve también para reenviarla desde el historial. 404 si no existe,
+    422 si no hay a qué correo enviarla, 503 si el correo no está
+    configurado en el servidor, 502 si el servicio de correo falla.
+    """
+    datos = datos or EnvioCorreoProforma()
+    try:
+        cotizacion = envio_proforma.enviar_por_correo(
+            db, cotizacion_id, destinatario=datos.destinatario, mensaje=datos.mensaje
+        )
+    except CotizacionNoEncontrada as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except envio_proforma.ClienteSinCorreo as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from error
+    except CorreoNoConfigurado as error:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)) from error
+    except CorreoNoEnviado as error:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(error)) from error
+    return _detalle(cotizacion)
+
+
+@router.post(
+    "/{cotizacion_id}/enlace-whatsapp", response_model=EnlaceWhatsappLeer, dependencies=[Depends(puede_ver_historial)]
+)
+def enlace_whatsapp(cotizacion_id: int, request: Request, db: Session = Depends(get_db)) -> EnlaceWhatsappLeer:
+    """
+    Enlace privado de descarga del PDF, el mensaje para el cliente y el
+    enlace de wa.me con ese mensaje. Marca la cotización como enviada.
+    Sirve también para reenviarla desde el historial. 404 si no existe,
+    409 si la proforma ya venció.
+    """
+    try:
+        envio = enlace_proforma.preparar_envio_whatsapp(
+            db, cotizacion_id, settings.BACKEND_URL_PUBLICA or str(request.base_url)
+        )
+    except CotizacionNoEncontrada as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except enlace_proforma.ProformaVencida as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    return EnlaceWhatsappLeer(**{**envio, "cotizacion": _detalle(envio["cotizacion"])})

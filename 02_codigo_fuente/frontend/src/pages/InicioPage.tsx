@@ -1,8 +1,7 @@
 /**
- * Dashboard (revisión del 16 de noviembre, Lenin): accesos grandes
- * según el perfil, los proyectos recientes por nombre para retomarlos y
- * los indicadores (RF-13). Se quitan "Estado del sistema" y "Próximos
- * módulos".
+ * Dashboard: hasta dos acciones según el perfil, la tira de indicadores
+ * (RF-13) y los proyectos recientes en tabla para retomarlos. El resto de
+ * opciones está en el menú lateral.
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -17,51 +16,21 @@ import { rutaConfirmacionBoceto } from "@/utils/bocetos";
 import { fechaHora } from "@/utils/fechas";
 import { etiquetaRetomar, pasoParaRetomar } from "@/utils/proyectos";
 
-interface Acceso {
+interface Accion {
   ruta: string;
   titulo: string;
-  descripcion: string;
   permisos: Permiso[];
 }
 
-const ACCESOS: Acceso[] = [
-  {
-    ruta: "/generar",
-    titulo: "Nuevo proyecto",
-    descripcion: "Terreno, panel, inversores y layout paso a paso",
-    permisos: [Permiso.GENERAR_LAYOUT],
-  },
-  {
-    ruta: "/bocetos",
-    titulo: "Cargar boceto",
-    descripcion: "Cotizar desde el plano del cliente",
-    permisos: [Permiso.CARGAR_BOCETO],
-  },
-  {
-    ruta: "/historial",
-    titulo: "Historial",
-    descripcion: "Proyectos en curso y cotizaciones emitidas",
-    permisos: [Permiso.HISTORIAL, Permiso.GENERAR_LAYOUT],
-  },
-  {
-    ruta: "/clientes",
-    titulo: "Clientes",
-    descripcion: "Registrar y consultar clientes",
-    permisos: [Permiso.CLIENTES],
-  },
-  {
-    ruta: "/validacion/despacho",
-    titulo: "Despacho en planta",
-    descripcion: "Registrar lo que sale, con foto y conteo",
-    permisos: [Permiso.DESPACHO],
-  },
-  {
-    ruta: "/validacion/recepcion",
-    titulo: "Recepción en terreno",
-    descripcion: "Checklist de lo que llegó a obra",
-    permisos: [Permiso.RECEPCION],
-  },
+/** Las dos primeras que el perfil permita: el gerente ve las de cálculo y producción las de validación. */
+const ACCIONES: Accion[] = [
+  { ruta: "/generar", titulo: "Nuevo proyecto", permisos: [Permiso.GENERAR_LAYOUT] },
+  { ruta: "/bocetos", titulo: "Cargar boceto", permisos: [Permiso.CARGAR_BOCETO] },
+  { ruta: "/validacion/despacho", titulo: "Despacho en planta", permisos: [Permiso.DESPACHO] },
+  { ruta: "/validacion/recepcion", titulo: "Recepción en terreno", permisos: [Permiso.RECEPCION] },
 ];
+
+const MAX_ACCIONES = 2;
 
 const RECIENTES = 6;
 
@@ -100,93 +69,106 @@ function ProyectosRecientes() {
     return puedeEditar ? { ruta: rutaPaso(p.id, paso), accion: etiquetaRetomar(p, paso) } : null;
   }
 
+  const celda = "px-3 py-1.5";
+
   return (
-    <section className="mt-8 rounded-xl border border-acero-200 bg-superficie p-5" aria-label="Proyectos recientes">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-acero-700">Proyectos recientes</h2>
+    <section className="mt-5" aria-label="Proyectos recientes">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-sm font-semibold text-acero-800">Proyectos recientes</h2>
         <Link to="/historial" className="text-xs font-medium text-solar-700 hover:underline">
           Ver todos
         </Link>
       </div>
       {error ? (
-        <p className="mt-3 text-sm text-red-600">No se pudieron cargar los proyectos.</p>
+        <p className="mt-2 text-sm text-red-600">No se pudieron cargar los proyectos.</p>
       ) : proyectos === null ? (
-        <p className="mt-3 text-sm text-acero-500">Cargando proyectos…</p>
+        <p className="mt-2 text-sm text-acero-500">Cargando proyectos…</p>
       ) : proyectos.length === 0 ? (
-        <p className="mt-3 text-sm text-acero-500">Todavía no hay proyectos. Empieza con Nuevo proyecto.</p>
+        <p className="mt-2 text-sm text-acero-500">Todavía no hay proyectos. Empieza con Nuevo proyecto.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-acero-100">
-          {proyectos.map((p) => {
-            const ir = destino(p);
-            return (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                <div className="min-w-0">
-                  {ir ? (
-                    <Link to={ir.ruta} className="font-medium text-acero-900 hover:text-solar-700 hover:underline">
-                      {p.nombre}
-                    </Link>
-                  ) : (
-                    <span className="font-medium text-acero-900">{p.nombre}</span>
-                  )}
-                  <p className="text-xs text-acero-500">
-                    {p.cliente.nombre} · {fechaHora(p.updated_at)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <EstadoProyectoBadge estado={p.estado} />
-                  {ir && (
-                    <Link to={ir.ruta} className="text-xs font-medium text-solar-700 hover:underline">
-                      {ir.accion}
-                    </Link>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="mt-2 overflow-x-auto rounded-md border border-acero-200 bg-superficie">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-acero-200 text-xs text-acero-500">
+              <tr>
+                <th className={`${celda} font-medium`}>Proforma</th>
+                <th className={`${celda} font-medium`}>Proyecto</th>
+                <th className={`${celda} font-medium`}>Cliente</th>
+                <th className={`${celda} font-medium`}>Ubicación</th>
+                <th className={`${celda} font-medium`}>Estado</th>
+                <th className={`${celda} font-medium`}>Actualizado</th>
+                <th className={celda}>
+                  <span className="sr-only">Acción</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-acero-100">
+              {proyectos.map((p) => {
+                const ir = destino(p);
+                return (
+                  <tr key={p.id} className="hover:bg-acero-100/50">
+                    <td className={`${celda} whitespace-nowrap font-mono text-xs text-acero-600`}>{p.numero_proforma ?? ""}</td>
+                    <td className={`${celda} font-medium text-acero-900`}>
+                      {ir ? (
+                        <Link to={ir.ruta} className="hover:text-solar-700 hover:underline">
+                          {p.nombre}
+                        </Link>
+                      ) : (
+                        <span>{p.nombre}</span>
+                      )}
+                    </td>
+                    <td className={`${celda} text-acero-700`}>{p.cliente.nombre}</td>
+                    <td className={`${celda} text-acero-600`}>{p.ubicacion ?? ""}</td>
+                    <td className={`${celda} whitespace-nowrap`}>
+                      <EstadoProyectoBadge estado={p.estado} />
+                    </td>
+                    <td className={`${celda} whitespace-nowrap text-acero-600`}>{fechaHora(p.updated_at)}</td>
+                    <td className={`${celda} whitespace-nowrap text-right`}>
+                      {ir && (
+                        <Link to={ir.ruta} className="text-xs font-medium text-solar-700 hover:underline">
+                          {ir.accion}
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
 }
 
 export function InicioPage() {
-  const { usuario, tienePermiso } = useAuth();
-  const accesos = ACCESOS.filter((a) => tienePermiso(...a.permisos));
+  const { tienePermiso } = useAuth();
+  const acciones = ACCIONES.filter((a) => tienePermiso(...a.permisos)).slice(0, MAX_ACCIONES);
   const veProyectos = tienePermiso(Permiso.GENERAR_LAYOUT, Permiso.CARGAR_BOCETO, Permiso.HISTORIAL);
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <h1 className="text-2xl font-bold text-acero-900">Hola, {usuario?.nombre.split(" ")[0]}</h1>
-      <p className="mt-1 text-sm text-acero-500">Sistema de gestión y cotización de estructuras fotovoltaicas</p>
-
-      {accesos.length > 0 && (
-        <nav aria-label="Accesos rápidos" className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {accesos.map((a) => {
-            // La acción principal del dashboard: siempre resaltada, no solo al pasar el mouse.
-            const principal = a.ruta === "/generar";
-            return (
+    <div className="w-full">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-acero-200 pb-3">
+        <h1 className="text-lg font-semibold text-acero-900">Dashboard</h1>
+        {acciones.length > 0 && (
+          <nav aria-label="Acciones" className="flex gap-2">
+            {acciones.map((a, i) => (
               <Link
                 key={a.ruta}
                 to={a.ruta}
                 className={
-                  principal
-                    ? "group rounded-xl border border-solar-500 bg-solar-500 p-5 shadow-sm transition hover:bg-solar-600 hover:border-solar-600"
-                    : "group rounded-xl border border-acero-200 bg-superficie p-5 transition hover:border-solar-400 hover:shadow-md"
+                  i === 0
+                    ? "rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600"
+                    : "rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 transition hover:bg-acero-100"
                 }
               >
-                <p className={principal ? "text-base font-semibold text-acero-50" : "text-base font-semibold text-acero-900 group-hover:text-solar-700"}>
-                  {a.titulo}
-                </p>
-                <p className={principal ? "mt-1 text-sm text-acero-50" : "mt-1 text-sm text-acero-500"}>{a.descripcion}</p>
+                {a.titulo}
               </Link>
-            );
-          })}
-        </nav>
-      )}
+            ))}
+          </nav>
+        )}
+      </div>
 
-      {veProyectos && <ProyectosRecientes />}
-
-      <TableroIndicadores />
+      <TableroIndicadores>{veProyectos && <ProyectosRecientes />}</TableroIndicadores>
     </div>
   );
 }

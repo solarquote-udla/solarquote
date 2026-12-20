@@ -351,6 +351,25 @@ class CotizacionDetalleLeer(BaseModel):
     materiales: list[MaterialCotizadoLeer]
 
 
+class EnvioCorreoProforma(BaseModel):
+    """Los dos campos son opcionales: sin ellos va al correo del cliente con el texto de siempre."""
+
+    destinatario: EmailStr | None = None
+    mensaje: str | None = Field(default=None, max_length=5000)
+
+
+class EnlaceWhatsappLeer(BaseModel):
+    """Lo que la pantalla necesita para abrir WhatsApp con el mensaje listo."""
+
+    enlace: str
+    vence: datetime
+    mensaje: str
+    # Solo dígitos, con el código de país; null si no se reconoce el país.
+    telefono: str | None
+    whatsapp_url: str
+    cotizacion: CotizacionDetalleLeer
+
+
 class CotizacionesPaginaLeer(BaseModel):
     resultados: list[CotizacionResumenLeer]
     total: int
