@@ -19,6 +19,10 @@
  *
  * 13 de diciembre: A se llena solo con 3 × L y queda bloqueado, como el
  * panel del catálogo en el Paso 2. Con "Ingresar a mano" se escribe otro.
+ *
+ * 17 de diciembre (Santi): los pasillos parten en 1 m, y donde van los
+ * inversores el pasillo entre columnas es más ancho (3 m), cada tantas
+ * columnas según el proyecto. Por defecto no hay ninguno.
  */
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -57,10 +61,13 @@ const PARAMETROS_DEFECTO = {
   L: "4",
   A: "",
   // Pasillo entre columnas de bloques (separación este-oeste) y entre
-  // bloques de una misma columna (norte-sur), en metros. 1,5 m como en las
-  // proformas de HEXtructure (revisión del 9 de diciembre).
-  pasilloColumnas: "1,5",
-  pasilloDentro: "1,5",
+  // bloques de una misma columna (norte-sur), en metros. 1 m, lo normal
+  // según Santi (17 de diciembre).
+  pasilloColumnas: "1",
+  pasilloDentro: "1",
+  // Pasillo de inversores: cada cuántas columnas ("" = ninguno) y su ancho
+  inversoresCada: "",
+  pasilloInversores: "3",
   kwp: "",
 };
 type Parametros = typeof PARAMETROS_DEFECTO;
@@ -70,6 +77,8 @@ const L_MAXIMO = 40;
 const A_MAXIMO = 500;
 /** Igual que el límite de los pasillos en schemas/layout.py. */
 const PASILLO_MAXIMO = 20;
+/** Igual que el máximo de pasillo_inversores_cada en schemas/layout.py. */
+const INVERSORES_CADA_MAXIMO = 50;
 
 /**
  * Parámetros del formulario. La capacidad deseada parte de la potencia
@@ -85,6 +94,8 @@ function desdeLayout(l: Layout | null, objetivoKwp: number | null = null): Param
     A: l.parametros.paneles_ancho == null ? "" : String(l.parametros.paneles_ancho),
     pasilloColumnas: String(l.parametros.pasillo_este_oeste_m),
     pasilloDentro: String(l.parametros.pasillo_norte_sur_m),
+    inversoresCada: l.parametros.pasillo_inversores_cada == null ? "" : String(l.parametros.pasillo_inversores_cada),
+    pasilloInversores: String(l.parametros.pasillo_inversores_m ?? 3),
     kwp: usarObjetivo
       ? objetivo
       : l.parametros.capacidad_deseada_kwp == null
@@ -107,6 +118,8 @@ function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } 
   const ancho = aNumero(p.A);
   const pasilloColumnas = aNumero(p.pasilloColumnas);
   const pasilloDentro = aNumero(p.pasilloDentro);
+  const inversoresCada = aNumero(p.inversoresCada);
+  const pasilloInversores = aNumero(p.pasilloInversores);
   const kwp = aNumero(p.kwp);
 
   if (largo === null || !Number.isInteger(largo) || largo < 2 || largo > L_MAXIMO || largo % 2)
@@ -120,6 +133,16 @@ function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } 
     if (valor === null || Number.isNaN(valor) || valor < 0 || valor > PASILLO_MAXIMO)
       return { error: `Revisa ${nombre}: debe ser un número entre 0 y ${PASILLO_MAXIMO} m.` };
   }
+  if (inversoresCada !== null) {
+    if (!Number.isInteger(inversoresCada) || inversoresCada < 1 || inversoresCada > INVERSORES_CADA_MAXIMO)
+      return { error: `Revisa cada cuántas columnas va el pasillo de inversores: un número entero entre 1 y ${INVERSORES_CADA_MAXIMO}, o vacío si no hay.` };
+    // Al menos 1 m y no más angosto que el pasillo normal (revisión de Esteban del #202)
+    const minimo = Math.max(1, pasilloColumnas ?? 1);
+    if (pasilloInversores === null || Number.isNaN(pasilloInversores) || pasilloInversores < minimo || pasilloInversores > PASILLO_MAXIMO)
+      return {
+        error: `Revisa el ancho del pasillo de inversores: entre ${numero(minimo)} y ${PASILLO_MAXIMO} m (no puede ser más angosto que el pasillo entre columnas).`,
+      };
+  }
   if (kwp !== null && Number.isNaN(kwp)) return { error: "Revisa la capacidad deseada: debe ser un número en kWp." };
   return {
     datos: {
@@ -127,6 +150,9 @@ function aPeticion(p: Parametros): { datos: LayoutGenerar } | { error: string } 
       paneles_ancho: ancho,
       pasillo_este_oeste_m: pasilloColumnas as number,
       pasillo_norte_sur_m: pasilloDentro as number,
+      pasillo_inversores_cada: inversoresCada,
+      // Sin pasillo de inversores el ancho no importa: se manda el de siempre
+      pasillo_inversores_m: inversoresCada !== null ? (pasilloInversores as number) : 3,
       capacidad_deseada_kwp: kwp,
       // Siempre bloques completos, nunca cortos (revisión del 9 de diciembre): A mínimo = A
       paneles_ancho_minimo: ancho ?? aCompacto(largo),
@@ -211,13 +237,21 @@ function TarjetaInversores({ layout }: { layout: Layout }) {
 function CamposPasillos({
   columnas,
   dentro,
+  inversoresCada,
+  inversoresAncho,
   onColumnas,
   onDentro,
+  onInversoresCada,
+  onInversoresAncho,
 }: {
   columnas: string;
   dentro: string;
+  inversoresCada: string;
+  inversoresAncho: string;
   onColumnas: (valor: string) => void;
   onDentro: (valor: string) => void;
+  onInversoresCada: (valor: string) => void;
+  onInversoresAncho: (valor: string) => void;
 }) {
   return (
     <fieldset className="rounded-lg border border-acero-200 p-3 sm:col-span-3">
@@ -251,6 +285,34 @@ function CamposPasillos({
               <span className="inline-block h-2 w-3 rounded-sm bg-sky-500" aria-hidden="true" />
               Entre bloques de la misma columna
             </span>
+          </label>
+          <label className="block text-xs font-medium text-acero-600">
+            Pasillo de inversores
+            <select
+              className={`mt-1 ${CAMPO}`}
+              aria-label="Pasillo de inversores"
+              value={inversoresCada}
+              onChange={(e) => onInversoresCada(e.target.value)}
+            >
+              <option value="">Ninguno</option>
+              {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={String(n)}>
+                  {n === 1 ? "Después de cada columna" : `Cada ${n} columnas`}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block font-normal text-acero-400">Un pasillo más ancho donde van los inversores</span>
+          </label>
+          <label className="block text-xs font-medium text-acero-600">
+            Ancho del pasillo de inversores (m)
+            <input
+              className={`mt-1 ${CAMPO} disabled:opacity-50`}
+              inputMode="decimal"
+              aria-label="Ancho del pasillo de inversores (m)"
+              value={inversoresAncho}
+              disabled={inversoresCada === ""}
+              onChange={(e) => onInversoresAncho(e.target.value)}
+            />
           </label>
         </div>
       </div>
@@ -471,8 +533,12 @@ export function LayoutPage() {
               <CamposPasillos
                 columnas={parametros.pasilloColumnas}
                 dentro={parametros.pasilloDentro}
+                inversoresCada={parametros.inversoresCada}
+                inversoresAncho={parametros.pasilloInversores}
                 onColumnas={(v) => actualizar("pasilloColumnas", v)}
                 onDentro={(v) => actualizar("pasilloDentro", v)}
+                onInversoresCada={(v) => actualizar("inversoresCada", v)}
+                onInversoresAncho={(v) => actualizar("pasilloInversores", v)}
               />
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-end gap-3">

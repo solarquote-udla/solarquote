@@ -6,7 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.cotizacion import CondicionesProforma
 from app.schemas.equipo import MAX_INVERSORES, AnalisisInversoresLeer
@@ -14,6 +14,7 @@ from app.services.calculo_layout import (
     PANELES_ANCHO_MINIMO_DEFECTO,
     PANELES_LARGO_DEFECTO,
     PASILLO_DEFECTO_M,
+    PASILLO_INVERSORES_DEFECTO_M,
     SEPARACION_ANCHO_DEFECTO_M,
     SEPARACION_LARGO_DEFECTO_M,
     TOLERANCIA_DEFECTO,
@@ -64,6 +65,21 @@ class LayoutGenerar(BaseModel):
         le=20,
         description="Separación entre bloques de una misma franja, en metros",
     )
+    pasillo_inversores_cada: int | None = Field(
+        default=None,
+        ge=1,
+        le=50,
+        description=(
+            "Cada cuántas franjas va el pasillo de inversores, más ancho (Santi, 17 de diciembre). "
+            "Sin valor, no hay pasillo de inversores."
+        ),
+    )
+    pasillo_inversores_m: float = Field(
+        default=PASILLO_INVERSORES_DEFECTO_M,
+        ge=1,
+        le=20,
+        description="Ancho del pasillo de inversores, en metros. Al menos 1 m y no menos que el pasillo entre columnas.",
+    )
     tolerancia_proporcion: float = Field(
         default=TOLERANCIA_DEFECTO,
         ge=0.01,
@@ -94,6 +110,15 @@ class LayoutGenerar(BaseModel):
             "paneles ubica (la que usa la pantalla desde el 6 de diciembre)."
         ),
     )
+
+    @model_validator(mode="after")
+    def validar_pasillo_inversores(self) -> "LayoutGenerar":
+        # Si no es más ancho que el pasillo normal, no es pasillo de inversores
+        if self.pasillo_inversores_cada and self.pasillo_inversores_m < self.pasillo_este_oeste_m:
+            raise ValueError(
+                "El pasillo de inversores no puede ser más angosto que el pasillo entre columnas."
+            )
+        return self
 
     @field_validator("paneles_largo")
     @classmethod

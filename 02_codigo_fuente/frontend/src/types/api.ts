@@ -492,6 +492,10 @@ export interface LayoutGenerar {
   pasillo_este_oeste_m: number;
   /** Separación entre bloques de una misma franja, en metros */
   pasillo_norte_sur_m: number;
+  /** Cada cuántas franjas va el pasillo de inversores, más ancho. Null = ninguno. */
+  pasillo_inversores_cada?: number | null;
+  /** Ancho del pasillo de inversores, en metros */
+  pasillo_inversores_m?: number;
   /** 0.2 = ±20 % respecto al bloque compacto A = 3 × L. Sin valor, el del backend (la pantalla ya no lo pide). */
   tolerancia_proporcion?: number;
   capacidad_deseada_kwp: number | null;
