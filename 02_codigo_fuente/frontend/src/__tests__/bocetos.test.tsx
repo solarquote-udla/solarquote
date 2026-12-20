@@ -111,6 +111,26 @@ describe("Cargar boceto", () => {
     elegirArchivo(archivo("IMPLANTACION PLANTA.dwg"));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText(/se cuentan los paneles dibujados, sin IA/)).toBeTruthy();
+    // Antes de procesarlo no hay vista: se dice por qué y qué se verá después
+    expect(screen.getByText(/Los planos de AutoCAD no se pueden mostrar en el navegador/)).toBeTruthy();
+  });
+
+  it("muestra la imagen o el PDF elegido antes de procesarlo", async () => {
+    // El createObjectURL de Node no acepta el File de jsdom: se reemplaza solo en esta prueba
+    const originales = { createObjectURL: URL.createObjectURL, revokeObjectURL: URL.revokeObjectURL };
+    const liberar = vi.fn();
+    Object.assign(URL, { createObjectURL: vi.fn(() => "blob:vista"), revokeObjectURL: liberar });
+    try {
+      await abrirCarga();
+      elegirArchivo(archivo("foto.jpg"));
+      expect((screen.getByAltText("Vista previa del boceto") as HTMLImageElement).src).toBe("blob:vista");
+      elegirArchivo(archivo("planta.pdf"));
+      expect(screen.getByLabelText("Vista previa del boceto").getAttribute("data")).toBe("blob:vista");
+      // Al cambiar de archivo se libera la vista anterior
+      expect(liberar).toHaveBeenCalledOnce();
+    } finally {
+      Object.assign(URL, originales);
+    }
   });
 
   it("explica cómo se lee cada formato: la IA solo con fotos y PDF escaneados", async () => {
@@ -213,8 +233,25 @@ describe("Confirmación del boceto", () => {
     expect(screen.getByText("2.960")).toBeTruthy();
     expect(screen.getByText(/tapados por un rótulo/)).toBeTruthy();
     // 4 × 24 no es compacto (A = 3 × L = 12); 4 × 10 sí, dentro del 20 %
-    expect(screen.getAllByText("No compacto")).toHaveLength(1);
-    expect(screen.getAllByText("Compacto")).toHaveLength(1);
+    const tabla = within(screen.getByRole("table"));
+    expect(tabla.getAllByText("No compacto")).toHaveLength(1);
+    expect(tabla.getAllByText("Compacto")).toHaveLength(1);
+  });
+
+  it("el resumen cuenta los bloques compactos y los no compactos, y explica el kWp vacío", async () => {
+    await abrirConfirmacion();
+    // Tipo A: 30 bloques no compactos; tipo B: 2 compactos
+    expect(screen.getByText("bloques compactos").previousElementSibling?.textContent).toBe("2");
+    expect(screen.getByText("bloques no compactos").previousElementSibling?.textContent).toBe("30");
+    expect(screen.getByText(/32 bloques en total/)).toBeTruthy();
+    expect(screen.getByText("Sin kWp: el plano dice cuántos paneles hay, pero no su potencia. Elige el panel para calcularla.")).toBeTruthy();
+  });
+
+  it("cada tipo del esquema dice su tamaño, cuántos hay y si es compacto, no solo con el color", async () => {
+    await abrirConfirmacion();
+    const tipoA = screen.getByRole("img", { name: "Tipo A: 4 × 24" }).closest("figure") as HTMLElement;
+    expect(tipoA.textContent).toBe("Tipo AL 4 × A 24 · 30 bloquesNo compacto");
+    expect(screen.getByText(/Compacto \(verde\) es A = 3 × L/)).toBeTruthy();
   });
 
   it("elegir el panel del boceto da los kWp, sin pasar por el Paso 2", async () => {
@@ -230,6 +267,8 @@ describe("Confirmación del boceto", () => {
     expect(bocetos.guardarPanelBoceto).toHaveBeenCalledWith(5, 7);
     // 2.960 paneles × 720 Wp = 2.131,2 kWp
     expect(screen.getByText("kWp").previousElementSibling?.textContent).toBe("2.131,2");
+    expect(screen.getByText(/kWp = 2.960 paneles × 720 Wp/)).toBeTruthy();
+    expect(screen.queryByText(/Sin kWp/)).toBeNull();
     expect((screen.getByLabelText("Panel") as HTMLSelectElement).value).toBe("7");
   });
 
@@ -249,8 +288,9 @@ describe("Confirmación del boceto", () => {
     cleanup();
     await abrirConfirmacion({ metodo: "dxf", formato: "dxf" });
     expect(screen.getByText(/leído del plano de AutoCAD, sin IA/)).toBeTruthy();
-    // Sin vista previa del DXF: dice qué hacer para compararlo
-    expect(screen.getByText("El navegador no puede mostrar planos de AutoCAD. Usa «Descargar original» para compararlo con la tabla.")).toBeTruthy();
+    // Sin vista previa del DXF: lo dice, y ya no ofrece descargar el mismo archivo que se subió
+    expect(screen.getByText("El navegador no puede mostrar planos de AutoCAD. Abajo están los tipos de bloque que se encontraron en el plano.")).toBeTruthy();
+    expect(screen.queryByText("Descargar original")).toBeNull();
   });
 
   it("valida las correcciones en vivo y exige guardarlas antes de confirmar", async () => {
@@ -265,7 +305,7 @@ describe("Confirmación del boceto", () => {
 
     fireEvent.change(campo("L del tipo B"), { target: { value: "4" } });
     fireEvent.change(campo("A del tipo B"), { target: { value: "12" } });
-    expect(screen.getAllByText("Compacto")).toHaveLength(1); // 4 × 12 es el bloque compacto
+    expect(within(screen.getByRole("table")).getAllByText("Compacto")).toHaveLength(1); // 4 × 12 es el bloque compacto
     expect(screen.getByText("Guarda los cambios antes de confirmar.")).toBeTruthy();
 
     await act(async () => fireEvent.click(screen.getByText("Guardar cambios")));
