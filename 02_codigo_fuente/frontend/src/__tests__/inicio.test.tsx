@@ -1,8 +1,9 @@
 /**
- * Dashboard (revisión del 16 de noviembre): accesos según el perfil,
- * proyectos recientes con enlace para retomarlos y sin los bloques
- * "Estado del sistema" ni "Próximos módulos".
+ * Dashboard: hasta dos acciones según el perfil, proyectos recientes en
+ * tabla con enlace para retomarlos y sin los bloques "Estado del sistema"
+ * ni "Próximos módulos".
  */
+import type { ReactNode } from "react";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -21,7 +22,14 @@ vi.mock("@/hooks/useAuth", () => ({
   }),
 }));
 
-vi.mock("@/components/TableroIndicadores", () => ({ TableroIndicadores: () => <p>INDICADORES</p> }));
+vi.mock("@/components/TableroIndicadores", () => ({
+  TableroIndicadores: ({ children }: { children?: ReactNode }) => (
+    <>
+      <p>INDICADORES</p>
+      {children}
+    </>
+  ),
+}));
 
 vi.mock("@/services/proyectos", () => ({ listarProyectos: vi.fn() }));
 
@@ -56,43 +64,30 @@ describe("Dashboard", () => {
     expect(screen.getByText("INDICADORES")).toBeTruthy();
   });
 
-  it("los accesos grandes dependen del perfil", async () => {
-    permisos = ["despacho"];
+  it("producción ve sus dos acciones de validación y no los proyectos", async () => {
+    permisos = ["despacho", "recepcion"];
     abrir();
 
-    const accesos = screen.getByRole("navigation", { name: "Accesos rápidos" });
-    const titulos = within(accesos)
-      .getAllByRole("link")
-      .map((a) => a.querySelector("p")?.textContent);
-    expect(titulos).toEqual(["Despacho en planta"]);
-    // Producción no ve proyectos: ni se piden
+    const acciones = screen.getByRole("navigation", { name: "Acciones" });
+    expect(within(acciones).getAllByRole("link").map((a) => a.textContent)).toEqual([
+      "Despacho en planta",
+      "Recepción en terreno",
+    ]);
     expect(screen.queryByRole("region", { name: "Proyectos recientes" })).toBeNull();
     expect(proyectosServicio.listarProyectos).not.toHaveBeenCalled();
   });
 
-  it("Nuevo proyecto es la acción principal, resaltada aunque no se pase el mouse", async () => {
-    permisos = ["generar_layout", "cargar_boceto", "historial", "clientes"];
+  it("el gerente ve solo Nuevo proyecto y Cargar boceto, y Nuevo proyecto es la principal", async () => {
+    permisos = ["generar_layout", "cargar_boceto", "historial", "clientes", "despacho"];
     vi.mocked(proyectosServicio.listarProyectos).mockResolvedValue([]);
     abrir();
 
-    const accesos = screen.getByRole("navigation", { name: "Accesos rápidos" });
-    const nuevoProyecto = within(accesos).getByRole("link", { name: /Nuevo proyecto/ });
-    const historial = within(accesos).getByRole("link", { name: /Historial/ });
-
-    expect(nuevoProyecto.className).toMatch(/bg-solar-500/);
-    expect(historial.className).not.toMatch(/bg-solar-500/);
-  });
-
-  it("el gerente ve todos los accesos de cálculo y clientes", async () => {
-    permisos = ["generar_layout", "cargar_boceto", "historial", "clientes"];
-    vi.mocked(proyectosServicio.listarProyectos).mockResolvedValue([]);
-    abrir();
-
-    const accesos = screen.getByRole("navigation", { name: "Accesos rápidos" });
-    for (const titulo of ["Nuevo proyecto", "Cargar boceto", "Historial", "Clientes"]) {
-      expect(within(accesos).getByText(titulo)).toBeTruthy();
-    }
-    expect(within(accesos).queryByText("Despacho en planta")).toBeNull();
+    const acciones = screen.getByRole("navigation", { name: "Acciones" });
+    const enlaces = within(acciones).getAllByRole("link");
+    expect(enlaces.map((a) => a.textContent)).toEqual(["Nuevo proyecto", "Cargar boceto"]);
+    expect(enlaces[0].className).toMatch(/bg-solar-500/);
+    expect(enlaces[1].className).not.toMatch(/bg-solar-500/);
+    expect(screen.queryByText(/^Hola/)).toBeNull();
     await screen.findByText(/Todavía no hay proyectos/);
   });
 
@@ -106,9 +101,26 @@ describe("Dashboard", () => {
     const lista = await screen.findByRole("region", { name: "Proyectos recientes" });
     await within(lista).findByText("Proyecto 8");
     const nombres = within(lista)
-      .getAllByRole("listitem")
-      .map((li) => li.querySelector("a, span")?.textContent);
+      .getAllByRole("row")
+      .slice(1)
+      .map((fila) => fila.querySelectorAll("td")[1].textContent);
     expect(nombres).toEqual(["Proyecto 8", "Proyecto 7", "Proyecto 6", "Proyecto 5", "Proyecto 4", "Proyecto 3"]);
+  });
+
+  it("la tabla muestra proforma, cliente y ubicación en columnas", async () => {
+    permisos = ["generar_layout"];
+    vi.mocked(proyectosServicio.listarProyectos).mockResolvedValue([
+      proyecto(5, "San Pablo", 10, { numero_proforma: "CT-012-2026", ubicacion: "Otavalo" }),
+    ]);
+    abrir();
+
+    const lista = await screen.findByRole("region", { name: "Proyectos recientes" });
+    const encabezados = within(lista)
+      .getAllByRole("columnheader")
+      .map((th) => th.textContent);
+    expect(encabezados.slice(0, 6)).toEqual(["Proforma", "Proyecto", "Cliente", "Ubicación", "Estado", "Actualizado"]);
+    const celdas = within(lista).getAllByRole("cell").map((td) => td.textContent);
+    expect(celdas.slice(0, 4)).toEqual(["CT-012-2026", "San Pablo", "Cliente", "Otavalo"]);
   });
 
   it("el nombre del proyecto lleva al paso en que quedó", async () => {
