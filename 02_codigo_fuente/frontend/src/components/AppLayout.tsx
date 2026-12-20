@@ -51,9 +51,10 @@ export function AppLayout() {
       <aside
         id="menu-lateral"
         className={[
-          "fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-acero-200 bg-superficie transition-transform",
+          "fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-acero-200 bg-superficie transition-[translate,visibility]",
           "md:static md:z-auto md:w-56 md:translate-x-0 print:hidden",
-          menuAbierto ? "translate-x-0" : "-translate-x-full",
+          // Cerrado en el celular queda invisible para que Tab no llegue a sus enlaces
+          menuAbierto ? "translate-x-0" : "-translate-x-full max-md:invisible",
         ].join(" ")}
       >
         <div className="flex h-12 shrink-0 items-center justify-between border-b border-acero-200 px-4">

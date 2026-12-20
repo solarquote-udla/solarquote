@@ -50,6 +50,14 @@ describe("Menú en el celular", () => {
     expect(barra().className).toContain("md:translate-x-0");
   });
 
+  it("cerrado en el celular queda invisible, para que Tab no llegue a sus enlaces", () => {
+    abrirPantalla();
+    expect(barra().className).toContain("max-md:invisible");
+
+    fireEvent.click(screen.getByRole("button", { name: "Abrir menú" }));
+    expect(barra().className).not.toContain("invisible");
+  });
+
   it("se cierra al elegir una opción", () => {
     abrirPantalla();
     fireEvent.click(screen.getByRole("button", { name: "Abrir menú" }));
