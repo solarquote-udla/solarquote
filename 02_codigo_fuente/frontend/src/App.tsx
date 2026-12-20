@@ -32,7 +32,7 @@ import { ConfirmacionPage } from "@/pages/ConfirmacionPage";
 import { CotizacionDetallePage } from "@/pages/CotizacionDetallePage";
 import { DespachoPage } from "@/pages/DespachoPage";
 import { EquipoPage } from "@/pages/EquipoPage";
-import { HistorialPage } from "@/pages/HistorialPage";
+import { HistorialPage, RedirigirHistorial } from "@/pages/HistorialPage";
 import { InicioPage } from "@/pages/InicioPage";
 import { InversoresPage } from "@/pages/InversoresPage";
 import { PanelesPage } from "@/pages/PanelesPage";
@@ -124,7 +124,10 @@ const router = createBrowserRouter(
           {conPermiso(
             [Permiso.HISTORIAL, Permiso.GENERAR_LAYOUT],
             <>
-              <Route path="historial" element={<HistorialPage />} />
+              {/* Consultas (antes Historial): /historial lleva aquí con sus filtros */}
+              <Route path="consultas/cotizaciones" element={<HistorialPage vista="cotizaciones" />} />
+              <Route path="consultas/proyectos" element={<HistorialPage vista="en-curso" />} />
+              <Route path="historial" element={<RedirigirHistorial />} />
               <Route path="cotizaciones/:cotizacionId" element={<CotizacionDetallePage />} />
             </>,
           )}
