@@ -9,6 +9,7 @@ Endpoints de la validación de materiales (RF-14, RF-15 y RF-16).
   POST /api/validacion/cotizaciones/{id}/recepcion   → confirmar la recepción (multipart)
   POST /api/validacion/cotizaciones/{id}/instalacion → marcar la propuesta como instalada
   GET  /api/validacion/cotizaciones/{id}/fotos/{foto_id} → la foto original
+  GET  /api/validacion/cotizaciones/{id}/recepcion/pdf  → reporte de recepción en PDF
 
 Opciones de menú "Despacho en planta" (permiso despacho) y "Recepción en
 terreno" (permiso recepcion). El seguimiento también lo consulta quien
@@ -39,6 +40,7 @@ from app.schemas.validacion import (
     RecepcionCrear,
     ValidacionLeer,
 )
+from app.services import reporte_recepcion
 from app.services import validacion as servicio
 from app.services.ia_service import IaServiceError
 
@@ -203,4 +205,24 @@ def ver_foto(cotizacion_id: int, foto_id: int, db: Session = Depends(get_db)) ->
         content=foto.contenido,
         media_type=TIPOS_MEDIO[foto.formato],
         headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(foto.nombre_archivo)}"},
+    )
+
+
+@router.get("/cotizaciones/{cotizacion_id}/recepcion/pdf", dependencies=[Depends(puede_consultar)])
+def reporte_de_recepcion(cotizacion_id: int, db: Session = Depends(get_db)) -> Response:
+    """El reporte de recepción para guardar o enviar. 409 si todavía no se registra la recepción."""
+    try:
+        cotizacion = servicio.obtener(db, cotizacion_id)
+        if cotizacion.recepcion is None:
+            raise servicio.EstadoNoPermitido("Todavía no se registra la recepción de esta propuesta.")
+    except Exception as error:  # noqa: BLE001
+        raise _errores(error) from error
+    return Response(
+        content=reporte_recepcion.generar_pdf(cotizacion),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename*=UTF-8''{quote(reporte_recepcion.nombre_archivo(cotizacion))}"
+            )
+        },
     )
