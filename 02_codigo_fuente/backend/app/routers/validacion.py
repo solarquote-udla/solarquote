@@ -9,7 +9,6 @@ Endpoints de la validación de materiales (RF-14, RF-15 y RF-16).
   POST /api/validacion/cotizaciones/{id}/recepcion   → confirmar la recepción (multipart)
   POST /api/validacion/cotizaciones/{id}/instalacion → marcar la propuesta como instalada
   GET  /api/validacion/cotizaciones/{id}/fotos/{foto_id} → la foto original
-  GET  /api/validacion/personal                      → usuarios activos, para fabricó/soldó/contó
 
 Opciones de menú "Despacho en planta" (permiso despacho) y "Recepción en
 terreno" (permiso recepcion). El seguimiento también lo consulta quien
@@ -36,7 +35,6 @@ from app.schemas.validacion import (
     ConteoVarillasLeer,
     CotizacionAValidarLeer,
     DespachoCrear,
-    PersonaLeer,
     RecepcionCrear,
     ValidacionLeer,
 )
@@ -107,12 +105,6 @@ def por_despachar(
 def por_recibir(buscar: str | None = Query(default=None, max_length=100), db: Session = Depends(get_db)):
     """Despachadas (por recibir) y recibidas (para consultar su reporte o marcarlas instaladas)."""
     return servicio.listar(db, [EstadoCotizacion.DESPACHADA, EstadoCotizacion.RECIBIDA], buscar)
-
-
-@router.get("/personal", response_model=list[PersonaLeer], dependencies=[Depends(puede_despachar)])
-def personal(db: Session = Depends(get_db)) -> list[PersonaLeer]:
-    """Usuarios activos, para elegir quién fabricó, soldó o contó el lote."""
-    return servicio.listar_personal(db)
 
 
 @router.get("/cotizaciones/{cotizacion_id}", response_model=ValidacionLeer, dependencies=[Depends(puede_consultar)])

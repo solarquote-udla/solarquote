@@ -44,15 +44,10 @@ class Despacho(Base):
     # Quién registró el despacho en el sistema
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
 
-    # Trazabilidad del lote (RF-14)
-    # Quién despachó es siempre el usuario conectado (revisión de Anita del
-    # 16/12). Quién fabricó, soldó y contó se guardan como nombre: se
-    # eligen de la lista de usuarios o se escriben, porque quienes fabrican
-    # o sueldan no siempre tienen usuario en el sistema.
-    fabricado_por: Mapped[str] = mapped_column(String(120), nullable=False)
-    soldado_por: Mapped[str] = mapped_column(String(120), nullable=False)
-    contado_por: Mapped[str] = mapped_column(String(120), nullable=False)
-    despachado_por: Mapped[str] = mapped_column(String(120), nullable=False)
+    # Encargado de empaque y calidad: el nombre del usuario conectado al
+    # registrar (plan del 19/12 con Santi). Se guarda el nombre para que el
+    # reporte no cambie si después se edita el usuario.
+    encargado: Mapped[str] = mapped_column(String(120), nullable=False)
     destino: Mapped[str] = mapped_column(String(200), nullable=False)
 
     # Obligatoria cuando alguna cantidad despachada difiere de la cotizada
