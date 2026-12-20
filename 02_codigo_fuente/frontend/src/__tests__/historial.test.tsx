@@ -118,6 +118,23 @@ describe("Consultas (antes Historial, revisión del 16 de diciembre)", () => {
     await act(async () => fireEvent.click(screen.getByText("Ver todas")));
     await waitFor(() => expect(vi.mocked(cotizaciones.listarCotizaciones).mock.calls.at(-1)?.[0]).toMatchObject({ desde: "" }));
     expect(screen.queryByText("Ver todas")).toBeNull();
+    // Queda en la URL: al volver o recargar no se impone otra vez la semana
+    expect(router.state.location.search).toBe("?todas=1");
+  });
+
+  it("con ?todas=1 (al volver o recargar después de Ver todas) no impone la última semana", async () => {
+    cotizacionesPage("/consultas/cotizaciones?todas=1");
+    await screen.findByText("Constructora Andina");
+    expect(vi.mocked(cotizaciones.listarCotizaciones).mock.calls[0][0]).toMatchObject({ desde: "", hasta: "" });
+    expect(screen.queryByText("Ver todas")).toBeNull();
+  });
+
+  it("Ver detalle vuelve a Cotizaciones con los filtros, no a Proyectos en curso", async () => {
+    const { router } = cotizacionesPage("/consultas/cotizaciones?estado=cotizada");
+    const fila = (await screen.findByText("Constructora Andina")).closest("tr") as HTMLElement;
+    fireEvent.click(within(fila).getByText("Ver detalle"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/cotizaciones/1"));
+    expect((router.state.location.state as { volverA: string }).volverA).toBe("/consultas/cotizaciones?estado=cotizada");
   });
 
   it("con filtros en la URL (al volver del detalle) no impone la última semana", async () => {

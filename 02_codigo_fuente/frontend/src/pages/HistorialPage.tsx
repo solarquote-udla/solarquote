@@ -213,7 +213,9 @@ function CotizacionesHistorial() {
   const [buscar, setBuscar] = useState(() => parametros.get("buscar") ?? "");
   const [buscarDebounced, setBuscarDebounced] = useState(buscar);
   const [estado, setEstado] = useState<EstadoCotizacion | "">(() => estadoDesdeUrl(parametros.get("estado")));
-  // Sin ningún filtro en la URL, la última semana (revisión del 16 de diciembre)
+  // Sin ningún filtro en la URL, la última semana (revisión del 16 de diciembre).
+  // "Ver todas" deja ?todas=1 para que al volver o recargar no se imponga otra vez.
+  const [todas, setTodas] = useState(() => parametros.get("todas") === "1");
   const [desde, setDesde] = useState(() =>
     parametros.toString() === "" ? haceDiasISO(DIAS_POR_DEFECTO) : (parametros.get("desde") ?? ""),
   );
@@ -229,13 +231,14 @@ function CotizacionesHistorial() {
   // Refleja los filtros vigentes en la URL (?desde=...&estado=...).
   useEffect(() => {
     const nuevos: Record<string, string> = {};
+    if (todas && !desde && !hasta) nuevos.todas = "1";
     if (buscarDebounced) nuevos.buscar = buscarDebounced;
     if (estado) nuevos.estado = estado;
     if (desde) nuevos.desde = desde;
     if (hasta) nuevos.hasta = hasta;
     if (pagina > 1) nuevos.pagina = String(pagina);
     setParametros(nuevos, { replace: true });
-  }, [buscarDebounced, estado, desde, hasta, pagina, setParametros]);
+  }, [buscarDebounced, estado, desde, hasta, pagina, todas, setParametros]);
 
   // Estado, rango de fechas y paginación consultan de inmediato.
   useEffect(() => {
@@ -289,7 +292,14 @@ function CotizacionesHistorial() {
       <p className="text-sm text-acero-500">
         {ultimaSemana ? "Cotizaciones emitidas en la última semana" : "Cotizaciones emitidas"}, de la más reciente a la más antigua.
         {ultimaSemana && (
-          <button type="button" onClick={() => cambiarDesde("")} className="ml-2 font-medium text-solar-700 hover:underline">
+          <button
+            type="button"
+            onClick={() => {
+              setTodas(true);
+              cambiarDesde("");
+            }}
+            className="ml-2 font-medium text-solar-700 hover:underline"
+          >
             Ver todas
           </button>
         )}
@@ -346,6 +356,7 @@ function CotizacionesHistorial() {
             type="button"
             onClick={() => {
               setPagina(1);
+              setTodas(true);
               setBuscar("");
               setEstado("");
               setDesde("");
@@ -400,7 +411,7 @@ function CotizacionesHistorial() {
                   <td className="px-4 py-3 text-right">
                     <Link
                       to={`/cotizaciones/${c.id}`}
-                      state={{ volverA: `/historial?${parametros.toString()}` }}
+                      state={{ volverA: `/consultas/cotizaciones?${parametros.toString()}` }}
                       className="text-sm font-medium text-solar-700 hover:underline"
                     >
                       Ver detalle
