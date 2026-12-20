@@ -13,6 +13,7 @@ el resto del sistema funciona igual, como pasa con la carga de bocetos sin
 """
 
 import base64
+import logging
 from dataclasses import dataclass
 from html import escape
 
@@ -22,6 +23,11 @@ from app.core.config import settings
 
 URL_BREVO = "https://api.brevo.com/v3/smtp/email"
 TIMEOUT_SEGUNDOS = 20.0
+# Lo que ve el usuario cuando Brevo falla. El detalle de Brevo va al log:
+# puede traer datos de la cuenta y no le sirve a quien envía.
+MENSAJE_NO_ENVIADO = "No se pudo enviar el correo. Inténtalo de nuevo en unos minutos."
+
+logger = logging.getLogger(__name__)
 
 
 class CorreoNoConfigurado(Exception):
@@ -85,8 +91,10 @@ def enviar_correo(
             timeout=TIMEOUT_SEGUNDOS,
         )
     except httpx.RequestError as exc:
-        raise CorreoNoEnviado(f"No se pudo conectar con el servicio de correo: {exc}") from exc
+        logger.warning("Sin conexión con Brevo: %s", exc)
+        raise CorreoNoEnviado(MENSAJE_NO_ENVIADO) from exc
 
     if respuesta.status_code not in (201, 202):
-        raise CorreoNoEnviado(f"El servicio de correo no aceptó el envío ({respuesta.status_code}): {respuesta.text}")
+        logger.warning("Brevo rechazó el correo (%s): %s", respuesta.status_code, respuesta.text[:500])
+        raise CorreoNoEnviado(MENSAJE_NO_ENVIADO)
     return respuesta.json().get("messageId", "")
