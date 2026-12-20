@@ -39,7 +39,7 @@ from app.routers import (
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="API del sistema de cotización de estructuras fotovoltaicas — HEXtructure S.A.S.",
+    description="API del sistema de cotización de estructuras fotovoltaicas — HEXtructure Solar S.A.S.",
     docs_url="/docs",
     redoc_url="/redoc",
 )
