@@ -5,7 +5,7 @@ Endpoints de clientes (RF-12). Ver CONTRATO-CLIENTES.md.
   GET    /api/clientes/{id}   → detalle
   POST   /api/clientes        → alta
   PATCH  /api/clientes/{id}   → corrección parcial / reactivación
-  DELETE /api/clientes/{id}   → baja lógica (idempotente)
+  DELETE /api/clientes/{id}   → baja lógica (idempotente; 409 si tiene proyectos o cotizaciones)
 
 Administrar (PATCH, DELETE) es solo Gerente General. El alta (POST)
 también la puede hacer quien tiene GENERAR_LAYOUT o CARGAR_BOCETO,
@@ -93,6 +93,9 @@ def actualizar(cliente_id: int, datos: ClienteActualizar, db: Session = Depends(
 
 @router.delete("/{cliente_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(administrar)])
 def dar_de_baja(cliente_id: int, db: Session = Depends(get_db)) -> None:
-    cliente = servicio.dar_de_baja(db, cliente_id)
+    try:
+        cliente = servicio.dar_de_baja(db, cliente_id)
+    except servicio.ClienteConTrabajo as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     if cliente is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No existe el cliente {cliente_id}")
