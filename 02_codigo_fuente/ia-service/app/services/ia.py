@@ -36,7 +36,7 @@ log = logging.getLogger(__name__)
 TIPOS_MEDIO = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg"}
 
 INSTRUCCIONES = """\
-Eres un asistente técnico de HEXtructure S.A.S., fabricante de estructuras para plantas
+Eres un asistente técnico de HEXtructure Solar S.A.S., fabricante de estructuras para plantas
 fotovoltaicas sobre suelo. Recibes el boceto de una planta enviado por un cliente instalador
 y debes identificar los bloques de paneles para calcular la estructura.
 

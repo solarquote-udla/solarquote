@@ -30,7 +30,7 @@ python-docx==1.1.2
 openpyxl==3.1.5
 # openpyxl la necesita para poner el logo y la figura en el Excel
 Pillow==12.3.0
-# Proforma en PDF para enviarla por correo y WhatsApp, sin LibreOffice
+# PDF de la proforma (correo y WhatsApp) y del reporte de recepción
 fpdf2==2.9.0
 
 # ─── Testing ────────────────────────────────────────────
