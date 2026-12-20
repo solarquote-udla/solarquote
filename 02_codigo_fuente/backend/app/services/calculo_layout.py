@@ -1293,9 +1293,15 @@ def generar_layout(
     advertencias.extend(
         avisos_de_caminos(guias, mejor, angulo, poligono_terreno, largo_planta, max(separacion_eo, separacion_ns))
     )
-    if parametros.pasillo_inversores_cada and guias:
-        # Con caminos internos las franjas se pegan a ellos y no siguen una
-        # grilla fija: los caminos hacen de pasillo.
+    if (
+        parametros.pasillo_inversores_cada
+        and guia is not None
+        and anclas_de_columnas(rotate(guia, angulo, origin=(0, 0)), largo_planta)
+    ):
+        # Solo cuando un camino corre a lo largo de las columnas: entonces se
+        # pegan a él y no siguen una grilla fija. Un camino atravesado no
+        # ancla columnas y el pasillo de inversores sí se pone (revisión de
+        # Esteban del #202).
         advertencias.append(
             "Con caminos internos o de mantenimiento no se agrega el pasillo de inversores: "
             "los bloques se acomodan a los caminos. Dibuja el pasillo como un camino si lo necesitas."

@@ -146,6 +146,20 @@ describe("Paso 3: dos pasillos", () => {
     fireEvent.change(campo("Ancho del pasillo de inversores (m)"), { target: { value: "25" } });
     await generar();
     expect(layout.generarLayout).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert").textContent).toContain("Revisa el ancho del pasillo de inversores: debe ser un número entre 0 y 20 m.");
+    expect(screen.getByRole("alert").textContent).toContain("Revisa el ancho del pasillo de inversores: entre 1 y 20 m");
+  });
+
+  it.each([
+    ["0", "1", "entre 1 y 20 m"],
+    ["1,5", "2", "entre 2 y 20 m"],
+  ])("un pasillo de inversores de %s m con el pasillo entre columnas de %s m no genera", async (ancho, columnas, rango) => {
+    paso3();
+    await screen.findByLabelText("Pasillo de inversores");
+    fireEvent.change(campo("Pasillo entre columnas (m)"), { target: { value: columnas } });
+    fireEvent.change(screen.getByLabelText("Pasillo de inversores"), { target: { value: "2" } });
+    fireEvent.change(campo("Ancho del pasillo de inversores (m)"), { target: { value: ancho } });
+    await generar();
+    expect(layout.generarLayout).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain(rango);
   });
 });
