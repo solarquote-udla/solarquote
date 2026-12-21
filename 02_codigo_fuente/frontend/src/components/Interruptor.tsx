@@ -22,7 +22,6 @@ export function Interruptor({ activo, onCambiar, deshabilitado = false, etiqueta
       onClick={() => onCambiar?.(!activo)}
       className={[
         "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition",
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-solar-300",
         activo ? "bg-solar-500" : "bg-acero-300",
         deshabilitado ? "cursor-not-allowed opacity-60" : "cursor-pointer",
       ].join(" ")}
