@@ -15,7 +15,7 @@ boceto); el historial exige el permiso del menú CÁLCULO > Historial, o
 GENERAR_LAYOUT (quien genera layouts retoma sus propios proyectos desde
 ahí), la misma regla que la ruta /historial del frontend. Los documentos
 de la proforma (RF-07) se descargan con el mismo permiso que el detalle:
-es la misma información, solo que en Word, Excel o PDF.
+es la misma información, solo que en Excel o PDF.
 """
 
 from datetime import date
@@ -71,7 +71,6 @@ puede_cotizar = requiere_permiso(Permiso.GENERAR_LAYOUT, Permiso.CARGAR_BOCETO)
 puede_ver_historial = requiere_permiso(Permiso.HISTORIAL, Permiso.GENERAR_LAYOUT)
 
 TIPOS_MEDIO_PROFORMA = {
-    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "pdf": "application/pdf",
 }
@@ -214,23 +213,16 @@ def _respuesta_proforma(cotizacion: Cotizacion, extension: str, contenido: bytes
     )
 
 
-@router.get("/{cotizacion_id}/proforma.docx", dependencies=[Depends(puede_ver_historial)])
-def proforma_word(cotizacion_id: int, db: Session = Depends(get_db)) -> Response:
-    """Proforma en Word: mismo contenido que el detalle, para enviar al cliente con ajustes propios."""
-    cotizacion = _obtener_o_404(db, cotizacion_id)
-    return _respuesta_proforma(cotizacion, "docx", documentos.generar_word(cotizacion))
-
-
 @router.get("/{cotizacion_id}/proforma.xlsx", dependencies=[Depends(puede_ver_historial)])
 def proforma_excel(cotizacion_id: int, db: Session = Depends(get_db)) -> Response:
-    """Proforma en Excel: mismas cantidades que el Word, en hoja de cálculo."""
+    """Proforma en Excel: mismas cantidades que el PDF, en hoja de cálculo editable."""
     cotizacion = _obtener_o_404(db, cotizacion_id)
     return _respuesta_proforma(cotizacion, "xlsx", documentos.generar_excel(cotizacion))
 
 
 @router.get("/{cotizacion_id}/proforma.pdf", dependencies=[Depends(puede_ver_historial)])
 def proforma_pdf(cotizacion_id: int, db: Session = Depends(get_db)) -> Response:
-    """Proforma en PDF: la misma hoja del Word, la que se envía al cliente por correo o WhatsApp."""
+    """Proforma en PDF: la que se envía al cliente por correo o WhatsApp."""
     cotizacion = _obtener_o_404(db, cotizacion_id)
     return _respuesta_proforma(cotizacion, "pdf", documentos_pdf.generar_pdf(cotizacion))
 

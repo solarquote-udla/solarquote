@@ -1,14 +1,13 @@
 """
 Proforma en PDF, para enviarla al cliente por correo o por WhatsApp.
 
-Es la misma hoja que el Word (ver `documentos.py`): mismo encabezado,
+Es la misma hoja que el Excel (ver `documentos.py`): mismo encabezado,
 recuadros, franja, materiales, resumen, notas, forma de pago, vigencia,
 datos bancarios, figura y firma, con los mismos textos y formatos. Por
-eso toma de ahí todo lo que no es dibujo: si cambia un dato del Word,
+eso toma de ahí todo lo que no es dibujo: si cambia un dato del Excel,
 cambia también en el PDF.
 
-Se arma con fpdf2 y no convirtiendo el Word: así el backend no necesita
-LibreOffice en Railway. Las fuentes estándar del PDF solo tienen los
+Se arma con fpdf2: así el backend no necesita LibreOffice en Railway. Las fuentes estándar del PDF solo tienen los
 caracteres de latin-1 (tildes, ñ, ° y Ø incluidos); los pocos que no
 están, como la raya o las comillas tipográficas, se cambian por su
 equivalente simple antes de escribir.
@@ -202,7 +201,7 @@ def _materiales(pdf: _Proforma, cotizacion: Cotizacion) -> None:
 
 
 def _notas_y_resumen(pdf: _Proforma, cotizacion: Cotizacion) -> None:
-    """Notas a la izquierda y el resumen sobre fondo durazno a la derecha, como en el Word."""
+    """Notas a la izquierda y el resumen sobre fondo durazno a la derecha, como en la proforma de HEXtructure."""
     ancho_notas, ancho_resumen = 108, 68
     x_resumen = MARGEN + ANCHO_UTIL - ancho_resumen
     if pdf.will_page_break(40):
