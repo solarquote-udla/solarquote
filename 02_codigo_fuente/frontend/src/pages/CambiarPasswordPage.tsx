@@ -158,7 +158,7 @@ export function CambiarPasswordPage() {
         </form>
       </div>
 
-      <p className="text-center text-xs text-acero-400">SolarQuote · Uso interno de HEXtructure S.A.S.</p>
+      <p className="text-center text-xs text-acero-400">SolarQuote · Uso interno de HEXtructure Solar S.A.S.</p>
     </div>
   );
 }

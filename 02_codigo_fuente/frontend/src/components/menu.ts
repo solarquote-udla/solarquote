@@ -36,10 +36,19 @@ export const MENU: GrupoMenu[] = [
           { ruta: "/bocetos", etiqueta: "Cargar boceto", permiso: Permiso.CARGAR_BOCETO },
         ],
       },
+    ],
+  },
+  {
+    // Antes "Historial", dentro de Cálculo (revisión del 16 de diciembre). Mismos
+    // permisos que las rutas: quien genera layouts retoma sus proyectos desde aquí.
+    titulo: "CONSULTAS",
+    secciones: [
       {
         titulo: null,
-        // Mismos permisos que la ruta: quien genera layouts retoma sus proyectos desde aquí
-        opciones: [{ ruta: "/historial", etiqueta: "Historial", permiso: [Permiso.HISTORIAL, Permiso.GENERAR_LAYOUT] }],
+        opciones: [
+          { ruta: "/consultas/cotizaciones", etiqueta: "Cotizaciones", permiso: [Permiso.HISTORIAL, Permiso.GENERAR_LAYOUT] },
+          { ruta: "/consultas/proyectos", etiqueta: "Proyectos en curso", permiso: [Permiso.HISTORIAL, Permiso.GENERAR_LAYOUT] },
+        ],
       },
     ],
   },

@@ -22,10 +22,20 @@ describe("Menú", () => {
       g.secciones.flatMap((s) => s.opciones.map((o) => o.ruta)),
     );
 
-  it("Historial aparece con 'Generar layout' aunque falte 'Historial' (misma regla que la ruta)", () => {
-    expect(rutas([Permiso.GENERAR_LAYOUT])).toContain("/historial");
-    expect(rutas([Permiso.HISTORIAL])).toContain("/historial");
-    expect(rutas([Permiso.DESPACHO])).not.toContain("/historial");
+  it("Consultas aparece con 'Generar layout' aunque falte 'Historial' (misma regla que la ruta)", () => {
+    for (const ruta of ["/consultas/cotizaciones", "/consultas/proyectos"]) {
+      expect(rutas([Permiso.GENERAR_LAYOUT])).toContain(ruta);
+      expect(rutas([Permiso.HISTORIAL])).toContain(ruta);
+      expect(rutas([Permiso.DESPACHO])).not.toContain(ruta);
+    }
+    // Ya no hay opción Historial en Cálculo (revisión del 16 de diciembre)
+    expect(rutas([Permiso.HISTORIAL])).not.toContain("/historial");
+  });
+
+  it("Consultas es su propio grupo del menú, entre Cálculo y Operaciones", () => {
+    const titulos = menuVisible(() => true).map((g) => g.titulo);
+    expect(titulos.indexOf("CONSULTAS")).toBe(titulos.indexOf("CÁLCULO") + 1);
+    expect(titulos.indexOf("OPERACIONES")).toBe(titulos.indexOf("CONSULTAS") + 1);
   });
 
   it("Personal de Producción ve solo Dashboard, Despacho y Recepción", () => {

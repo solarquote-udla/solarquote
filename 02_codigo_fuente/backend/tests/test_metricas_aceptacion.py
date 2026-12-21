@@ -91,8 +91,8 @@ def _escenario(db: Session, cuando: datetime, sufijo: str) -> None:
     db.add(cotizacion)
     db.flush()
     despacho = Despacho(
-        cotizacion_id=cotizacion.id, usuario_id=usuario.id, fabricado_por="A", soldado_por="B", contado_por="C",
-        despachado_por="D", destino="Cayambe", justificacion="Faltaron 4", created_at=cuando + timedelta(days=1),
+        cotizacion_id=cotizacion.id, usuario_id=usuario.id, encargado="D",
+        destino="Cayambe", justificacion="Faltaron 4", created_at=cuando + timedelta(days=1),
     )
     db.add(despacho)
     db.flush()

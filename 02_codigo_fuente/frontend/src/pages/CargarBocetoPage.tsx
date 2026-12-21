@@ -141,7 +141,7 @@ export function CargarBocetoPage() {
       if (control.signal.aborted) {
         setAviso(
           destino
-            ? "Se canceló el procesamiento. El proyecto quedó guardado: puedes volver a cargar el boceto aquí o desde el Historial."
+            ? "Se canceló el procesamiento. El proyecto quedó guardado: puedes volver a cargar el boceto aquí o desde Consultas > Proyectos en curso."
             : "Se canceló el procesamiento.",
         );
       } else {
@@ -163,8 +163,8 @@ export function CargarBocetoPage() {
     return (
       <div className="mx-auto max-w-2xl">
         <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{errorCarga}</p>
-        <Link to="/historial" className="mt-4 inline-block text-sm text-solar-700 hover:underline">
-          Volver al historial
+        <Link to="/consultas/proyectos" className="mt-4 inline-block text-sm text-solar-700 hover:underline">
+          Volver a Proyectos en curso
         </Link>
       </div>
     );
