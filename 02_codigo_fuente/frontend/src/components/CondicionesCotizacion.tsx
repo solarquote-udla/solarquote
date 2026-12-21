@@ -1,7 +1,10 @@
 /**
  * Condiciones con las que se emitió la cotización (plazo, validez,
- * garantía, forma de pago sin IVA y precio por Wp), en el detalle del
- * historial. Las cotizaciones anteriores a estas condiciones no las tienen.
+ * garantía, forma de pago y precio por Wp), en el detalle del historial.
+ * Las cotizaciones anteriores a estas condiciones no las tienen. La forma
+ * de pago cierra igual que la proforma: los tramos sin IVA, el IVA y el
+ * total con IVA, que es el mismo total de arriba (revisión del 16 de
+ * diciembre).
  */
 import type { CotizacionDetalle } from "@/types/api";
 import { formatoMoneda } from "@/utils/dinero";
@@ -9,7 +12,8 @@ import { formatoMoneda } from "@/utils/dinero";
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 export function CondicionesCotizacion({ cotizacion }: { cotizacion: CotizacionDetalle }) {
-  const { subtotal } = cotizacion;
+  const { subtotal, iva_monto, total } = cotizacion;
+  const iva = cotizacion.iva_porcentaje != null ? `IVA ${Number(cotizacion.iva_porcentaje)} %` : "IVA";
   // Una cotización anterior a estas condiciones no las trae
   const plazo_dias = cotizacion.plazo_dias ?? null;
   const validez_dias = cotizacion.validez_dias ?? null;
@@ -47,7 +51,7 @@ export function CondicionesCotizacion({ cotizacion }: { cotizacion: CotizacionDe
           </dl>
 
           <div>
-            <p className="text-xs font-medium text-acero-500">Forma de pago y valores sin IVA</p>
+            <p className="text-xs font-medium text-acero-500">Forma de pago</p>
             <table className="mt-1 w-full text-sm">
               <tbody className="divide-y divide-acero-100">
                 {pagos.map((t, i) => (
@@ -64,6 +68,18 @@ export function CondicionesCotizacion({ cotizacion }: { cotizacion: CotizacionDe
                     Total sin IVA
                   </td>
                   <td className="py-1 text-right text-acero-900">{formatoMoneda(subtotal)}</td>
+                </tr>
+                <tr>
+                  <td className="py-1 text-acero-700" colSpan={2}>
+                    {iva}
+                  </td>
+                  <td className="py-1 text-right text-acero-800">{formatoMoneda(iva_monto)}</td>
+                </tr>
+                <tr className="font-medium">
+                  <td className="py-1 text-acero-900" colSpan={2}>
+                    Total con IVA
+                  </td>
+                  <td className="py-1 text-right text-acero-900">{formatoMoneda(total)}</td>
                 </tr>
               </tbody>
             </table>
