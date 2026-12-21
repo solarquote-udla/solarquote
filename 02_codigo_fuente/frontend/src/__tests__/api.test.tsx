@@ -76,3 +76,38 @@ describe("erroresDeCampo", () => {
     expect(erroresDeCampo(errorConDetail(409, "Ya existe."))).toEqual({});
   });
 });
+
+describe("errores de las descargas", () => {
+  it("un error de una descarga (Blob con JSON) se lee igual que los demás", async () => {
+    const { api } = await import("@/services/api");
+    const cuerpo = new Blob([JSON.stringify({ detail: "Todavía no se registra la recepción de esta propuesta." })], {
+      type: "application/json",
+    });
+    const error = await api
+      .get("/api/validacion/cotizaciones/1/recepcion/pdf", {
+        responseType: "blob",
+        adapter: async (config) => {
+          throw new AxiosError("409", "ERR", config, null, {
+            status: 409, data: cuerpo, statusText: "", headers: {}, config,
+          });
+        },
+      })
+      .catch((e: unknown) => e);
+    expect(mensajeDeError(error, "No se pudo descargar el reporte")).toBe("Todavía no se registra la recepción de esta propuesta.");
+  });
+
+  it("un Blob que no es JSON deja el mensaje por defecto", async () => {
+    const { api } = await import("@/services/api");
+    const error = await api
+      .get("/x", {
+        responseType: "blob",
+        adapter: async (config) => {
+          throw new AxiosError("500", "ERR", config, null, {
+            status: 500, data: new Blob(["<html>"], { type: "text/html" }), statusText: "", headers: {}, config,
+          });
+        },
+      })
+      .catch((e: unknown) => e);
+    expect(mensajeDeError(error, "No se pudo descargar el reporte")).toBe("No se pudo descargar el reporte");
+  });
+});

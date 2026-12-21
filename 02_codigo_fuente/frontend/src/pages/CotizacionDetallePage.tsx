@@ -34,6 +34,7 @@ import { CondicionesCotizacion } from "@/components/CondicionesCotizacion";
 import { EstadoCotizacion, Permiso, type CotizacionDetalle, type EventoEstado } from "@/types/api";
 import { formatoCantidad, formatoMoneda } from "@/utils/dinero";
 import { fechaHora } from "@/utils/fechas";
+import { guardarArchivo } from "@/utils/descargas";
 import { nombreArchivoProforma } from "@/utils/proforma";
 
 const formatoPorcentaje = new Intl.NumberFormat("es-EC", { maximumFractionDigits: 2 });
@@ -74,11 +75,7 @@ export function CotizacionDetallePage() {
     setErrorDescarga(null);
     try {
       const blob = extension === "pdf" ? await obtenerProformaPdf(cotizacion.id) : await obtenerProformaExcel(cotizacion.id);
-      const enlace = document.createElement("a");
-      enlace.href = URL.createObjectURL(blob);
-      enlace.download = nombreArchivoProforma(cotizacion, extension);
-      enlace.click();
-      URL.revokeObjectURL(enlace.href);
+      guardarArchivo(blob, nombreArchivoProforma(cotizacion, extension));
     } catch (e) {
       setErrorDescarga(mensajeDeError(e, "No se pudo descargar la proforma"));
     } finally {
@@ -302,7 +299,7 @@ export function CotizacionDetallePage() {
                 setAvisoEdicion(
                   errorGuardado
                     ? { tipo: "error", texto: `${errorGuardado.replace(/\.$/, "")}. Abajo está la cotización como quedó.` }
-                    : { tipo: "ok", texto: "Cotización corregida: el Word y el Excel ya salen con los valores nuevos." },
+                    : { tipo: "ok", texto: "Cotización corregida: el PDF y el Excel ya salen con los valores nuevos." },
                 );
               }}
             />
