@@ -51,10 +51,31 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+/** El texto de un Blob con FileReader, que también existe en navegadores viejos y en las pruebas. */
+function leerTexto(blob: Blob): Promise<string> {
+  return new Promise((resolver, fallar) => {
+    const lector = new FileReader();
+    lector.onload = () => resolver(String(lector.result));
+    lector.onerror = () => fallar(lector.error);
+    lector.readAsText(blob);
+  });
+}
+
 // Interceptor de respuesta: maneja token expirado
 api.interceptors.response.use(
   (respuesta) => respuesta,
-  (error: AxiosError<ErrorApi>) => {
+  async (error: AxiosError<ErrorApi>) => {
+    // Las descargas piden un Blob, así que un error del backend llega con su
+    // JSON adentro de un Blob y mensajeDeError no lo leía (revisión del #216)
+    const datos: unknown = error.response?.data;
+    if (error.response && datos instanceof Blob && datos.type.includes("json")) {
+      try {
+        error.response.data = JSON.parse(await leerTexto(datos)) as ErrorApi;
+      } catch {
+        // Si no es JSON válido queda como vino y se muestra el mensaje por defecto
+      }
+    }
+
     const esNoAutorizado = error.response?.status === 401;
     const esIntentoDeLogin = error.config?.url?.includes("/auth/login");
 

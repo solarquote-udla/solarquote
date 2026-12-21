@@ -40,6 +40,17 @@ export async function listarPorRecibir(filtro: FiltroValidacion = {}): Promise<C
   return data;
 }
 
+/** El reporte de recepción en PDF (con la foto de la guía firmada). 409 si todavía no se recibe. */
+export async function obtenerReporteRecepcion(cotizacionId: number): Promise<Blob> {
+  const { data } = await api.get<Blob>(`${BASE}/cotizaciones/${cotizacionId}/recepcion/pdf`, { responseType: "blob" });
+  return data;
+}
+
+/** El mismo nombre que pone el backend: "Recepción CT-131-2026.pdf". */
+export function nombreReporteRecepcion(v: Pick<Validacion, "numero_proforma" | "cotizacion_id">): string {
+  return `Recepción ${v.numero_proforma ?? `cotizacion-${v.cotizacion_id}`}.pdf`;
+}
+
 export async function obtenerValidacion(cotizacionId: number): Promise<Validacion> {
   const { data } = await api.get<Validacion>(`${BASE}/cotizaciones/${cotizacionId}`);
   return data;

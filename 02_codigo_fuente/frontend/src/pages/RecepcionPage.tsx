@@ -25,11 +25,14 @@ import {
   EXTENSIONES_FOTO,
   listarPorRecibir,
   MAXIMO_FOTOS,
+  nombreReporteRecepcion,
+  obtenerReporteRecepcion,
   obtenerValidacion,
   problemaDeLaFoto,
 } from "@/services/validacion";
 import { ETIQUETAS_ESTADO_ITEM, EstadoCotizacion, type EstadoItemRecepcion, type Validacion } from "@/types/api";
 import { formatoCantidad } from "@/utils/dinero";
+import { guardarArchivo } from "@/utils/descargas";
 import { fechaHora } from "@/utils/fechas";
 
 const CAMPO =
@@ -245,6 +248,23 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
     setError(null);
   }
 
+  // Reporte de recepción en PDF (#194), para guardarlo o enviarlo desde el celular
+  const [descargando, setDescargando] = useState(false);
+  const [errorReporte, setErrorReporte] = useState<string | null>(null);
+
+  async function descargarReporte() {
+    if (!validacion) return;
+    setErrorReporte(null);
+    setDescargando(true);
+    try {
+      guardarArchivo(await obtenerReporteRecepcion(validacion.cotizacion_id), nombreReporteRecepcion(validacion));
+    } catch (e) {
+      setErrorReporte(mensajeDeError(e, "No se pudo descargar el reporte"));
+    } finally {
+      setDescargando(false);
+    }
+  }
+
   async function confirmar() {
     if (!validacion || impedimento || !guia) return;
     setError(null);
@@ -310,12 +330,29 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
               ? "Este lote todavía no se despacha."
               : `La recepción ya se registró${validacion.recepcion ? ` el ${fechaHora(validacion.recepcion.created_at)}` : ""}.`}
           </p>
-          <Link
-            to={`/validacion/seguimiento/${validacion.cotizacion_id}`}
-            className="mt-3 inline-block text-sm font-semibold text-solar-700 hover:underline"
-          >
-            Ver el seguimiento de la propuesta
-          </Link>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            {validacion.recepcion && (
+              <button
+                type="button"
+                onClick={() => void unaVez("reporte", descargarReporte)}
+                disabled={descargando}
+                className="rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {descargando ? "Descargando…" : "Descargar reporte (PDF)"}
+              </button>
+            )}
+            <Link
+              to={`/validacion/seguimiento/${validacion.cotizacion_id}`}
+              className="text-sm font-semibold text-solar-700 hover:underline"
+            >
+              Ver el seguimiento de la propuesta
+            </Link>
+          </div>
+          {errorReporte && (
+            <p role="alert" className="mt-2 text-sm text-red-700">
+              {errorReporte}
+            </p>
+          )}
         </div>
       ) : (
         <>

@@ -78,6 +78,15 @@ class PanelReferencia(BaseModel):
     )
 
 
+class BloqueDibujadoLeer(BaseModel):
+    """Un bloque como está en el plano del cliente, para dibujarlo en la confirmación."""
+
+    tipo: str = Field(description="Letra del tipo con que se leyó del plano")
+    paneles_largo: int
+    paneles_ancho: int
+    vertices: list[tuple[float, float]] = Field(description="Las cuatro esquinas, en metros, en el sistema del plano")
+
+
 class BocetoLeer(BaseModel):
     proyecto_id: int
     nombre_archivo: str
@@ -91,5 +100,9 @@ class BocetoLeer(BaseModel):
     panel: PanelReferencia
     tolerancia_proporcion: float
     ediciones_manuales: int
+    dibujo: list[BloqueDibujadoLeer] | None = Field(
+        default=None,
+        description="Solo en planos de AutoCAD (DXF o DWG) leídos después de agregar el dibujo; el resto ya se ve en el navegador",
+    )
     created_at: datetime
     updated_at: datetime
