@@ -299,7 +299,7 @@ export function CotizacionDetallePage() {
                 setAvisoEdicion(
                   errorGuardado
                     ? { tipo: "error", texto: `${errorGuardado.replace(/\.$/, "")}. Abajo está la cotización como quedó.` }
-                    : { tipo: "ok", texto: "Cotización corregida: el Word y el Excel ya salen con los valores nuevos." },
+                    : { tipo: "ok", texto: "Cotización corregida: el PDF y el Excel ya salen con los valores nuevos." },
                 );
               }}
             />
