@@ -428,6 +428,20 @@ describe("Recepción en terreno", () => {
     expect(await screen.findByText("SEGUIMIENTO")).toBeTruthy();
   });
 
+  it("en el celular: el lote va antes que la lista, botones de 48 px y la acción principal fija abajo", async () => {
+    await abrirRecepcion();
+    const lista = screen.getByText("COTIZACIÓN DESPACHADA").closest("aside") as HTMLElement;
+    expect(lista.className).toContain("order-2");
+    for (const boton of within(within(fila("VAR1650")).getByRole("group")).getAllByRole("button")) {
+      expect(boton.className).toContain("min-h-12");
+    }
+    const acciones = screen.getByTestId("acciones-recepcion");
+    expect(acciones.className).toContain("sticky");
+    expect(within(acciones).getByText("Generar reporte de recepción").className).toContain("min-h-12");
+    // Letra de 16 px en los campos: con menos, Safari del iPhone acerca la pantalla al escribir
+    expect((screen.getByPlaceholderText("Instalador u operario que recibe en obra") as HTMLInputElement).className).toContain("text-base");
+  });
+
   it("Limpiar vuelve todo el checklist a pendiente", async () => {
     await abrirRecepcion();
     fireEvent.click(within(fila("VAR1350")).getByText("OK"));
