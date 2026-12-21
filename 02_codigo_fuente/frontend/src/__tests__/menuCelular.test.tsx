@@ -82,6 +82,24 @@ describe("Menú en el celular", () => {
     expect(abierta()).toBe(false);
   });
 
+  it("al abrirlo el foco pasa al primer enlace y lo de atrás queda inerte; al cerrarlo vuelve al botón Menú", () => {
+    abrirPantalla();
+    const boton = screen.getByRole("button", { name: "Abrir menú" });
+    fireEvent.click(boton);
+    const menu = screen.getByRole("navigation", { name: "Menú principal" });
+    expect(menu.contains(document.activeElement)).toBe(true);
+    expect(boton.closest("[inert]")).not.toBeNull();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.activeElement).toBe(boton);
+    expect(boton.closest("[inert]")).toBeNull();
+  });
+
+  it("sin abrirlo no mueve el foco", () => {
+    abrirPantalla();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("en el celular el usuario y Cambiar contraseña pasan al menú", () => {
     abrirPantalla();
     const enMenu = within(barra());
