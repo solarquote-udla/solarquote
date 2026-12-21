@@ -32,7 +32,7 @@ llenarlo durante la sesión. Protocolo: [PROTOCOLO-ACEPTACION.md](PROTOCOLO-ACEP
 |---|---|---|
 | | | |
 
-**M4: cotización completa** (desde que Santiago abre el boceto o crea el proyecto hasta que descarga la proforma)
+**M4: cotización completa** (desde que Santiago abre el boceto o crea el proyecto hasta que envía la proforma al cliente)
 
 | Proyecto | Ruta (layout o boceto) | Minutos | Proceso manual de referencia (min) |
 |---|---|---|---|

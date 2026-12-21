@@ -1,12 +1,13 @@
 /**
  * Indicadores del Dashboard (RF-13): visibilidad por permiso, los
- * cuatro indicadores con datos, el selector de periodo, y que el
- * gráfico de barras sea accesible (role, aria-label, <title> por barra).
+ * cuatro indicadores con datos, el selector de periodo, y que los
+ * gráficos sean accesibles (figura con aria-label y lista de valores).
  */
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { DistribucionEstados } from "@/components/graficos/DistribucionEstados";
 import { GraficoBarras } from "@/components/graficos/GraficoBarras";
 import { TableroIndicadores } from "@/components/TableroIndicadores";
 import * as tableroServicio from "@/services/tablero";
@@ -134,7 +135,7 @@ describe("TableroIndicadores", () => {
 });
 
 describe("GraficoBarras", () => {
-  it("tiene role=img, aria-label y un <title> por barra", () => {
+  it("es una figura con aria-label y una lista de valores para el lector de pantalla", () => {
     const { container } = render(
       <GraficoBarras
         descripcion="Gráfico de prueba"
@@ -145,56 +146,68 @@ describe("GraficoBarras", () => {
       />,
     );
 
-    const svg = container.querySelector("svg");
-    expect(svg?.getAttribute("role")).toBe("img");
-    expect(svg?.getAttribute("aria-label")).toBe("Gráfico de prueba");
-    expect(container.querySelectorAll("title")).toHaveLength(2);
+    const figura = screen.getByRole("figure", { name: "Gráfico de prueba" });
+    const valores = within(figura)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
+    expect(valores).toEqual(["A: 1", "B: 2"]);
+    // Lo dibujado queda fuera del lector, para que no lea dos veces
+    expect(container.querySelector("[aria-hidden='true']")).not.toBeNull();
+    expect(container.querySelectorAll("[title]")).toHaveLength(2);
   });
 
-  it("muestra un aviso cuando no hay datos, en vez de un gráfico vacío", () => {
-    const { container } = render(<GraficoBarras descripcion="Vacío" datos={[]} />);
-
-    expect(screen.getByText("Sin datos para este rango.")).toBeTruthy();
-    expect(container.querySelector("svg")).toBeNull();
-  });
-
-  it("recorta las etiquetas largas en barras horizontales, pero el <title> queda completo", () => {
-    const nombre = "Constructora Hormigones del Pacífico SAS";
+  it("las barras son proporcionales al valor más alto", () => {
     const { container } = render(
       <GraficoBarras
-        descripcion="Clientes"
-        orientacion="horizontal"
-        datos={[{ etiqueta: nombre, valor: 1 }]}
+        descripcion="Proporción"
+        datos={[
+          { etiqueta: "A", valor: 1 },
+          { etiqueta: "B", valor: 4 },
+        ]}
       />,
     );
 
-    const texto = container.querySelector("text");
-    expect(texto?.textContent).not.toBe(nombre);
-    expect(texto?.textContent?.endsWith("…")).toBe(true);
-    expect(container.querySelector("title")?.textContent).toContain(nombre);
+    const alturas = Array.from(container.querySelectorAll<HTMLElement>("span.bg-solar-500")).map((b) => b.style.height);
+    expect(alturas).toEqual(["25%", "100%"]);
   });
 
-  it("con 12 columnas angostas, no repite todas las etiquetas de mes (salían pegadas, ej. «ago 26»/«sept 26»)", () => {
+  it("muestra un aviso cuando no hay datos, en vez de un gráfico vacío", () => {
+    render(<GraficoBarras descripcion="Vacío" datos={[]} />);
+
+    expect(screen.getByText("Sin datos para este rango.")).toBeTruthy();
+    expect(screen.queryByRole("figure")).toBeNull();
+  });
+
+  it("en horizontal, una etiqueta larga se corta con CSS y el nombre completo queda en el tooltip", () => {
+    const nombre = "Constructora Hormigones del Pacífico SAS";
+    const { container } = render(
+      <GraficoBarras descripcion="Clientes" orientacion="horizontal" tono="neutro" datos={[{ etiqueta: nombre, valor: 1 }]} />,
+    );
+
+    const etiqueta = container.querySelector("[data-barra-etiqueta]");
+    expect(etiqueta?.className).toMatch(/truncate/);
+    expect(container.querySelector("[title]")?.getAttribute("title")).toContain(nombre);
+    expect(container.querySelector("span.bg-acero-400")).not.toBeNull();
+    expect(container.querySelector("span.bg-solar-500")).toBeNull();
+  });
+
+  it("con 12 meses, en tarjeta angosta muestra una etiqueta de cada dos contando desde la más reciente", () => {
     const doceMeses = [
       "ene 26", "feb 26", "mar 26", "abr 26", "may 26", "jun 26",
       "jul 26", "ago 26", "sept 26", "oct 26", "nov 26", "dic 26",
     ].map((etiqueta) => ({ etiqueta, valor: 1 }));
     const { container } = render(<GraficoBarras descripcion="Doce meses" datos={doceMeses} />);
 
-    // (El valor "1" de cada barra también es un <text>; nos interesan solo
-    // los que coinciden con una etiqueta de mes de las que pasamos.)
-    const textos = Array.from(container.querySelectorAll("text")).map((t) => t.textContent);
-    const etiquetasVisibles = doceMeses.map((d) => d.etiqueta).filter((etiqueta) => textos.includes(etiqueta));
-
-    // Cada barra sigue teniendo su <title> completo (accesibilidad intacta).
-    expect(container.querySelectorAll("title")).toHaveLength(12);
-    // Contando desde la más reciente hacia atrás (no desde ene): parejas,
-    // y siempre incluye la última. Si contáramos desde el principio, nov
-    // y dic (las dos últimas) quedarían las dos visibles y pegadas.
-    expect(etiquetasVisibles).toEqual(["feb 26", "abr 26", "jun 26", "ago 26", "oct 26", "dic 26"]);
+    const siempre = Array.from(container.querySelectorAll("[data-barra-etiqueta='']")).map((e) => e.textContent);
+    expect(siempre).toEqual(["feb 26", "abr 26", "jun 26", "ago 26", "oct 26", "dic 26"]);
+    // Las otras vuelven en tarjetas anchas (consulta de contenedor)
+    const alternas = container.querySelectorAll("[data-barra-etiqueta='alterna']");
+    expect(alternas).toHaveLength(6);
+    expect(alternas[0].className).toMatch(/invisible/);
+    expect(alternas[0].className).toMatch(/@xl:visible/);
   });
 
-  it("con pocas columnas, todas las etiquetas de mes caben y se muestran", () => {
+  it("con pocas columnas, todas las etiquetas de mes se muestran", () => {
     const tresMeses = [
       { etiqueta: "oct 26", valor: 1 },
       { etiqueta: "nov 26", valor: 2 },
@@ -202,7 +215,39 @@ describe("GraficoBarras", () => {
     ];
     const { container } = render(<GraficoBarras descripcion="Tres meses" datos={tresMeses} />);
 
-    const etiquetasVisibles = Array.from(container.querySelectorAll("text")).map((t) => t.textContent);
-    expect(etiquetasVisibles).toEqual(expect.arrayContaining(["oct 26", "nov 26", "dic 26"]));
+    const etiquetas = Array.from(container.querySelectorAll("[data-barra-etiqueta='']")).map((e) => e.textContent);
+    expect(etiquetas).toEqual(["oct 26", "nov 26", "dic 26"]);
+  });
+});
+
+describe("DistribucionEstados", () => {
+  const datos = [
+    { estado: "cotizada", cantidad: 2 },
+    { estado: "despachada", cantidad: 1 },
+    { estado: "recibida", cantidad: 1 },
+    { estado: "instalada", cantidad: 0 },
+  ] as const;
+
+  it("cada estado lleva nombre, cantidad y porcentaje, no solo el color", () => {
+    render(<DistribucionEstados descripcion="Por estado" datos={[...datos]} />);
+
+    const figura = screen.getByRole("figure", { name: "Por estado" });
+    const filas = within(figura)
+      .getAllByRole("term")
+      .map((dt) => dt.parentElement?.textContent);
+    expect(filas).toEqual(["Cotizada250%", "Despachada125%", "Recibida125%", "Instalada00%"]);
+  });
+
+  it("la barra usa los colores de la etiqueta de estado y omite los estados en cero", () => {
+    const { container } = render(<DistribucionEstados descripcion="Por estado" datos={[...datos]} />);
+
+    const segmentos = Array.from(container.querySelectorAll<HTMLElement>("[aria-hidden='true'] > span"));
+    expect(segmentos.map((s) => s.className)).toEqual(["bg-sky-800", "bg-amber-900", "bg-solar-500"]);
+    expect(segmentos.map((s) => s.style.width)).toEqual(["50%", "25%", "25%"]);
+  });
+
+  it("sin cotizaciones muestra el aviso", () => {
+    render(<DistribucionEstados descripcion="Por estado" datos={datos.map((d) => ({ ...d, cantidad: 0 }))} />);
+    expect(screen.getByText("Sin datos para este rango.")).toBeTruthy();
   });
 });

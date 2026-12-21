@@ -265,7 +265,7 @@ test("Personal de Producción: despacho completo y recepción con faltantes", as
     const menu = page.getByRole("navigation", { name: "Menú principal" });
     await expect(menu.getByRole("link", { name: "Despacho en planta" })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Recepción en terreno" })).toBeVisible();
-    for (const opcion of ["Generar layout solar", "Cargar boceto", "Historial", "Clientes", "Precios unitarios", "Usuarios"]) {
+    for (const opcion of ["Generar layout solar", "Cargar boceto", "Cotizaciones", "Proyectos en curso", "Clientes", "Precios unitarios", "Usuarios"]) {
       await expect(menu.getByRole("link", { name: opcion })).toHaveCount(0);
     }
     await capturar(page, info, "13-produccion-menu");

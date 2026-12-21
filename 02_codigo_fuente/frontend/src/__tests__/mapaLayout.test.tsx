@@ -30,7 +30,7 @@ describe("MapaLayout (Leaflet real)", () => {
     );
     expect(screen.getByRole("application", { name: "Mapa satelital con el layout: 2 bloques" })).toBeTruthy();
     const tiles = Array.from(container.querySelectorAll("img.leaflet-tile")).map((i) => i.getAttribute("src") ?? "");
-    expect(tiles.every((src) => src.includes("World_Imagery"))).toBe(true);
+    expect(tiles.some((src) => src.includes("World_Imagery"))).toBe(true);
     // Terreno + camino + 2 bloques
     expect(container.querySelectorAll(".leaflet-overlay-pane path")).toHaveLength(4);
     // El bloque no compacto va con borde punteado

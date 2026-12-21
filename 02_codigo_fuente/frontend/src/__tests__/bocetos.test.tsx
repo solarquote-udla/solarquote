@@ -349,10 +349,10 @@ describe("Confirmación del boceto", () => {
   });
 });
 
-describe("Historial", () => {
+describe("Consultas: proyectos en curso", () => {
   it("un proyecto con boceto se retoma en su confirmación", async () => {
     vi.mocked(proyectos.listarProyectos).mockResolvedValue([{ ...PROYECTO, tiene_boceto: true }] as never);
-    montar(<HistorialPage />, "/historial", ["/historial"]);
+    montar(<HistorialPage vista="en-curso" />, "/consultas/proyectos", ["/consultas/proyectos"]);
     fireEvent.click(await screen.findByText("Abrir confirmación del boceto"));
     expect(await screen.findByText("CONFIRMACION BOCETO")).toBeTruthy();
   });

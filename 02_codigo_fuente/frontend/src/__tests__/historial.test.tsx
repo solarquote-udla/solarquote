@@ -1,8 +1,10 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CotizacionDetallePage } from "@/pages/CotizacionDetallePage";
-import { HistorialPage } from "@/pages/HistorialPage";
+import { HistorialPage, RedirigirHistorial } from "@/pages/HistorialPage";
+import { haceDiasISO } from "@/utils/fechas";
 import * as cotizaciones from "@/services/cotizaciones";
 import * as validacion from "@/services/validacion";
 
@@ -84,26 +86,65 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("HistorialPage", () => {
-  it("muestra proyectos sin cotizar en la pestaña 'En curso' por defecto", async () => {
-    montar(<HistorialPage />, "/historial", ["/historial"]);
+const cotizacionesPage = (ruta = "/consultas/cotizaciones") =>
+  montar(<HistorialPage vista="cotizaciones" />, ruta, ["/consultas/cotizaciones"]);
+
+describe("Consultas (antes Historial, revisión del 16 de diciembre)", () => {
+  it("Proyectos en curso muestra los proyectos sin cotizar", async () => {
+    montar(<HistorialPage vista="en-curso" />, "/consultas/proyectos", ["/consultas/proyectos"]);
 
     expect(await screen.findByText("San Pablo")).toBeTruthy();
     expect(screen.queryByText("Constructora Andina")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Proyectos en curso" })).toBeTruthy();
   });
 
-  it("la pestaña 'Cotizaciones' lista el historial de cotizaciones emitidas", async () => {
-    montar(<HistorialPage />, "/historial", ["/historial"]);
-
-    await act(async () => fireEvent.click(screen.getByText("Cotizaciones")));
+  it("Cotizaciones lista las cotizaciones emitidas, sin pestañas", async () => {
+    cotizacionesPage();
 
     expect(await screen.findByText("Constructora Andina")).toBeTruthy();
     expect(screen.getByText("$ 436,77")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Cotizaciones" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "En curso" })).toBeNull();
+  });
+
+  it("sin filtros en la URL muestra la última semana, y Ver todas quita la fecha", async () => {
+    const { router } = cotizacionesPage();
+    await screen.findByText("Constructora Andina");
+    const haceUnaSemana = haceDiasISO(7);
+    expect(vi.mocked(cotizaciones.listarCotizaciones).mock.calls[0][0]).toMatchObject({ desde: haceUnaSemana, hasta: "" });
+    expect(screen.getByText(/Cotizaciones emitidas en la última semana/)).toBeTruthy();
+    expect(router.state.location.search).toContain(`desde=${haceUnaSemana}`);
+
+    await act(async () => fireEvent.click(screen.getByText("Ver todas")));
+    await waitFor(() => expect(vi.mocked(cotizaciones.listarCotizaciones).mock.calls.at(-1)?.[0]).toMatchObject({ desde: "" }));
+    expect(screen.queryByText("Ver todas")).toBeNull();
+    // Queda en la URL: al volver o recargar no se impone otra vez la semana
+    expect(router.state.location.search).toBe("?todas=1");
+  });
+
+  it("con ?todas=1 (al volver o recargar después de Ver todas) no impone la última semana", async () => {
+    cotizacionesPage("/consultas/cotizaciones?todas=1");
+    await screen.findByText("Constructora Andina");
+    expect(vi.mocked(cotizaciones.listarCotizaciones).mock.calls[0][0]).toMatchObject({ desde: "", hasta: "" });
+    expect(screen.queryByText("Ver todas")).toBeNull();
+  });
+
+  it("Ver detalle vuelve a Cotizaciones con los filtros, no a Proyectos en curso", async () => {
+    const { router } = cotizacionesPage("/consultas/cotizaciones?estado=cotizada");
+    const fila = (await screen.findByText("Constructora Andina")).closest("tr") as HTMLElement;
+    fireEvent.click(within(fila).getByText("Ver detalle"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/cotizaciones/1"));
+    expect((router.state.location.state as { volverA: string }).volverA).toBe("/consultas/cotizaciones?estado=cotizada");
+  });
+
+  it("con filtros en la URL (al volver del detalle) no impone la última semana", async () => {
+    cotizacionesPage("/consultas/cotizaciones?estado=cotizada");
+    await screen.findByText("Constructora Andina");
+    expect(vi.mocked(cotizaciones.listarCotizaciones).mock.calls[0][0]).toMatchObject({ estado: "cotizada", desde: "" });
   });
 
   it("buscar por cliente o proforma pasa el texto al servicio y queda en la URL", async () => {
-    const { router } = montar(<HistorialPage />, "/historial", ["/historial"]);
-    await act(async () => fireEvent.click(screen.getByText("Cotizaciones")));
+    const { router } = cotizacionesPage();
     await screen.findByText("Constructora Andina");
 
     fireEvent.change(screen.getByPlaceholderText("Cliente o proforma"), { target: { value: "andina" } });
@@ -117,8 +158,7 @@ describe("HistorialPage", () => {
   });
 
   it("muestra la columna Proforma, con guion si la cotización no tiene número", async () => {
-    montar(<HistorialPage />, "/historial", ["/historial"]);
-    await act(async () => fireEvent.click(screen.getByText("Cotizaciones")));
+    cotizacionesPage();
 
     const fila = (await screen.findByText("Constructora Andina")).closest("tr") as HTMLElement;
     const primeraCelda = fila.querySelector("td");
@@ -126,11 +166,27 @@ describe("HistorialPage", () => {
   });
 
   it("cada fila enlaza al detalle de su cotización", async () => {
-    montar(<HistorialPage />, "/historial", ["/historial"]);
-    await act(async () => fireEvent.click(screen.getByText("Cotizaciones")));
+    cotizacionesPage();
 
     const fila = (await screen.findByText("Constructora Andina")).closest("tr") as HTMLElement;
     expect(within(fila).getByText("Ver detalle").closest("a")?.getAttribute("href")).toBe("/cotizaciones/1");
+  });
+
+  it.each([
+    ["/historial", "/consultas/proyectos", ""],
+    ["/historial?vista=cotizaciones&estado=cotizada", "/consultas/cotizaciones", "?estado=cotizada"],
+  ])("la ruta vieja %s lleva a %s con sus filtros", async (desde, ruta, busqueda) => {
+    const router = createMemoryRouter(
+      [
+        { path: "/historial", element: <RedirigirHistorial /> },
+        { path: "/consultas/proyectos", element: <p>PROYECTOS</p> },
+        { path: "/consultas/cotizaciones", element: <p>COTIZACIONES</p> },
+      ],
+      { initialEntries: [desde] },
+    );
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(router.state.location.pathname).toBe(ruta));
+    expect(router.state.location.search).toBe(busqueda);
   });
 });
 

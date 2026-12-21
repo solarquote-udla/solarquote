@@ -29,6 +29,13 @@ export function hoyISO(): string {
   return aISO(new Date());
 }
 
+/** Hace `dias` días, en el huso horario del navegador. */
+export function haceDiasISO(dias: number): string {
+  const fecha = new Date();
+  fecha.setDate(fecha.getDate() - dias);
+  return aISO(fecha);
+}
+
 /** Primer día del mes de hace `meses - 1` meses (así el rango incluye el mes actual). */
 export function primerDiaHaceMeses(meses: number): string {
   const ahora = new Date();

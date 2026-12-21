@@ -303,8 +303,8 @@ export function ConfirmacionBocetoPage() {
         <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {errorCarga ?? "No se encontró el proyecto."}
         </p>
-        <Link to="/historial" className="mt-4 inline-block text-sm text-solar-700 hover:underline">
-          Volver al historial
+        <Link to="/consultas/proyectos" className="mt-4 inline-block text-sm text-solar-700 hover:underline">
+          Volver a Proyectos en curso
         </Link>
       </div>
     );
@@ -658,8 +658,8 @@ export function ConfirmacionBocetoPage() {
           )}
 
           <div className="flex gap-2">
-            <Link to="/historial" className={`flex-1 ${BOTON_SECUNDARIO}`}>
-              ← Historial
+            <Link to="/consultas/proyectos" className={`flex-1 ${BOTON_SECUNDARIO}`}>
+              ← Proyectos en curso
             </Link>
             {!cotizado && (
               <Link to={rutaCargarBoceto(proyecto.id)} className={`flex-1 ${BOTON_SECUNDARIO}`}>
