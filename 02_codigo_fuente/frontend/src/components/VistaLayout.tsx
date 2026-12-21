@@ -3,8 +3,12 @@
  *
  * Usa el mismo sistema de coordenadas que EditorPoligonos (metros, grupo
  * con `scale(1, -1)` para que el norte quede arriba), así que el terreno
- * se ve igual en las dos pestañas. Solo dibuja: la edición a mano de
- * bloques salió en la revisión del 2 de diciembre.
+ * se ve igual en las dos pestañas.
+ *
+ * Con `editable` (pedido de Santi del 17 de diciembre), un clic elige un
+ * bloque y arrastrarlo lo mueve. El componente no decide nada: informa el
+ * desplazamiento en metros y la página actualiza el borrador y lo valida.
+ * Un bloque con `problema` sale en rojo.
  *
  * Cada bloque muestra sus paneles: L filas en la pendiente y A paneles a
  * lo largo de la fila, como en el plano de AutoCAD (revisión con
@@ -21,6 +25,8 @@
  * bloque de abajo (pruebas E2E del 13 de diciembre).
  */
 
+import { useRef, type PointerEvent } from "react";
+
 import { LeyendaInversores, type InversorLeyenda } from "@/components/LeyendaInversores";
 import type { Punto } from "@/types/api";
 import { divisionesPaneles } from "@/utils/bloque";
@@ -36,6 +42,8 @@ export interface BloqueDibujo {
   en_proporcion: boolean;
   /** Inversor al que va: 0 = Inversor 1. Solo se usa con `inversores`. */
   inversor?: number;
+  /** Por qué no se puede guardar (mientras se edita): sale en rojo */
+  problema?: string;
 }
 
 interface Props {
@@ -50,6 +58,14 @@ interface Props {
   desactualizado?: boolean;
   /** Con esto, los bloques se pintan por inversor y la leyenda los cuenta */
   inversores?: InversorLeyenda[];
+
+  // Mover bloques a mano
+  editable?: boolean;
+  seleccionado?: number | null;
+  onSeleccionar?: (clave: number | null) => void;
+  onIniciarArrastre?: (clave: number) => void;
+  /** Desplazamiento total desde que empezó el arrastre, en metros del terreno */
+  onArrastrar?: (clave: number, desplazamiento: Punto) => void;
 }
 
 const puntos = (vertices: Punto[]) => vertices.map(([x, y]) => `${x},${y}`).join(" ");
@@ -70,9 +86,26 @@ function ladoMenor(vertices: Punto[]): number {
 
 const CLASE_BLOQUE = "fill-sky-600/80 stroke-sky-300";
 
-export function VistaLayout({ terreno, caminos, caminosGuia, bloques, orientacionNorte, desactualizado, inversores }: Props) {
+export function VistaLayout({
+  terreno,
+  caminos,
+  caminosGuia,
+  bloques,
+  orientacionNorte,
+  desactualizado,
+  inversores,
+  editable = false,
+  seleccionado = null,
+  onSeleccionar,
+  onIniciarArrastre,
+  onArrastrar,
+}: Props) {
+  const grupo = useRef<SVGGElement>(null);
+  // Arrastre en curso: qué bloque y dónde empezó, en metros del terreno
+  const arrastre = useRef<{ clave: number; inicio: Punto } | null>(null);
   const porInversor = (inversores?.length ?? 0) > 0;
   const clase = (b: BloqueDibujo) => {
+    if (b.problema) return "fill-red-500/70 stroke-red-800";
     if (!porInversor) return CLASE_BLOQUE;
     const color = colorInversor(b.inversor ?? 0);
     return `${color.relleno} ${color.borde}`;
@@ -84,17 +117,51 @@ export function VistaLayout({ terreno, caminos, caminosGuia, bloques, orientacio
   const paso = pasoCuadricula(extension);
   const fuente = extension / 45;
 
+  /** Pantalla → metros del terreno, invirtiendo la matriz del grupo volteado. */
+  function aTerreno(evento: PointerEvent): Punto | null {
+    const matriz = grupo.current?.getScreenCTM();
+    if (!matriz) return null;
+    const p = new DOMPoint(evento.clientX, evento.clientY).matrixTransform(matriz.inverse());
+    return [p.x, p.y];
+  }
+
+  function alPresionarBloque(evento: PointerEvent<SVGPolygonElement>, clave: number) {
+    if (!editable) return;
+    evento.stopPropagation();
+    onSeleccionar?.(clave);
+    const inicio = aTerreno(evento);
+    if (!inicio) return;
+    onIniciarArrastre?.(clave);
+    arrastre.current = { clave, inicio };
+    (evento.currentTarget.ownerSVGElement ?? evento.currentTarget).setPointerCapture?.(evento.pointerId);
+  }
+
+  function alMover(evento: PointerEvent<SVGSVGElement>) {
+    const a = arrastre.current;
+    if (!a) return;
+    const actual = aTerreno(evento);
+    if (actual) onArrastrar?.(a.clave, [actual[0] - a.inicio[0], actual[1] - a.inicio[1]]);
+  }
+
+  const soltar = () => {
+    arrastre.current = null;
+  };
+
   return (
     <div className="flex h-[560px] w-full flex-col overflow-hidden rounded-xl border border-acero-200 bg-superficie">
       <div className="relative min-h-0 flex-1">
         <svg
           viewBox={`${lim.minX} ${-lim.maxY} ${ancho} ${alto}`}
           preserveAspectRatio="xMidYMid meet"
-          className="h-full w-full select-none"
+          className={["h-full w-full select-none", editable ? "touch-none" : ""].join(" ")}
           role="img"
           aria-label="Plano del layout solar"
+          onPointerMove={alMover}
+          onPointerUp={soltar}
+          onPointerCancel={soltar}
+          onPointerDown={() => editable && onSeleccionar?.(null)}
         >
-          <g transform="scale(1,-1)">
+          <g ref={grupo} transform="scale(1,-1)">
             {marcas(lim.minX, lim.maxX, paso).map((x) => (
               <line key={`vx${x}`} x1={x} y1={lim.minY} x2={x} y2={lim.maxY} className="stroke-acero-100" strokeWidth={1} vectorEffect="non-scaling-stroke" />
             ))}
@@ -117,14 +184,16 @@ export function VistaLayout({ terreno, caminos, caminosGuia, bloques, orientacio
                 <polygon
                   key={b.clave}
                   points={puntos(b.vertices)}
-                  className={clase(b)}
-                  strokeWidth={1}
+                  className={[clase(b), editable ? "cursor-move" : ""].join(" ")}
+                  strokeWidth={b.clave === seleccionado ? 3 : 1}
                   vectorEffect="non-scaling-stroke"
+                  data-testid={editable ? `bloque-${b.clave}` : undefined}
+                  onPointerDown={(e) => alPresionarBloque(e, b.clave)}
                 >
                   <title>
                     {`Bloque ${b.tipo} · ${b.paneles_largo} × ${b.paneles_ancho} = ${b.paneles_largo * b.paneles_ancho} paneles`}
                     {porInversor ? ` · Inversor ${(b.inversor ?? 0) + 1}` : ""}
-                    {b.en_proporcion ? " · compacto" : " · no compacto"}
+                    {b.problema ? ` · ${b.problema}` : b.en_proporcion ? " · compacto" : " · no compacto"}
                   </title>
                 </polygon>
               ))}
@@ -142,10 +211,17 @@ export function VistaLayout({ terreno, caminos, caminosGuia, bloques, orientacio
               ))}
               {/* No compacto: borde ámbar punteado encima del bloque */}
               {bloques
-                .filter((b) => !b.en_proporcion)
+                .filter((b) => !b.en_proporcion && !b.problema)
                 .map((b) => (
                   <polygon key={`p${b.clave}`} points={puntos(b.vertices)} fill="none" className="pointer-events-none stroke-amber-400" strokeWidth={2.5} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" />
                 ))}
+              {/* Contorno del bloque elegido, encima de todo */}
+              {editable &&
+                bloques
+                  .filter((b) => b.clave === seleccionado)
+                  .map((b) => (
+                    <polygon key={`s${b.clave}`} points={puntos(b.vertices)} fill="none" className="pointer-events-none stroke-solar-500" strokeWidth={3} vectorEffect="non-scaling-stroke" />
+                  ))}
             </g>
           </g>
 

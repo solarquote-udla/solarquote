@@ -144,13 +144,15 @@ def test_sin_configurar_responde_503_y_no_la_marca_enviada(api, db, h, monkeypat
     assert cotizacion.enviada_at is None
 
 
-def test_brevo_rechaza_responde_502_y_no_la_marca_enviada(api, db, h, monkeypatch, correo_configurado) -> None:  # noqa: F811
-    monkeypatch.setattr(httpx, "post", _BrevoFalso(codigo=400, cuerpo={"code": "invalid_parameter", "message": "x"}))
+def test_brevo_rechaza_responde_502_y_no_la_marca_enviada(api, db, h, monkeypatch, correo_configurado, caplog) -> None:  # noqa: F811
+    monkeypatch.setattr(httpx, "post", _BrevoFalso(codigo=400, cuerpo={"code": "invalid_parameter", "message": "cuenta-x"}))
     cotizacion = _cotizacion_con_materiales(db)
 
     r = api.post(f"/api/cotizaciones/{cotizacion.id}/enviar-correo", headers=h)
 
     assert r.status_code == 502
+    assert r.json()["detail"] == "No se pudo enviar el correo. Inténtalo de nuevo en unos minutos."
+    assert "cuenta-x" in caplog.text, "el detalle de Brevo queda en el log"
     db.refresh(cotizacion)
     assert cotizacion.enviada_at is None
 
@@ -162,7 +164,8 @@ def test_sin_conexion_con_brevo_responde_502(api, db, h, monkeypatch, correo_con
     r = api.post(f"/api/cotizaciones/{cotizacion.id}/enviar-correo", headers=h)
 
     assert r.status_code == 502
-    assert "No se pudo conectar" in r.json()["detail"]
+    assert r.json()["detail"] == "No se pudo enviar el correo. Inténtalo de nuevo en unos minutos."
+    assert "sin red" not in r.text
 
 
 def test_404_si_no_existe(api, h, brevo) -> None:  # noqa: F811

@@ -492,6 +492,10 @@ export interface LayoutGenerar {
   pasillo_este_oeste_m: number;
   /** Separación entre bloques de una misma franja, en metros */
   pasillo_norte_sur_m: number;
+  /** Cada cuántas franjas va el pasillo de inversores, más ancho. Null = ninguno. */
+  pasillo_inversores_cada?: number | null;
+  /** Ancho del pasillo de inversores, en metros */
+  pasillo_inversores_m?: number;
   /** 0.2 = ±20 % respecto al bloque compacto A = 3 × L. Sin valor, el del backend (la pantalla ya no lo pide). */
   tolerancia_proporcion?: number;
   capacidad_deseada_kwp: number | null;
@@ -871,6 +875,10 @@ export interface MaterialAValidar {
   unidad: string;
   /** Cantidad cotizada */
   cantidad: number;
+  /** Va en el despacho de planta (las varillas) */
+  se_despacha: boolean;
+  /** Se revisa en la recepción (todo menos la logística) */
+  se_recibe: boolean;
 }
 
 export interface FotoValidacion {
@@ -891,10 +899,8 @@ export interface ItemDespacho {
 }
 
 export interface Despacho {
-  fabricado_por: string;
-  soldado_por: string;
-  contado_por: string;
-  despachado_por: string;
+  /** Encargado de empaque y calidad: el usuario que registró el despacho */
+  encargado: string;
   destino: string;
   justificacion: string | null;
   registrado_por: string;
@@ -922,6 +928,8 @@ export interface Recepcion {
   created_at: string;
   items: ItemRecepcion[];
   fotos: FotoValidacion[];
+  /** Foto de la guía de remisión firmada por quien recibe */
+  guia: FotoValidacion | null;
   revisados: number;
   diferencias: number;
   pendientes: number;
@@ -947,13 +955,11 @@ export interface Validacion {
   despacho: Despacho | null;
   recepcion: Recepcion | null;
   linea_tiempo: EventoEstado[];
+  /** Dirección del proyecto, para el destino del despacho */
+  destino_sugerido: string | null;
 }
 
 export interface DespachoCrear {
-  fabricado_por: string;
-  soldado_por: string;
-  contado_por: string;
-  despachado_por: string;
   destino: string;
   justificacion: string | null;
   items: { material_id: number; cantidad_despachada: number; conteo_ia: number | null }[];
