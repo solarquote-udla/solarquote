@@ -172,8 +172,8 @@ test("Caso de referencia: del cliente a la proforma", async ({ page }, info) => 
   await iniciarSesion(page);
   ({ numero: proforma, id: cotizacionId } = await emitirCotizacion(page, info));
 
-  await test.step("Proforma: descarga en Word y Excel", async () => {
-    for (const [boton, extension] of [["Descargar Word", "docx"], ["Descargar Excel", "xlsx"]] as const) {
+  await test.step("Proforma: descarga en PDF y Excel", async () => {
+    for (const [boton, extension] of [["Descargar PDF", "pdf"], ["Descargar Excel", "xlsx"]] as const) {
       const descarga = page.waitForEvent("download");
       await page.getByRole("button", { name: boton }).click();
       const archivo = await descarga;

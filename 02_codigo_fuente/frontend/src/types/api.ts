@@ -749,6 +749,18 @@ export interface CotizacionDetalle {
   materiales: MaterialCotizado[];
 }
 
+/** Espejo de `EnlaceWhatsappLeer`: lo que hace falta para abrir WhatsApp con la proforma */
+export interface EnlaceWhatsapp {
+  enlace: string;
+  /** Hasta cuándo funciona el enlace: la vigencia de la proforma */
+  vence: string;
+  mensaje: string;
+  /** Solo dígitos, con el código de país; null si no se reconoce: WhatsApp pide elegir el chat */
+  telefono: string | null;
+  whatsapp_url: string;
+  cotizacion: CotizacionDetalle;
+}
+
 export interface CotizacionesPorPeriodo {
   periodo: string; // "AAAA-MM", en hora de Ecuador
   cantidad: number;
