@@ -267,7 +267,7 @@ describe("Confirmación del boceto", () => {
     expect(bocetos.guardarPanelBoceto).toHaveBeenCalledWith(5, 7);
     // 2.960 paneles × 720 Wp = 2.131,2 kWp
     expect(screen.getByText("kWp").previousElementSibling?.textContent).toBe("2.131,2");
-    expect(screen.getByText(/kWp = 2.960 paneles × 720 Wp/)).toBeTruthy();
+    expect(screen.getByText(/kWp = 2\.960 paneles × 720 Wp ÷ 1\.000\./)).toBeTruthy();
     expect(screen.queryByText(/Sin kWp/)).toBeNull();
     expect((screen.getByLabelText("Panel") as HTMLSelectElement).value).toBe("7");
   });
