@@ -323,13 +323,16 @@ respuesta del `POST`, en el momento de crear.
 ### RF-07 — Documento de la proforma
 
 Dos rutas de descarga, con el mismo permiso que el detalle (RF-10): es la
-misma información del `CotizacionDetalleLeer`, solo que en Word o Excel.
+misma información del `CotizacionDetalleLeer`, solo que en PDF o Excel.
 No se recalcula nada, igual que el detalle.
 
 | Método | Ruta | Permiso | Respuesta | Uso |
 |---|---|---|---|---|
-| `GET` | `/api/cotizaciones/{id}/proforma.docx` | `historial` o `generar_layout` | `200`, documento Word | Descargar la proforma en Word |
-| `GET` | `/api/cotizaciones/{id}/proforma.xlsx` | igual | `200`, hoja de cálculo Excel | Descargar la proforma en Excel |
+| `GET` | `/api/cotizaciones/{id}/proforma.pdf` | `historial` o `generar_layout` | `200`, documento PDF | Ver o descargar la proforma que se envía al cliente |
+| `GET` | `/api/cotizaciones/{id}/proforma.xlsx` | igual | `200`, hoja de cálculo Excel | Descargar la proforma en Excel para editarla |
+
+La descarga en Word (`proforma.docx`) se quitó en diciembre: Santi no la
+usaba y la pantalla ahora ofrece el PDF.
 
 Formato institucional, calcado de la proforma real de HEXtructure
 de referencia: encabezado con los datos del oferente
@@ -358,10 +361,11 @@ no aparece en el documento; las condiciones comerciales (concepto,
 plazo, forma de pago, validez, garantía, notas fijas) sí tienen un valor
 por defecto en `config.py`, porque no son sensibles.
 
-El nombre del archivo es `Proforma {numero_proforma}.{docx|xlsx}` — o
-`Proforma cotizacion-{id}.{docx|xlsx}` si todavía no se asignó el número
-(cotización en borrador). Generado en memoria con `python-docx` y
-`openpyxl` (`app/services/documentos.py`); no se guarda en la base.
+El nombre del archivo es `Proforma {numero_proforma}.{pdf|xlsx}` — o
+`Proforma cotizacion-{id}.{pdf|xlsx}` si todavía no se asignó el número
+(cotización en borrador). Generado en memoria con `fpdf2`
+(`app/services/documentos_pdf.py`) y `openpyxl`
+(`app/services/documentos.py`); no se guarda en la base.
 
 #### Errores
 

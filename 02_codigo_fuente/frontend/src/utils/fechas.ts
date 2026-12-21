@@ -14,6 +14,14 @@ export function fechaHora(iso: string | null, siVacio = "—"): string {
 }
 
 /**
+ * Cierra una frase con punto sin repetirlo: una hora como "09:39 a. m."
+ * ya termina en punto y salía "a. m.." (prueba en el iPhone, 21 de diciembre).
+ */
+export function cerrarFrase(texto: string): string {
+  return texto.endsWith(".") ? texto : `${texto}.`;
+}
+
+/**
  * "AAAA-MM-DD" a partir de los campos locales (no `toISOString`, que
  * convierte a UTC y puede correr la fecha un día según la hora).
  */

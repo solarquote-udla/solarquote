@@ -275,7 +275,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
   if (cargando) return <p className="p-4 text-sm text-acero-500">Cargando cotización…</p>;
   if (errorCarga || !validacion) {
     return (
-      <p role="alert" className="bg-red-50 p-4 text-sm text-red-700">
+      <p role="alert" className="border-l-2 border-l-red-700 bg-red-50 p-4 text-sm text-red-700">
         {errorCarga ?? "No se encontró la cotización."}
       </p>
     );
@@ -308,7 +308,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
       ) : (
         <>
           {error && (
-            <div role="alert" className="bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div role="alert" className="border-l-2 border-l-red-700 bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}
             </div>
           )}
@@ -420,10 +420,12 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
                         <input
                           aria-label={`Despachada ${m.codigo}`}
                           inputMode="numeric"
+                          aria-invalid={esCantidad(valor) ? undefined : true}
+                          aria-describedby={esCantidad(valor) ? undefined : "impedimento-despacho"}
                           value={valor}
                           onChange={(e) => setEditadas((c) => ({ ...c, [m.material_id]: e.target.value }))}
                           className={`w-24 rounded-md border px-2 py-1 text-right text-sm text-acero-900 ${
-                            esCantidad(valor) ? "border-acero-300 bg-acero-50" : "border-red-400 bg-red-50"
+                            esCantidad(valor) ? "border-acero-300 bg-acero-50" : "border-red-400 bg-red-50 ring-1 ring-red-400"
                           }`}
                         />
                       </td>
@@ -467,7 +469,10 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
               <label className={`${ETIQUETA} sm:col-span-2`}>
                 Justificación de diferencias {diferencias.length > 0 ? "*" : "(solo si alguna cantidad difiere)"}
                 <textarea
-                  className={`mt-1 ${CAMPO} ${diferencias.length > 0 && !justificacion.trim() ? "border-amber-400" : ""}`}
+                  aria-required={diferencias.length > 0 ? true : undefined}
+                  aria-invalid={diferencias.length > 0 && !justificacion.trim() ? true : undefined}
+                  aria-describedby={diferencias.length > 0 ? "diferencias-despacho" : undefined}
+                  className={`mt-1 ${CAMPO} ${diferencias.length > 0 && !justificacion.trim() ? "border-amber-400 ring-1 ring-amber-400" : ""}`}
                   rows={3}
                   maxLength={2000}
                   value={justificacion}
@@ -477,7 +482,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
               </label>
             </div>
             {diferencias.length > 0 && (
-              <p className="mt-2 text-xs text-amber-800">
+              <p id="diferencias-despacho" className="mt-2 text-xs text-amber-800">
                 {diferencias.length === 1 ? "1 material difiere" : `${diferencias.length} materiales difieren`} de lo
                 cotizado: {diferencias.map((m) => m.codigo).join(", ")}.
               </p>
@@ -485,7 +490,11 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-3 px-4 py-3">
-            {impedimento && <p className="text-xs text-acero-500">{impedimento}</p>}
+            {impedimento && (
+              <p id="impedimento-despacho" className="text-xs text-acero-500">
+                {impedimento}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => void unaVez("despachar", confirmar)}

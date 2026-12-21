@@ -233,14 +233,25 @@ describe("Despacho en planta", () => {
     expect(botonDespachar().disabled).toBe(true);
     expect(screen.getByText(/escribe la justificación/)).toBeTruthy();
     expect(screen.getByText(/1 material difiere de lo cotizado: VAR1650/)).toBeTruthy();
+    const justificacion = screen.getByPlaceholderText(/Por qué sale una cantidad distinta/);
+    expect(justificacion.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(justificacion.getAttribute("aria-describedby") ?? "")?.textContent).toMatch(
+      /1 material difiere/,
+    );
 
-    fireEvent.change(screen.getByPlaceholderText(/Por qué sale una cantidad distinta/), {
+    fireEvent.change(justificacion, {
       target: { value: "Dos con fallas" },
     });
     expect(botonDespachar().disabled).toBe(false);
+    expect(justificacion.getAttribute("aria-invalid")).toBeNull();
+    expect(despachada("VAR1650").getAttribute("aria-invalid")).toBeNull();
 
     fireEvent.change(despachada("VAR1650"), { target: { value: "-3" } });
     expect(botonDespachar().disabled).toBe(true);
+    expect(despachada("VAR1650").getAttribute("aria-invalid")).toBe("true");
+    expect(
+      document.getElementById(despachada("VAR1650").getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toMatch(/número entero/);
   });
 
   it("el conteo de la IA llena la cantidad despachada del material de la foto", async () => {
@@ -428,6 +439,20 @@ describe("Recepción en terreno", () => {
     expect(await screen.findByText("SEGUIMIENTO")).toBeTruthy();
   });
 
+  it("en el celular: el lote va antes que la lista, botones de 48 px y la acción principal fija abajo", async () => {
+    await abrirRecepcion();
+    const lista = screen.getByText("COTIZACIÓN DESPACHADA").closest("aside") as HTMLElement;
+    expect(lista.className).toContain("order-2");
+    for (const boton of within(within(fila("VAR1650")).getByRole("group")).getAllByRole("button")) {
+      expect(boton.className).toContain("min-h-12");
+    }
+    const acciones = screen.getByTestId("acciones-recepcion");
+    expect(acciones.className).toContain("sticky");
+    expect(within(acciones).getByText("Generar reporte de recepción").className).toContain("min-h-12");
+    // Letra de 16 px en los campos: con menos, Safari del iPhone acerca la pantalla al escribir
+    expect((screen.getByPlaceholderText("Instalador u operario que recibe en obra") as HTMLInputElement).className).toContain("text-base");
+  });
+
   it("Limpiar vuelve todo el checklist a pendiente", async () => {
     await abrirRecepcion();
     fireEvent.click(within(fila("VAR1350")).getByText("OK"));
@@ -485,6 +510,11 @@ describe("Reporte de recepción", () => {
     await abrirRecibida();
     await act(async () => fireEvent.click(screen.getByText("Descargar reporte (PDF)")));
     expect(screen.getByRole("alert").textContent).toContain("Todavía no se registra la recepción");
+  });
+
+  it("la fecha de la recepción no deja dos puntos al final (a. m..)", async () => {
+    await abrirRecibida();
+    expect(screen.getByText(/La recepción ya se registró/).textContent).not.toMatch(/\.\.$/);
   });
 
   it("un lote que todavía no se recibe no ofrece el reporte", async () => {
