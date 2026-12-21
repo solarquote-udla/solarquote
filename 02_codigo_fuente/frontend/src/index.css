@@ -176,3 +176,34 @@ body {
     outline-offset: -2px;
   }
 }
+
+/* ─── Utilidades del celular (reglas de interfaz, 21 de diciembre) ───
+   Ver 01_documentacion/arquitectura/REGLAS-INTERFAZ.md. Se definen una sola
+   vez para que todas las pantallas midan lo mismo:
+   - control-tactil: 48 px de alto en el celular y 40 px desde sm.
+   - texto-control: 16 px en el celular (con menos, el iPhone acerca la
+     pantalla al escribir) y 14 px desde sm.
+   - texto-sobre-solar: texto oscuro sobre el naranja en los dos temas; el
+     blanco sobre solar-500 no llega a 4,5:1. ─── */
+@utility control-tactil {
+  min-height: 3rem;
+  @variant sm {
+    min-height: 2.5rem;
+  }
+}
+
+@utility texto-control {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  @variant sm {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+}
+
+@utility texto-sobre-solar {
+  color: var(--color-acero-50);
+  @variant claro {
+    color: var(--color-acero-900);
+  }
+}
