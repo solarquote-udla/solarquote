@@ -32,6 +32,7 @@ import {
 } from "@/services/validacion";
 import { ETIQUETAS_ESTADO_ITEM, EstadoCotizacion, type EstadoItemRecepcion, type Validacion } from "@/types/api";
 import { formatoCantidad } from "@/utils/dinero";
+import { guardarArchivo } from "@/utils/descargas";
 import { fechaHora } from "@/utils/fechas";
 
 const CAMPO =
@@ -256,12 +257,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
     setErrorReporte(null);
     setDescargando(true);
     try {
-      const blob = await obtenerReporteRecepcion(validacion.cotizacion_id);
-      const enlace = document.createElement("a");
-      enlace.href = URL.createObjectURL(blob);
-      enlace.download = nombreReporteRecepcion(validacion);
-      enlace.click();
-      URL.revokeObjectURL(enlace.href);
+      guardarArchivo(await obtenerReporteRecepcion(validacion.cotizacion_id), nombreReporteRecepcion(validacion));
     } catch (e) {
       setErrorReporte(mensajeDeError(e, "No se pudo descargar el reporte"));
     } finally {

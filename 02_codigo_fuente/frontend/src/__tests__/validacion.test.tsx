@@ -471,6 +471,7 @@ describe("Reporte de recepción", () => {
     }
   });
 
+  // El 409 real llega como Blob: lo convierte el interceptor de api.ts (api.test.tsx)
   it("si falla la descarga lo dice ahí mismo", async () => {
     vi.mocked(servicio.obtenerReporteRecepcion).mockRejectedValue(
       new AxiosError("409", "ERR", undefined, undefined, {
