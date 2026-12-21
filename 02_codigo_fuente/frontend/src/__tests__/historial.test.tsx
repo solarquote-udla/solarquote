@@ -201,15 +201,14 @@ describe("CotizacionDetallePage", () => {
     expect(vi.mocked(cotizaciones.obtenerCotizacion)).toHaveBeenCalledWith(1);
   });
 
-  it("muestra la línea de tiempo de la propuesta con el enlace al seguimiento (RF-16)", async () => {
+  it("muestra la línea de tiempo de la propuesta, sin el enlace al despacho (RF-16)", async () => {
     montar(<CotizacionDetallePage />, "/cotizaciones/1", ["/cotizaciones/:cotizacionId"]);
 
     const linea = await screen.findByRole("list", { name: "Estado de la propuesta" });
     expect(within(linea).getByText("Jorge Vela")).toBeTruthy();
     expect(within(linea).getByText("siguiente")).toBeTruthy();
-    expect(screen.getByText("Ver despacho y recepción").closest("a")?.getAttribute("href")).toBe(
-      "/validacion/seguimiento/1",
-    );
+    // Sin el enlace al despacho y la recepción (revisión del 16 de diciembre)
+    expect(screen.queryByText("Ver despacho y recepción")).toBeNull();
     expect(vi.mocked(validacion.obtenerValidacion)).toHaveBeenCalledWith(1);
   });
 });

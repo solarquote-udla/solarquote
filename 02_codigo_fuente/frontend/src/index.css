@@ -153,3 +153,26 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+/* ─── Foco visible con teclado (revisión del 20 de diciembre) ───
+   Un solo contorno para toda la app: 2 px de solar-700, que por la
+   escala invertida es ámbar claro en el tema oscuro y café en el claro,
+   y contrasta con el fondo en los dos. Con :focus-visible no aparece al
+   hacer clic con el mouse, solo al moverse con Tab.
+
+   Va en @layer base para que no pise a los campos que ya tienen su
+   propio foco (focus:border-solar-500 focus:ring-1, en utilidades).
+
+   Dentro de una barra lateral (<aside>, que suele tener desplazamiento y
+   recorta lo que sale) o de un grupo de botones pegados, el contorno va
+   hacia adentro para que no se corte ni lo tape el botón vecino. ─── */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-solar-700);
+    outline-offset: 2px;
+  }
+
+  :where(aside, [role="group"]) :focus-visible {
+    outline-offset: -2px;
+  }
+}

@@ -11,37 +11,35 @@
  *
  * Mientras no se haya enviado al cliente, "Editar cotización" (junto a
  * los materiales) corrige las condiciones, las cantidades y los precios
- * unitarios (pedido de Joseph del 7 de diciembre). Al
- * enviarla por correo o WhatsApp se pide confirmar, porque desde ahí ya no
- * se puede corregir.
+ * unitarios (pedido de Joseph del 7 de diciembre).
+ *
+ * La proforma se descarga en PDF (la que se envía) o en Excel (para
+ * editarla), y se envía por correo o WhatsApp desde el sistema (ver
+ * EnvioProforma). Al primer envío ya no se puede corregir.
  */
 
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
-import { DialogoConfirmar } from "@/components/DialogoConfirmar";
 import { EdicionCotizacion } from "@/components/EdicionCotizacion";
+import { EnvioProforma } from "@/components/EnvioProforma";
 import { EstadoCotizacionBadge } from "@/components/EstadoCotizacionBadge";
 import { LineaTiempoPropuesta } from "@/components/LineaTiempoPropuesta";
 import { PlantaCotizacion } from "@/components/PlantaCotizacion";
 import { mensajeDeError } from "@/services/api";
-import { marcarCotizacionEnviada, obtenerCotizacion, obtenerProformaExcel, obtenerProformaWord } from "@/services/cotizaciones";
-import { useAccionUnica } from "@/hooks/useAccionUnica";
+import { obtenerCotizacion, obtenerProformaExcel, obtenerProformaPdf } from "@/services/cotizaciones";
 import { useAuth } from "@/hooks/useAuth";
 import { obtenerValidacion } from "@/services/validacion";
 import { CondicionesCotizacion } from "@/components/CondicionesCotizacion";
 import { EstadoCotizacion, Permiso, type CotizacionDetalle, type EventoEstado } from "@/types/api";
 import { formatoCantidad, formatoMoneda } from "@/utils/dinero";
 import { fechaHora } from "@/utils/fechas";
-import { enlaceCorreoProforma, enlaceWhatsappProforma, nombreArchivoProforma, problemaWhatsapp } from "@/utils/proforma";
+import { nombreArchivoProforma } from "@/utils/proforma";
 
 const formatoPorcentaje = new Intl.NumberFormat("es-EC", { maximumFractionDigits: 2 });
 
 const BOTON_DESCARGA =
   "rounded-md border border-acero-300 px-4 py-2 text-center text-sm text-acero-700 hover:bg-acero-100 disabled:cursor-not-allowed disabled:opacity-50";
-const BOTON_ENVIO =
-  "rounded-md border border-acero-300 px-4 py-2 text-center text-sm text-acero-700 hover:bg-acero-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:pointer-events-none";
-
 /** Ruta por la que se llegó al detalle (con los filtros del historial activos) */
 interface EstadoNavegacion {
   volverA?: string;
@@ -50,23 +48,19 @@ interface EstadoNavegacion {
 export function CotizacionDetallePage() {
   const { cotizacionId } = useParams();
   const location = useLocation();
-  const volverA = (location.state as EstadoNavegacion | null)?.volverA ?? "/historial?vista=cotizaciones";
+  const volverA = (location.state as EstadoNavegacion | null)?.volverA ?? "/consultas/cotizaciones";
   const navegar = useNavigate();
   // Vuelve a la pantalla de antes (la confirmación del proyecto, el historial...); si se abrió directo, al historial
   const volver = () => void (location.key !== "default" ? navegar(-1) : navegar(volverA));
   const [cotizacion, setCotizacion] = useState<CotizacionDetalle | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [descargando, setDescargando] = useState<"docx" | "xlsx" | null>(null);
+  const [descargando, setDescargando] = useState<"ver" | "pdf" | "xlsx" | null>(null);
   const [errorDescarga, setErrorDescarga] = useState<string | null>(null);
   const [lineaTiempo, setLineaTiempo] = useState<EventoEstado[] | null>(null);
-  const correoHref = cotizacion ? enlaceCorreoProforma(cotizacion) : null;
-  const whatsappHref = cotizacion ? enlaceWhatsappProforma(cotizacion) : null;
   const { tienePermiso } = useAuth();
-  const unaVez = useAccionUnica();
   const [editando, setEditando] = useState(false);
   const [avisoEdicion, setAvisoEdicion] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
-  const [envio, setEnvio] = useState<"correo" | "whatsapp" | null>(null);
   const enviada = Boolean(cotizacion?.enviada_at);
   const puedeEditar =
     cotizacion !== null &&
@@ -74,55 +68,12 @@ export function CotizacionDetallePage() {
     cotizacion.estado === EstadoCotizacion.COTIZADA &&
     (tienePermiso(Permiso.GENERAR_LAYOUT) || tienePermiso(Permiso.CARGAR_BOCETO));
 
-  /** Antes del primer envío se confirma: desde ahí la cotización ya no se corrige. */
-  function alEnviar(medio: "correo" | "whatsapp") {
-    return (evento: React.MouseEvent<HTMLAnchorElement>) => {
-      // Mientras se edita no se envía, tampoco con el teclado
-      if (editando) {
-        evento.preventDefault();
-        return;
-      }
-      if (enviada) return;
-      evento.preventDefault();
-      setEnvio(medio);
-    };
-  }
-
-  /**
-   * Primero se marca como enviada y solo si eso funciona se abre el correo
-   * o WhatsApp: así el cliente nunca recibe una versión que el sistema siga
-   * dejando corregir. La pestaña de WhatsApp se abre vacía en el mismo clic
-   * (si no, el navegador la bloquea) y se cierra si el servidor falla.
-   */
-  async function confirmarEnvio() {
-    if (!cotizacion || !envio) return;
-    const medio = envio;
-    setEnvio(null);
-    const ventana = medio === "whatsapp" ? window.open("", "_blank") : null;
-    try {
-      setCotizacion(await marcarCotizacionEnviada(cotizacion.id));
-    } catch (e) {
-      ventana?.close();
-      setAvisoEdicion({ tipo: "error", texto: mensajeDeError(e, "No se pudo marcar la cotización como enviada") });
-      return;
-    }
-    if (medio === "correo" && correoHref) window.location.href = correoHref;
-    if (medio === "whatsapp" && whatsappHref) {
-      if (ventana) {
-        ventana.opener = null;
-        ventana.location.href = whatsappHref;
-      } else {
-        window.open(whatsappHref, "_blank", "noreferrer");
-      }
-    }
-  }
-
-  async function descargarProforma(extension: "docx" | "xlsx") {
+  async function descargarProforma(extension: "pdf" | "xlsx") {
     if (!cotizacion) return;
     setDescargando(extension);
     setErrorDescarga(null);
     try {
-      const blob = extension === "docx" ? await obtenerProformaWord(cotizacion.id) : await obtenerProformaExcel(cotizacion.id);
+      const blob = extension === "pdf" ? await obtenerProformaPdf(cotizacion.id) : await obtenerProformaExcel(cotizacion.id);
       const enlace = document.createElement("a");
       enlace.href = URL.createObjectURL(blob);
       enlace.download = nombreArchivoProforma(cotizacion, extension);
@@ -130,6 +81,30 @@ export function CotizacionDetallePage() {
       URL.revokeObjectURL(enlace.href);
     } catch (e) {
       setErrorDescarga(mensajeDeError(e, "No se pudo descargar la proforma"));
+    } finally {
+      setDescargando(null);
+    }
+  }
+
+  /**
+   * La proforma tal como se envía, en otra pestaña, sin descargarla
+   * (revisión del 16 de diciembre). La pestaña se abre en el mismo clic, si
+   * no el navegador la bloquea, y se cierra si la descarga falla.
+   */
+  async function verProforma() {
+    if (!cotizacion) return;
+    setDescargando("ver");
+    setErrorDescarga(null);
+    const ventana = window.open("", "_blank");
+    try {
+      const url = URL.createObjectURL(await obtenerProformaPdf(cotizacion.id));
+      if (ventana) ventana.location.href = url;
+      else window.open(url, "_blank");
+      // La pestaña ya la cargó; se libera después para no cortarla
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      ventana?.close();
+      setErrorDescarga(mensajeDeError(e, "No se pudo abrir la proforma"));
     } finally {
       setDescargando(null);
     }
@@ -175,7 +150,7 @@ export function CotizacionDetallePage() {
         </button>
         <span className="mx-2">·</span>
         <Link to={volverA} className="hover:text-solar-700 hover:underline">
-          Historial
+          Cotizaciones
         </Link>
         <span className="mx-2">/</span>
         <span className="text-acero-700">Cotización {cotizacionId}</span>
@@ -200,13 +175,16 @@ export function CotizacionDetallePage() {
                 <p className="mt-1 text-xs text-acero-500">Enviada el {fechaHora(cotizacion.enviada_at)}: ya no se puede corregir.</p>
               )}
               <div className="mt-3 flex justify-end gap-2">
+                <button type="button" onClick={() => void verProforma()} disabled={descargando !== null} className={BOTON_DESCARGA}>
+                  {descargando === "ver" ? "Abriendo…" : "Ver PDF"}
+                </button>
                 <button
                   type="button"
-                  onClick={() => void descargarProforma("docx")}
+                  onClick={() => void descargarProforma("pdf")}
                   disabled={descargando !== null}
                   className={BOTON_DESCARGA}
                 >
-                  {descargando === "docx" ? "Descargando…" : "Descargar Word"}
+                  {descargando === "pdf" ? "Descargando…" : "Descargar PDF"}
                 </button>
                 <button
                   type="button"
@@ -217,31 +195,16 @@ export function CotizacionDetallePage() {
                   {descargando === "xlsx" ? "Descargando…" : "Descargar Excel"}
                 </button>
               </div>
-              <div className="mt-2 flex justify-end gap-2">
-                <a
-                  href={editando ? undefined : (correoHref ?? undefined)}
-                  tabIndex={editando ? -1 : undefined}
-                  onClick={alEnviar("correo")}
-                  aria-disabled={!correoHref || editando}
-                  title={correoHref ? undefined : "El cliente no tiene correo registrado"}
-                  className={BOTON_ENVIO}
-                >
-                  Enviar por correo
-                </a>
-                <a
-                  href={editando ? undefined : (whatsappHref ?? undefined)}
-                  tabIndex={editando ? -1 : undefined}
-                  target={whatsappHref ? "_blank" : undefined}
-                  rel="noreferrer"
-                  onClick={alEnviar("whatsapp")}
-                  aria-disabled={!whatsappHref || editando}
-                  title={cotizacion ? (problemaWhatsapp(cotizacion) ?? undefined) : undefined}
-                  className={BOTON_ENVIO}
-                >
-                  Enviar por WhatsApp
-                </a>
+              <div className="mt-2">
+                <EnvioProforma
+                  cotizacion={cotizacion}
+                  deshabilitado={editando}
+                  onEnviada={(actualizada, aviso) => {
+                    setCotizacion(actualizada);
+                    setAvisoEdicion({ tipo: "ok", texto: aviso });
+                  }}
+                />
               </div>
-              <p className="mt-1 text-xs text-acero-400">Descarga el documento primero: no se adjunta solo.</p>
             </div>
           </div>
 
@@ -265,15 +228,8 @@ export function CotizacionDetallePage() {
 
           {lineaTiempo && (
             <section className="mt-4 rounded-md border border-acero-200 bg-superficie p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-acero-900">Estado de la propuesta</h2>
-                <Link
-                  to={`/validacion/seguimiento/${cotizacion.id}`}
-                  className="text-sm font-medium text-solar-700 hover:underline"
-                >
-                  Ver despacho y recepción
-                </Link>
-              </div>
+              {/* Sin el enlace al despacho y la recepción: aquí se consulta la proforma (revisión del 16 de diciembre) */}
+              <h2 className="text-sm font-semibold text-acero-900">Estado de la propuesta</h2>
               <div className="mt-4">
                 <LineaTiempoPropuesta eventos={lineaTiempo} />
               </div>
@@ -426,16 +382,6 @@ export function CotizacionDetallePage() {
         </>
       ) : null}
 
-      {envio && (
-        <DialogoConfirmar
-          titulo="¿Enviar la cotización?"
-          mensaje="Al enviarla ya no se puede corregir. Descarga el documento antes: no se adjunta solo."
-          confirmar={envio === "correo" ? "Enviar por correo" : "Enviar por WhatsApp"}
-          tono="normal"
-          onCancelar={() => setEnvio(null)}
-          onConfirmar={() => void unaVez("enviar", confirmarEnvio)}
-        />
-      )}
     </div>
   );
 }
