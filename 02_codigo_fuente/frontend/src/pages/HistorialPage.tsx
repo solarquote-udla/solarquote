@@ -125,7 +125,7 @@ function ProyectosEnCurso() {
         aria-label="Buscar proyectos"
       />
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-acero-200 bg-superficie">
+      <div className="mt-4 overflow-x-auto rounded-xl border border-acero-200 bg-superficie" data-testid="tabla-consultas">
         {cargando ? (
           <p className="p-6 text-sm text-acero-500">Cargando proyectos…</p>
         ) : errorCarga ? (
@@ -140,7 +140,7 @@ function ProyectosEnCurso() {
             )}
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[40rem] text-sm">
             <thead className="bg-acero-50 text-left text-xs uppercase tracking-wide text-acero-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Proyecto</th>
@@ -369,7 +369,7 @@ function CotizacionesHistorial() {
         )}
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-acero-200 bg-superficie">
+      <div className="mt-4 overflow-x-auto rounded-xl border border-acero-200 bg-superficie" data-testid="tabla-consultas">
         {cargando && resultados.length === 0 ? (
           <p className="p-6 text-sm text-acero-500">Cargando cotizaciones…</p>
         ) : error ? (
@@ -381,7 +381,7 @@ function CotizacionesHistorial() {
             </p>
           </div>
         ) : (
-          <table className={["w-full text-sm", cargando ? "opacity-60" : ""].join(" ")}>
+          <table className={["w-full min-w-[48rem] text-sm", cargando ? "opacity-60" : ""].join(" ")}>
             <thead className="bg-acero-50 text-left text-xs uppercase tracking-wide text-acero-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Proforma</th>
@@ -396,7 +396,7 @@ function CotizacionesHistorial() {
             <tbody className="divide-y divide-acero-200">
               {resultados.map((c) => (
                 <tr key={c.id} className="hover:bg-acero-100/40">
-                  <td className="px-4 py-3 font-mono text-xs text-acero-500">{c.numero_proforma ?? "—"}</td>
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-acero-500">{c.numero_proforma ?? "—"}</td>
                   <td className="px-4 py-3">
                     <p className="font-medium text-acero-800">{c.cliente_nombre}</p>
                   </td>
@@ -412,7 +412,7 @@ function CotizacionesHistorial() {
                     <Link
                       to={`/cotizaciones/${c.id}`}
                       state={{ volverA: `/consultas/cotizaciones?${parametros.toString()}` }}
-                      className="text-sm font-medium text-solar-700 hover:underline"
+                      className="whitespace-nowrap text-sm font-medium text-solar-700 hover:underline"
                     >
                       Ver detalle
                     </Link>
