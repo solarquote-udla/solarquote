@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { AvisoNoCompacto } from "@/components/AvisoNoCompacto";
+import { DibujoBoceto } from "@/components/DibujoBoceto";
 import { EstadoProyectoBadge } from "@/components/EstadoProyectoBadge";
 import { FormularioCondiciones } from "@/components/FormularioCondiciones";
 import { useAccionUnica } from "@/hooks/useAccionUnica";
@@ -66,7 +67,7 @@ function filasDe(boceto: Boceto | null): FilaBoceto[] {
 const firma = (filas: FilaBoceto[]) =>
   JSON.stringify(filas.map((f) => [f.etiqueta.trim(), f.L.trim(), f.A.trim(), f.B.trim(), f.orientacion]));
 
-/** Vista del archivo original: imagen, PDF o, para un plano de AutoCAD, solo la descarga. */
+/** El plano del cliente: imagen o PDF; de un plano de AutoCAD, sus bloques dibujados. */
 function VistaOriginal({ proyectoId, boceto }: { proyectoId: number; boceto: Boceto }) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -92,44 +93,25 @@ function VistaOriginal({ proyectoId, boceto }: { proyectoId: number; boceto: Boc
     };
   }, [conVista, proyectoId, boceto.updated_at]);
 
-  async function descargar() {
-    try {
-      const blob = await obtenerArchivoBoceto(proyectoId);
-      const enlace = document.createElement("a");
-      enlace.href = URL.createObjectURL(blob);
-      enlace.download = boceto.nombre_archivo;
-      enlace.click();
-      URL.revokeObjectURL(enlace.href);
-    } catch (e) {
-      setError(mensajeDeError(e, "No se pudo descargar el archivo"));
-    }
-  }
-
   return (
     <div className="rounded-xl border border-acero-200 bg-superficie p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-xs font-semibold tracking-wider text-acero-400">BOCETO ORIGINAL</h2>
-          <p className="mt-1 text-sm text-acero-700">
-            {boceto.nombre_archivo} · {tamanoLegible(boceto.tamano_bytes)} ·{" "}
-            {METODO_LECTURA[boceto.metodo]}
-          </p>
-        </div>
-        <button type="button" onClick={() => void descargar()} className={BOTON_SECUNDARIO}>
-          Descargar original
-        </button>
-      </div>
+      <h2 className="text-xs font-semibold tracking-wider text-acero-400">PLANO DEL CLIENTE</h2>
+      <p className="mt-1 text-sm text-acero-700">
+        {boceto.nombre_archivo} · {tamanoLegible(boceto.tamano_bytes)} · {METODO_LECTURA[boceto.metodo]}
+      </p>
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
       <div className="mt-4">
-        {!conVista ? (
+        {autocad && boceto.dibujo?.length ? (
+          <DibujoBoceto dibujo={boceto.dibujo} tolerancia={boceto.tolerancia_proporcion} />
+        ) : !conVista ? (
           <p className="rounded-lg border border-dashed border-acero-300 p-8 text-center text-sm text-acero-500">
             {autocad
-              ? "El navegador no puede mostrar planos de AutoCAD. Usa «Descargar original» para compararlo con la tabla."
+              ? "El navegador no puede mostrar planos de AutoCAD. Abajo están los tipos de bloque que se encontraron en el plano."
               : "Vista previa no disponible."}
           </p>
         ) : url && boceto.formato === "pdf" ? (
           <object data={url} type="application/pdf" className="h-[32rem] w-full rounded-lg" aria-label="Boceto en PDF">
-            <p className="text-sm text-acero-500">El navegador no muestra PDF: usa "Descargar original".</p>
+            <p className="text-sm text-acero-500">El navegador no puede mostrar este PDF.</p>
           </object>
         ) : url ? (
           <img src={url} alt="Boceto del cliente" className="max-h-[32rem] w-full rounded-lg object-contain" />
@@ -164,7 +146,7 @@ function EsquemaTipos({ tipos }: { tipos: TipoEsquema[] }) {
   const maximo = Math.max(...tipos.map((t) => Math.max(t.ancho, t.largo)));
   return (
     <div className="rounded-xl border border-acero-200 bg-superficie p-5">
-      <h2 className="text-xs font-semibold tracking-wider text-acero-400">ESQUEMA DE LOS TIPOS</h2>
+      <h2 className="text-xs font-semibold tracking-wider text-acero-400">TIPOS DE BLOQUE</h2>
       <div className="mt-4 flex flex-wrap items-end gap-6">
         {tipos.map((t) => {
           const escala = 160 / maximo;
@@ -179,18 +161,26 @@ function EsquemaTipos({ tipos }: { tipos: TipoEsquema[] }) {
                   y={1}
                   width={ancho}
                   height={largo}
-                  className={t.ok ? "fill-sky-600/80 stroke-sky-300" : "fill-amber-400/90 stroke-amber-600"}
+                  className={t.ok ? "fill-green-100 stroke-green-800" : "fill-amber-100 stroke-amber-900"}
                   strokeWidth={1}
                 />
               </svg>
               <figcaption className="mt-1 text-xs text-acero-600">
-                <span className="font-semibold text-acero-800">{t.nombre}</span> {t.L} × {t.A} · ×{t.B}
+                <span className="block font-semibold text-acero-800">Tipo {t.nombre}</span>
+                <span className="block">
+                  L {t.L} × A {t.A} · {t.B} {t.B === 1 ? "bloque" : "bloques"}
+                </span>
+                <span className={`block font-medium ${t.ok ? "text-green-800" : "text-amber-900"}`}>{t.ok ? "Compacto" : "No compacto"}</span>
               </figcaption>
             </figure>
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-acero-400">Cada tipo orientado como en el plano y a la misma escala.</p>
+      <p className="mt-3 text-xs text-acero-500">
+        Cada tipo de bloque dibujado a la misma escala y orientado como en el plano. L son los paneles en el largo (la pendiente) y A los
+        paneles a lo ancho. Compacto (verde) es A = 3 × L, la proporción que HEXtructure recomienda por resistencia a sismos; no compacto
+        (ámbar) se puede cotizar igual, bajo responsabilidad.
+      </p>
     </div>
   );
 }
@@ -326,6 +316,7 @@ export function ConfirmacionBocetoPage() {
   const totalBloques = validas.reduce((s, e) => s + e.valores!.B, 0);
   const fuera = validas.filter((e) => !e.ok);
   const bloquesFuera = fuera.reduce((s, e) => s + e.valores!.B, 0);
+  const bloquesCompactos = totalBloques - bloquesFuera;
   const potencia = boceto.panel.potencia_wp ? (totalPaneles * boceto.panel.potencia_wp) / 1000 : null;
   const mayor = Math.max(boceto.panel.largo_mm, boceto.panel.ancho_mm) / 1000;
   const menor = Math.min(boceto.panel.largo_mm, boceto.panel.ancho_mm) / 1000;
@@ -456,10 +447,10 @@ export function ConfirmacionBocetoPage() {
               {[
                 { etiqueta: "paneles", valor: numero(totalPaneles, 0), clase: "text-sky-800" },
                 { etiqueta: "kWp", valor: potencia === null ? "–" : numero(potencia, 1), clase: "text-green-800" },
-                { etiqueta: "bloques", valor: numero(totalBloques, 0), clase: "text-acero-900" },
+                { etiqueta: "bloques compactos", valor: numero(bloquesCompactos, 0), clase: "text-acero-900" },
                 {
-                  etiqueta: "no compactos",
-                  valor: String(bloquesFuera),
+                  etiqueta: "bloques no compactos",
+                  valor: numero(bloquesFuera, 0),
                   clase: bloquesFuera ? "text-amber-700" : "text-acero-900",
                 },
               ].map((d) => (
@@ -469,9 +460,19 @@ export function ConfirmacionBocetoPage() {
                 </div>
               ))}
             </div>
+            <p className="mt-2 text-xs text-acero-500">
+              {numero(totalBloques, 0)} {totalBloques === 1 ? "bloque" : "bloques"} en total.
+              {potencia !== null && ` kWp = ${numero(totalPaneles, 0)} paneles × ${numero(boceto.panel.potencia_wp!, 0)} Wp ÷ 1.000.`}
+            </p>
             {/* Ya cotizado no se elige panel: si se cotizó sin panel, se dice por qué no hay kWp (revisión de Esteban del #139) */}
             {cotizado && potencia === null && (
               <p className="mt-2 text-xs text-acero-500">Sin kWp: este boceto se cotizó sin panel.</p>
+            )}
+            {/* Revisión del 16 de diciembre: el kWp vacío necesita su porqué */}
+            {!cotizado && potencia === null && (
+              <p className="mt-2 text-xs text-acero-500">
+                Sin kWp: el plano dice cuántos paneles hay, pero no su potencia. Elige el panel para calcularla.
+              </p>
             )}
             {!cotizado && paneles.length > 0 && (
               <label className="mt-3 block text-xs font-medium text-acero-600">

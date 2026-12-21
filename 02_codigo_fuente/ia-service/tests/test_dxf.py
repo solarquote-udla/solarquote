@@ -177,3 +177,36 @@ def test_paneles_girados_aparte_no_se_cuentan_tambien_como_descartados():
     r = interpretar_dxf(_dxf(list(_bloque(0, 0, 4, 12)) + girados))
     assert any("Se ignoraron 2 paneles dibujados con otra orientación" in a for a in r.advertencias)
     assert not any("no tienen el tamaño de un panel" in a for a in r.advertencias)
+
+
+# Dibujo de los bloques para la confirmación (revisión del 16 de diciembre)
+
+ANCHO_4 = 4 * 2.278 + 3 * 0.02  # 4 paneles a lo largo, con su hueco
+ALTO_24 = 24 * 1.134 + 23 * 0.02
+
+
+def _cerca(a, b, tolerancia=0.01):
+    return all(abs(x - y) <= tolerancia for p, q in zip(a, b) for x, y in zip(p, q))
+
+
+def test_dibuja_cada_bloque_con_su_tipo_y_sus_esquinas_en_el_plano():
+    r = interpretar_dxf(crear_dxf(PLANTA))
+    assert sorted((d.tipo, d.paneles_largo, d.paneles_ancho) for d in r.dibujo) == [("A", 4, 24), ("A", 4, 24), ("B", 4, 10)]
+    primero = min(r.dibujo, key=lambda d: min(x for x, _ in d.vertices))
+    assert _cerca(sorted(primero.vertices), sorted([(0, 0), (ANCHO_4, 0), (ANCHO_4, ALTO_24), (0, ALTO_24)]))
+
+
+def test_el_dibujo_sigue_el_giro_del_plano():
+    r = interpretar_dxf(crear_dxf(PLANTA, angulo=30))
+    t = math.radians(30)
+    girar = lambda x, y: (x * math.cos(t) - y * math.sin(t), x * math.sin(t) + y * math.cos(t))  # noqa: E731
+    esperado = sorted(girar(x, y) for x, y in [(0, 0), (ANCHO_4, 0), (ANCHO_4, ALTO_24), (0, ALTO_24)])
+    assert any(_cerca(sorted(d.vertices), esperado) for d in r.dibujo)
+
+
+def test_un_bloque_escalonado_se_dibuja_en_sus_partes():
+    r = interpretar_dxf(crear_dxf(PLANTA, quitar=3))
+    assert sorted((d.paneles_largo, d.paneles_ancho) for d in r.dibujo) == [(1, 7), (3, 10), (4, 24), (4, 24)]
+    columna = next(d for d in r.dibujo if (d.paneles_largo, d.paneles_ancho) == (1, 7))
+    x0 = 30 + 3 * (2.278 + 0.02)
+    assert _cerca(sorted(columna.vertices), sorted([(x0, 0), (x0 + 2.278, 0), (x0 + 2.278, 7 * 1.134 + 6 * 0.02), (x0, 7 * 1.134 + 6 * 0.02)]))
