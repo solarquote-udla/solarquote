@@ -302,7 +302,7 @@ def _leer(contenido: bytes) -> tuple[Counter, dict[tuple[int, int], str], list[s
             if len(rects) < PANELES_MINIMOS:
                 continue
             try:
-                bloques, avisos = bloques_desde_rectangulos(rects)
+                bloques, avisos, _dibujo = bloques_desde_rectangulos(rects)
             except SinPaneles:
                 continue
             for b in bloques:

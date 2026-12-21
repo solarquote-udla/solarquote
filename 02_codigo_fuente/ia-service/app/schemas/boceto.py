@@ -40,8 +40,22 @@ class BloqueDetectado(BaseModel):
         return texto[:MAXIMO_ETIQUETA].rstrip() or None
 
 
+class BloqueDibujado(BaseModel):
+    """
+    Un bloque como está en el plano, para dibujarlo en la confirmación
+    (revisión del 16 de diciembre: el navegador no muestra un DXF).
+    """
+
+    tipo: str = Field(description="Letra del tipo al que pertenece, la misma de bloques")
+    paneles_largo: int
+    paneles_ancho: int
+    vertices: list[tuple[float, float]] = Field(min_length=4, max_length=4, description="Esquinas en metros, en el sistema del plano")
+
+
 class ResultadoInterpretacion(BaseModel):
     formato: Formato
     metodo: Metodo
     bloques: list[BloqueDetectado]
     advertencias: list[str] = Field(default_factory=list)
+    # Solo en la lectura del DXF; vacío con IA y en el PDF, que ya se ven
+    dibujo: list[BloqueDibujado] = Field(default_factory=list)

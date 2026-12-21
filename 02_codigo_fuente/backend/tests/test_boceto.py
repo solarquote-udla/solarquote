@@ -235,6 +235,33 @@ def test_un_dwg_convertido_se_guarda_como_dwg_y_se_descarga_tal_cual(api, db, h,
     assert archivo.headers["content-type"] == "image/vnd.dwg"
 
 
+def test_un_dxf_guarda_el_dibujo_de_sus_bloques_y_lo_devuelve(api, db, h, pid, ia):
+    """Revisión del 16 de diciembre: el navegador no muestra un DXF, así que se dibujan sus bloques."""
+    dibujo = [
+        {"tipo": "A", "paneles_largo": 4, "paneles_ancho": 24, "vertices": [[0, 0], [9.17, 0], [9.17, 27.68], [0, 27.68]]},
+        {"tipo": "B", "paneles_largo": 4, "paneles_ancho": 10, "vertices": [[15, 0], [24.17, 0], [24.17, 11.52], [15, 11.52]]},
+    ]
+    ia["respuesta"] = httpx.Response(200, json={**LECTURA, "formato": "dxf", "metodo": "dxf", "dibujo": dibujo})
+    r = subir(api, h, pid, b"0\nSECTION", "Planta.dxf")
+    assert r.status_code == 201, r.text
+    assert r.json()["dibujo"] == dibujo
+    # Corregir los tipos no cambia el dibujo: es el plano tal como llegó
+    editar(api, h, pid, tipo(4, 12, 30))
+    assert api.get(f"/api/proyectos/{pid}/boceto", headers=h).json()["dibujo"] == dibujo
+
+
+def test_sin_dibujo_queda_nulo(api, db, h, pid, ia):
+    """Con IA y con un ia-service anterior no viene dibujo: la pantalla muestra la imagen o el PDF."""
+    r = subir(api, h, pid)
+    assert r.json()["dibujo"] is None
+    assert db.query(Boceto).filter(Boceto.proyecto_id == pid).one().dibujo is None
+
+
+def test_un_dibujo_mal_formado_es_una_respuesta_invalida(api, h, pid, ia):
+    ia["respuesta"] = httpx.Response(200, json={**LECTURA, "dibujo": [{"tipo": "A", "paneles_largo": 4, "paneles_ancho": 24, "vertices": [[0, 0]]}]})
+    assert subir(api, h, pid).status_code == 502
+
+
 def test_pdf_leido_por_geometria_se_guarda_con_su_metodo(api, db, h, pid, ia):
     """El servicio de IA lee los PDF de CAD por geometría, sin IA (metodo "pdf")."""
     ia["respuesta"] = httpx.Response(200, json={**LECTURA, "metodo": "pdf"})

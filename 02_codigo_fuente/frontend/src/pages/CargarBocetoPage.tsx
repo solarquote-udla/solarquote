@@ -35,6 +35,32 @@ const TITULO_TARJETA = "text-xs font-semibold tracking-wider text-acero-400";
 
 type Paso = "subiendo" | "leyendo";
 
+/** Dirección local del archivo para verlo; sin ella la pantalla sigue, solo sin vista previa. */
+function direccionLocal(archivo: File): string | null {
+  try {
+    return URL.createObjectURL(archivo);
+  } catch {
+    return null;
+  }
+}
+
+/** El archivo elegido, antes de procesarlo: imagen o PDF a la vista; AutoCAD no se puede mostrar. */
+function VistaPrevia({ archivo, url }: { archivo: File; url: string | null }) {
+  if (esDxf(archivo.name)) {
+    return (
+      <p className="mt-4 max-w-md text-xs text-acero-500">
+        Los planos de AutoCAD no se pueden mostrar en el navegador. Al procesarlo verás los bloques que se encontraron en el plano.
+      </p>
+    );
+  }
+  if (!url) return null;
+  return esPdf(archivo.name) ? (
+    <object data={url} type="application/pdf" aria-label="Vista previa del boceto" className="pointer-events-none mt-4 h-96 w-full rounded-md" />
+  ) : (
+    <img src={url} alt="Vista previa del boceto" className="mt-4 max-h-96 w-full rounded-md object-contain" />
+  );
+}
+
 export function CargarBocetoPage() {
   const { proyectoId: parametro } = useParams();
   const navegar = useNavigate();
@@ -59,6 +85,15 @@ export function CargarBocetoPage() {
   const setAviso = avisos.aviso;
 
   const entrada = useRef<HTMLInputElement>(null);
+  // Dirección local del archivo elegido para verlo antes de procesarlo; se libera al cambiarlo o al salir
+  const [vistaUrl, setVistaUrl] = useState<string | null>(null);
+  const vistaActual = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      if (vistaActual.current) URL.revokeObjectURL(vistaActual.current);
+    },
+    [],
+  );
   const cancelador = useRef<AbortController | null>(null);
 
   const hayCambios = paso !== null || archivo !== null || (proyecto === null && (nombre.trim() !== "" || clienteId !== ""));
@@ -101,6 +136,9 @@ export function CargarBocetoPage() {
     setError(problema);
     setAviso(null);
     setArchivo(problema ? null : elegido);
+    if (vistaActual.current) URL.revokeObjectURL(vistaActual.current);
+    vistaActual.current = !problema && !esDxf(elegido.name) ? direccionLocal(elegido) : null;
+    setVistaUrl(vistaActual.current);
   }
 
   const impedimento = !archivo
@@ -195,7 +233,8 @@ export function CargarBocetoPage() {
       </nav>
       <h1 className="mt-3 text-2xl font-bold text-acero-900">Cargar boceto</h1>
       <p className="mt-1 text-sm text-acero-500">
-        Sube el plano que envió el cliente. SolarQuote detecta los bloques de paneles y tú los revisas antes de cotizar.
+        El boceto es el plano de la planta que diseñó el cliente, con los paneles ya dibujados. SolarQuote cuenta los bloques de paneles del
+        plano y, antes de cotizar, revisas y corriges lo que encontró.
       </p>
 
 
@@ -286,7 +325,8 @@ export function CargarBocetoPage() {
                         ? "se leen sus trazos; si es escaneado, con IA"
                         : "se analiza con IA"}
                   </p>
-                  <p className="mt-4 text-xs text-solar-700">Haz clic o suelta otro archivo para cambiarlo</p>
+                  <VistaPrevia archivo={archivo} url={vistaUrl} />
+                  <p className="mt-4 text-xs text-solar-700">Para usar otro archivo, haz clic aquí o suéltalo encima.</p>
                 </>
               ) : (
                 <>
