@@ -8,7 +8,7 @@ y 1.680 paneles.
 
 | Prueba | Recorrido |
 |---|---|
-| Caso de referencia: del cliente a la proforma | Cliente nuevo → Paso 1 terreno por coordenadas → Paso 2 panel e inversores → Paso 3 layout → confirmación → cotización con los materiales de la fórmula → descarga en Word y Excel |
+| Caso de referencia: del cliente a la proforma | Cliente nuevo → Paso 1 terreno por coordenadas → Paso 2 panel e inversores → Paso 3 layout → confirmación → cotización con los materiales de la fórmula → descarga en PDF y Excel |
 | Caso de referencia: despacho en planta y recepción en terreno | Despacho de la cotización anterior con una varilla menos y su justificación → reporte de despacho → recepción con foto de evidencia → seguimiento hasta "Instalada" |
 | Personal de Producción: despacho completo y recepción con faltantes | El Gerente emite otra cotización y sale → entra el Personal de Producción: solo ve Despacho y Recepción, y las pantallas de cálculo, cotizaciones y usuarios lo mandan a "No tienes permisos" → despacha todo lo cotizado → recibe con 2 varillas de 1650 de menos y su observación → marca la propuesta como instalada |
 
@@ -72,7 +72,7 @@ E2E_BASE_URL=https://la-preview.vercel.app E2E_EMAIL=gerente@ejemplo.com E2E_PAS
 
 Todo queda en `e2e-resultados/` (excluida de git):
 
-- `capturas/`: una captura por paso y la proforma descargada en Word y Excel.
+- `capturas/`: una captura por paso y la proforma descargada en PDF y Excel.
 - `reporte/`: el reporte HTML de Playwright (`npx playwright show-report e2e-resultados/reporte`).
 - `resultados.json`: la duración y el estado de cada paso.
 - `artefactos/`: la traza de las pruebas que fallan (`npx playwright show-trace ...`).
