@@ -9,11 +9,12 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import { DistribucionEstados } from "@/components/graficos/DistribucionEstados";
 import { GraficoBarras } from "@/components/graficos/GraficoBarras";
 import { useAuth } from "@/hooks/useAuth";
 import { mensajeDeError } from "@/services/api";
 import { obtenerTablero } from "@/services/tablero";
-import { ETIQUETAS_ESTADO_COTIZACION, Permiso, type Tablero } from "@/types/api";
+import { Permiso, type Tablero } from "@/types/api";
 import { formatoMoneda } from "@/utils/dinero";
 import { hoyISO, primerDiaHaceMeses } from "@/utils/fechas";
 
@@ -168,49 +169,44 @@ export function TableroIndicadores({ children }: Props) {
       {children}
 
       {tablero && !error && (
-        <section className={`mt-5 transition-opacity ${cargando ? "opacity-50" : ""}`} aria-label="Gráficos del periodo">
-          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
-            {!hayCotizaciones ? (
-              <div className={`${panel} md:col-span-2`}>
-                <p className="text-sm font-medium text-acero-700">No hay cotizaciones registradas en este rango</p>
-                <p className="mt-1 text-sm text-acero-500">Prueba con un periodo más amplio.</p>
-              </div>
-            ) : (
-              <>
-                <article className={panel}>
-                  <h3 className="text-sm font-semibold text-acero-900">Cotizaciones por periodo</h3>
-                  <div className="mt-3">
-                    <GraficoBarras
-                      descripcion="Cotizaciones emitidas por mes"
-                      datos={tablero.cotizaciones_por_periodo.map((p) => ({
-                        etiqueta: etiquetaPeriodo(p.periodo),
-                        valor: p.cantidad,
-                      }))}
-                    />
-                  </div>
-                </article>
+        <section className={`mt-5 space-y-4 transition-opacity ${cargando ? "opacity-50" : ""}`} aria-label="Gráficos del periodo">
+          {!hayCotizaciones ? (
+            <div className={panel}>
+              <p className="text-sm font-medium text-acero-700">No hay cotizaciones registradas en este rango</p>
+              <p className="mt-1 text-sm text-acero-500">Prueba con un periodo más amplio.</p>
+            </div>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-3">
+              <article className={`${panel} lg:col-span-2`}>
+                <h3 className="text-sm font-semibold text-acero-900">Cotizaciones por periodo</h3>
+                <div className="mt-3">
+                  <GraficoBarras
+                    descripcion="Cotizaciones emitidas por mes"
+                    datos={tablero.cotizaciones_por_periodo.map((p) => ({
+                      etiqueta: etiquetaPeriodo(p.periodo),
+                      valor: p.cantidad,
+                    }))}
+                  />
+                </div>
+              </article>
 
-                <article className={panel}>
-                  <h3 className="text-sm font-semibold text-acero-900">Distribución por estado</h3>
-                  <div className="mt-3">
-                    <GraficoBarras
-                      descripcion="Cotizaciones por estado"
-                      datos={tablero.cotizaciones_por_estado.map((e) => ({
-                        etiqueta: ETIQUETAS_ESTADO_COTIZACION[e.estado],
-                        valor: e.cantidad,
-                      }))}
-                    />
-                  </div>
-                </article>
-              </>
-            )}
+              <article className={panel}>
+                <h3 className="text-sm font-semibold text-acero-900">Distribución por estado</h3>
+                <div className="mt-3">
+                  <DistribucionEstados descripcion="Cotizaciones por estado" datos={tablero.cotizaciones_por_estado} />
+                </div>
+              </article>
+            </div>
+          )}
 
+          <div className="grid gap-4 md:grid-cols-2">
             <article className={panel}>
               <h3 className="text-sm font-semibold text-acero-900">Clientes más frecuentes</h3>
               <div className="mt-3">
                 <GraficoBarras
                   descripcion="Clientes con más cotizaciones"
                   orientacion="horizontal"
+                  tono="neutro"
                   datos={tablero.clientes_frecuentes.map((c) => ({ etiqueta: c.cliente_nombre, valor: c.cantidad }))}
                 />
               </div>
@@ -222,6 +218,8 @@ export function TableroIndicadores({ children }: Props) {
                 <GraficoBarras
                   descripcion="Materiales más consumidos"
                   orientacion="horizontal"
+                  tono="neutro"
+                  formatoValor={(v) => formatoEntero.format(v)}
                   datos={tablero.materiales_mas_consumidos.map((m) => ({ etiqueta: m.nombre, valor: m.cantidad }))}
                 />
               </div>
