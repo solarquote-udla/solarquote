@@ -15,7 +15,7 @@ import { mensajeDeError } from "@/services/api";
 import { enviarProformaPorCorreo, prepararEnvioWhatsapp } from "@/services/cotizaciones";
 import type { CotizacionDetalle } from "@/types/api";
 import { bordeCampo } from "@/utils/campo";
-import { fechaHora } from "@/utils/fechas";
+import { cerrarFrase, fechaHora } from "@/utils/fechas";
 import { errorCorreo, telefonoWhatsapp } from "@/utils/proforma";
 
 const BOTON =
@@ -118,7 +118,7 @@ function DialogoEnvio({ medio, cotizacion, onCerrar, onEnviada }: PropsDialogo) 
       } else {
         window.open(envio.whatsapp_url, "_blank", "noreferrer");
       }
-      onEnviada(envio.cotizacion, `Se abrió WhatsApp con el enlace de la proforma. Funciona hasta el ${fechaHora(envio.vence)}.`);
+      onEnviada(envio.cotizacion, cerrarFrase(`Se abrió WhatsApp con el enlace de la proforma. Funciona hasta el ${fechaHora(envio.vence)}`));
     } catch (e) {
       ventana?.close();
       setError(mensajeDeError(e, "No se pudo preparar el envío por WhatsApp"));

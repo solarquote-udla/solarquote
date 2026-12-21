@@ -107,6 +107,21 @@ describe("Consultas (antes Historial, revisión del 16 de diciembre)", () => {
     expect(screen.queryByRole("button", { name: "En curso" })).toBeNull();
   });
 
+  it("en el celular las tablas se desplazan a la derecha para llegar a Ver detalle (prueba en el iPhone, 21 de diciembre)", async () => {
+    cotizacionesPage();
+    await screen.findByText("Constructora Andina");
+    const caja = screen.getByTestId("tabla-consultas");
+    expect(caja.className).toContain("overflow-x-auto");
+    expect(caja.className).not.toContain("overflow-hidden");
+    expect(within(caja).getByRole("table").className).toContain("min-w-");
+    expect(screen.getByText("Ver detalle").className).toContain("whitespace-nowrap");
+    cleanup();
+
+    montar(<HistorialPage vista="en-curso" />, "/consultas/proyectos", ["/consultas/proyectos"]);
+    await screen.findByText("San Pablo");
+    expect(screen.getByTestId("tabla-consultas").className).toContain("overflow-x-auto");
+  });
+
   it("sin filtros en la URL muestra la última semana, y Ver todas quita la fecha", async () => {
     const { router } = cotizacionesPage();
     await screen.findByText("Constructora Andina");
