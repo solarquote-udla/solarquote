@@ -249,6 +249,9 @@ describe("Confirmación del Paso 3 con las condiciones", () => {
 describe("Condiciones en el detalle de la cotización", () => {
   const COTIZACION = {
     subtotal: "34639.35",
+    iva_porcentaje: "15.00",
+    iva_monto: "5195.90",
+    total: "39835.25",
     plazo_dias: 25,
     validez_dias: 2,
     garantia_anios: 10,
@@ -259,7 +262,7 @@ describe("Condiciones en el detalle de la cotización", () => {
     ],
   } as unknown as CotizacionDetalle;
 
-  it("muestra plazo, validez, garantía, precio por Wp y los pagos sin IVA (como la proforma real)", () => {
+  it("muestra plazo, validez, garantía, precio por Wp y los pagos, que cierran con el mismo total de la proforma", () => {
     render(<CondicionesCotizacion cotizacion={COTIZACION} />);
 
     expect(screen.getByText("25 días")).toBeTruthy();
@@ -269,6 +272,13 @@ describe("Condiciones en el detalle de la cotización", () => {
     expect(screen.getByText("$ 13.855,74")).toBeTruthy();
     expect(screen.getByText("$ 20.783,61")).toBeTruthy();
     expect(screen.getByText("$ 34.639,35")).toBeTruthy();
+    // Revisión del 16 de diciembre: abajo cierra con el mismo total de arriba
+    expect(screen.getByText("Forma de pago")).toBeTruthy();
+    expect(screen.queryByText("Forma de pago y valores sin IVA")).toBeNull();
+    expect(screen.getByText("IVA 15 %")).toBeTruthy();
+    expect(screen.getByText("$ 5.195,90")).toBeTruthy();
+    expect(screen.getByText("Total con IVA")).toBeTruthy();
+    expect(screen.getByText("$ 39.835,25")).toBeTruthy();
   });
 
   it("una cotización anterior a las condiciones lo explica", () => {

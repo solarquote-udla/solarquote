@@ -3,7 +3,7 @@
  */
 
 import { api } from "@/services/api";
-import type { CondicionesProforma, CotizacionDetalle, CotizacionesPagina, EstadoCotizacion } from "@/types/api";
+import type { CondicionesProforma, CotizacionDetalle, CotizacionesPagina, EnlaceWhatsapp, EstadoCotizacion } from "@/types/api";
 
 export interface FiltrosHistorial {
   buscar?: string;
@@ -33,13 +33,13 @@ export async function obtenerCotizacion(cotizacionId: number): Promise<Cotizacio
   return data;
 }
 
-/** Proforma en Word, con el detalle de materiales (RF-07). */
-export async function obtenerProformaWord(cotizacionId: number): Promise<Blob> {
-  const { data } = await api.get<Blob>(`/api/cotizaciones/${cotizacionId}/proforma.docx`, { responseType: "blob" });
+/** Proforma en PDF, la misma que se envía al cliente (RF-07). */
+export async function obtenerProformaPdf(cotizacionId: number): Promise<Blob> {
+  const { data } = await api.get<Blob>(`/api/cotizaciones/${cotizacionId}/proforma.pdf`, { responseType: "blob" });
   return data;
 }
 
-/** Proforma en Excel, con las mismas cantidades que el Word (RF-07). */
+/** Proforma en Excel, editable, con las mismas cantidades que el PDF (RF-07). */
 export async function obtenerProformaExcel(cotizacionId: number): Promise<Blob> {
   const { data } = await api.get<Blob>(`/api/cotizaciones/${cotizacionId}/proforma.xlsx`, { responseType: "blob" });
   return data;
@@ -90,8 +90,24 @@ export async function quitarMaterialCotizacion(cotizacionId: number, materialId:
   return data;
 }
 
-/** Al enviarla por correo o WhatsApp: de ahí en más ya no se corrige. */
-export async function marcarCotizacionEnviada(cotizacionId: number): Promise<CotizacionDetalle> {
-  const { data } = await api.post<CotizacionDetalle>(`/api/cotizaciones/${cotizacionId}/enviada`);
+/**
+ * Envía la proforma en PDF por correo desde el servidor y la marca como
+ * enviada; sirve también para reenviarla. Sin `destinatario`, va al correo
+ * del cliente.
+ */
+export async function enviarProformaPorCorreo(cotizacionId: number, destinatario?: string): Promise<CotizacionDetalle> {
+  const { data } = await api.post<CotizacionDetalle>(
+    `/api/cotizaciones/${cotizacionId}/enviar-correo`,
+    destinatario ? { destinatario } : {},
+  );
+  return data;
+}
+
+/**
+ * Enlace privado de descarga del PDF, el mensaje y el enlace de wa.me para
+ * abrir WhatsApp. También la marca como enviada.
+ */
+export async function prepararEnvioWhatsapp(cotizacionId: number): Promise<EnlaceWhatsapp> {
+  const { data } = await api.post<EnlaceWhatsapp>(`/api/cotizaciones/${cotizacionId}/enlace-whatsapp`);
   return data;
 }
