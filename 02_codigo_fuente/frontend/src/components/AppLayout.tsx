@@ -61,10 +61,12 @@ export function AppLayout() {
       <aside
         id="menu-lateral"
         className={[
-          "fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-acero-200 bg-superficie transition-[translate,visibility]",
+          "fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-acero-200 bg-superficie",
           "md:static md:z-auto md:w-56 md:translate-x-0 print:hidden",
           // Cerrado en el celular queda invisible para que Tab no llegue a sus enlaces
-          menuAbierto ? "translate-x-0" : "-translate-x-full max-md:invisible",
+          // Al abrir se hace visible enseguida (si la visibilidad se anima, Chrome no deja enfocar el primer enlace);
+          // al cerrar se anima para que se vea deslizarse antes de esconderse
+          menuAbierto ? "translate-x-0 transition-[translate]" : "-translate-x-full max-md:invisible transition-[translate,visibility]",
         ].join(" ")}
       >
         <div className="flex h-12 shrink-0 items-center justify-between border-b border-acero-200 px-4">

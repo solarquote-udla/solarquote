@@ -89,6 +89,8 @@ describe("Menú en el celular", () => {
     const menu = screen.getByRole("navigation", { name: "Menú principal" });
     expect(menu.contains(document.activeElement)).toBe(true);
     expect(boton.closest("[inert]")).not.toBeNull();
+    // Abierto, la visibilidad no se anima: si se anima, Chrome no deja enfocar el enlace (revisión de Esteban del #221)
+    expect(barra().className).not.toContain("visibility");
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(document.activeElement).toBe(boton);
