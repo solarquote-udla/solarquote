@@ -21,7 +21,6 @@ from itertools import count
 from urllib.parse import quote
 
 import pytest
-from docx import Document
 from openpyxl import load_workbook
 from sqlalchemy.orm import Session
 
@@ -263,167 +262,6 @@ def test_la_unidad_sale_del_material(unidad, esperada) -> None:
     assert documentos._unidad(material) == esperada
 
 
-# Servicio: generar_word
-
-
-def _texto_word(documento) -> str:
-    """Párrafos, celdas de las tablas y pie de página: el formato nuevo pone casi todo en tablas."""
-    partes = [p.text for p in documento.paragraphs]
-    partes += [c.text for tabla in documento.tables for fila in tabla.rows for c in fila.cells]
-    partes += [p.text for p in documento.sections[0].footer.paragraphs]
-    return "\n".join(partes)
-
-
-def _filas_word(documento) -> list[list[str]]:
-    return [[c.text for c in fila.cells] for tabla in documento.tables for fila in tabla.rows]
-
-
-def test_word_encabezado_recuadros_concepto_y_franja(db: Session, datos_oferente) -> None:
-    cotizacion = _cotizacion_con_materiales(db, total_paneles=80)
-
-    documento = Document(io.BytesIO(documentos.generar_word(cotizacion)))
-    texto = _texto_word(documento)
-
-    assert "PROFORMA" in texto
-    assert "No. CT-130-2026" in texto
-    assert "26 de octubre de 2026" in texto
-    assert "DATOS DEL OFERENTE" in texto and "CLIENTE / DIRECCIÓN" in texto
-    assert "Empresa de prueba S.A.S." in texto
-    assert "RUC: 0000000000001" in texto
-    assert "Teléfono: +593 900000000" in texto and "Correo: prueba@example.com" in texto
-    assert "SolarAndes Instalaciones" in texto and "Proyecto: Planta El Carmen" in texto
-    assert "ESTRUCTURA DE SOPORTE REUSABLE PARA LA INSTALACIÓN EN PISO DE MÓDULOS FOTOVOLTAICOS" in texto
-    # 45,20 kWp ÷ 80 paneles = 565 Wp cada uno
-    assert "PANEL: 565 Wp" in texto
-    assert ["POTENCIA", "N. PANELES", "PLAZO", "GARANTÍA"] in _filas_word(documento)
-    assert ["45,20 KWp", "80 u", "20 días", "10 años"] in _filas_word(documento)
-    assert "Dirección de prueba, Ciudad" in texto and "Producto fabricado en Ecuador" in texto
-
-
-def test_word_materiales_en_orden_con_codigos_y_descripciones(db: Session, datos_oferente) -> None:
-    cotizacion = _cotizacion_con_materiales(db)
-
-    filas = _filas_word(Document(io.BytesIO(documentos.generar_word(cotizacion))))
-
-    assert ["Código", "Cantidad", "Uni", "Descripción", "P. Unit.", "Total"] in filas
-    indice_var = next(i for i, f in enumerate(filas) if f and f[0] == "VARL1")
-    indice_hex = next(i for i, f in enumerate(filas) if f and f[0] == "HEX1_B")
-    assert indice_var < indice_hex, "VARL1 debe listarse antes que HEX1_B, como en la proforma real"
-    assert ["VARL1", "120,00", "u", DESCRIPCIONES_PROFORMA["VAR1650"], "$ 2,50", "$ 300,00"] in filas
-    assert ["HEX1_B", "400,00", "u", DESCRIPCIONES_PROFORMA["HEX_V18MM"], "$ 0,35", "$ 140,00"] in filas
-
-
-def test_word_resumen_notas_pagos_y_vigencia(db: Session, datos_oferente) -> None:
-    cotizacion = _cotizacion_con_materiales(db, precio_wp=Decimal("0.0380"))
-
-    documento = Document(io.BytesIO(documentos.generar_word(cotizacion)))
-    texto = _texto_word(documento)
-    filas = _filas_word(documento)
-
-    assert "SUBTOTAL: $ 440,00" in texto
-    assert "IVA 15%: $ 66,00" in texto
-    assert "TOTAL: $ 506,00" in texto
-    assert "PRECIO: $ 0,0380 USD/Wp" in texto
-
-    # Notas de la configuración, con la distribución de bloques debajo de la primera
-    assert "Las cantidades se calcularon en base al diseño de bloques configurados por el cliente." in texto
-    assert "- Distribución: L=4 PANELES; A=28 PANELES; 12 BLOQUES." in texto
-    assert "Las estructuras se entregarán en la fábrica HEXTRUCTURE-IBARRA." in texto
-
-    assert "FORMA DE PAGO: [30%] ANTICIPO - [40%] ENTREGA - [30%] A 60 DÍAS DE LA ENTREGA" in texto
-    # Los tramos van sobre el subtotal (sin IVA); la tabla cierra con el IVA y el total con IVA
-    assert "FORMA DE PAGO Y VALORES SIN IVA" not in texto
-    assert ["Porcentaje", "Etapa", "Valor"] in filas
-    assert ["30%", "Anticipo", "$ 132,00"] in filas
-    assert ["40%", "Entrega", "$ 176,00"] in filas
-    assert ["30%", "A 60 días de la entrega", "$ 132,00"] in filas
-    assert ["Total", "Total sin I.V.A.", "$ 440,00"] in filas
-    # Cierra con el mismo TOTAL del resumen, para que arriba y abajo cuadren
-    assert ["", "I.V.A. 15%", "$ 66,00"] in filas
-    assert ["Total", "Total con I.V.A.", "$ 506,00"] in filas
-
-    assert "VIGENCIA DE LA OFERTA: 15 DÍAS." in texto
-    assert "Banco: Banco de Prueba" in texto
-    assert "Número de cuenta: 0000000000" in texto
-    assert "Representante de Prueba" in texto and "REPRESENTANTE LEGAL" in texto
-
-
-def test_word_figura_de_elementos_y_distribucion(db: Session, datos_oferente) -> None:
-    cotizacion = _cotizacion_con_materiales(db)
-
-    documento = Document(io.BytesIO(documentos.generar_word(cotizacion)))
-
-    # El logo y la figura referencial
-    assert len(documento.inline_shapes) == 2
-    assert "FIG. REFERENCIAL ELEMENTOS" in _texto_word(documento)
-    assert "L=4 ; A=28 : 12 BLOQUES" in _texto_word(documento)
-
-
-def test_word_vigencia_con_la_nota_configurada(db: Session, datos_oferente, monkeypatch) -> None:
-    monkeypatch.setattr(settings, "PROFORMA_NOTA_VIGENCIA", "Precios sujetos al costo del acero")
-    cotizacion = _cotizacion_con_materiales(db)
-
-    texto = _texto_word(Document(io.BytesIO(documentos.generar_word(cotizacion))))
-
-    assert "VIGENCIA DE LA OFERTA: 15 DÍAS - Precios sujetos al costo del acero" in texto
-
-
-def test_word_sin_tramos_propios_usa_los_de_la_configuracion(db: Session, datos_oferente) -> None:
-    """Una cotización de antes de SQ-213 no tiene tramos_pago_cotizacion: la tabla no debe salir vacía."""
-    cotizacion = _cotizacion_con_materiales(db, pagos=[])
-
-    filas = _filas_word(Document(io.BytesIO(documentos.generar_word(cotizacion))))
-
-    assert ["30%", "Anticipo", "$ 132,00"] in filas
-    assert ["40%", "Entrega", "$ 176,00"] in filas
-    assert ["30%", "A 60 días de la entrega", "$ 132,00"] in filas
-    assert ["Total", "Total sin I.V.A.", "$ 440,00"] in filas
-
-
-def test_word_sin_datos_del_oferente_no_falla_y_omite_las_secciones(db: Session, sin_datos_oferente) -> None:
-    """Como en CI: nada configurado todavía. El documento se genera igual, sin esas líneas."""
-    cotizacion = _cotizacion_con_materiales(db)
-
-    texto = _texto_word(Document(io.BytesIO(documentos.generar_word(cotizacion))))
-
-    assert "RUC:" not in texto
-    assert "Banco" not in texto
-    # Sin representante, tampoco hay firma
-    assert "Atentamente" not in texto
-    assert "No. CT-130-2026" in texto
-    assert "TOTAL: $ 506,00" in texto
-
-
-def test_word_sin_proforma_ni_datos_opcionales_del_cliente_no_falla(db: Session, sin_datos_oferente) -> None:
-    """Una cotización al vuelo: sin número de proforma, correo ni teléfono."""
-    cotizacion = _cotizacion_con_materiales(
-        db, numero_proforma=None, cliente_email=None, cliente_telefono=None, proyecto_nombre=None
-    )
-
-    texto = _texto_word(Document(io.BytesIO(documentos.generar_word(cotizacion))))
-
-    assert "Proforma (borrador)" in texto
-    assert "Proyecto:" not in texto
-
-
-def test_word_cero_paneles_o_cero_potencia_se_muestran_como_cero(db: Session, sin_datos_oferente) -> None:
-    """Cero es un valor, no "sin configurar": la franja muestra 0 y no "—"."""
-    cotizacion = _cotizacion_con_materiales(db, potencia_kwp=Decimal("0"), total_paneles=0)
-
-    filas = _filas_word(Document(io.BytesIO(documentos.generar_word(cotizacion))))
-
-    assert ["0,00 KWp", "0 u", "20 días", "10 años"] in filas
-
-
-def test_word_sin_potencia_ni_paneles_deja_la_franja_con_guion(db: Session, sin_datos_oferente) -> None:
-    cotizacion = _cotizacion_con_materiales(db, potencia_kwp=None)
-
-    documento = Document(io.BytesIO(documentos.generar_word(cotizacion)))
-
-    assert ["—", "—", "20 días", "10 años"] in _filas_word(documento)
-    assert "PANEL:" not in _texto_word(documento)
-
-
 # Servicio: generar_excel (editable, con fórmulas)
 
 
@@ -589,7 +427,7 @@ def test_excel_sin_datos_del_oferente_no_falla(db: Session, sin_datos_oferente) 
 
 def test_nombre_archivo_usa_la_proforma_o_el_id_si_es_borrador(db: Session) -> None:
     con_proforma = _cotizacion_con_materiales(db, numero_proforma="CT-130-2026")
-    assert documentos.nombre_archivo(con_proforma, "docx") == "Proforma CT-130-2026.docx"
+    assert documentos.nombre_archivo(con_proforma, "pdf") == "Proforma CT-130-2026.pdf"
 
     borrador = _cotizacion_con_materiales(db, numero_proforma=None)
     assert documentos.nombre_archivo(borrador, "xlsx") == f"Proforma cotizacion-{borrador.id}.xlsx"
@@ -598,13 +436,12 @@ def test_nombre_archivo_usa_la_proforma_o_el_id_si_es_borrador(db: Session) -> N
 # API: descarga
 
 TIPOS_MEDIO = {
-    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "pdf": "application/pdf",
 }
 
 
-@pytest.mark.parametrize("extension", ["docx", "xlsx", "pdf"])
+@pytest.mark.parametrize("extension", ["xlsx", "pdf"])
 def test_descarga_responde_el_archivo_con_su_tipo_y_nombre(api, db, h, extension) -> None:  # noqa: F811
     cotizacion = _cotizacion_con_materiales(db)
 
@@ -617,12 +454,18 @@ def test_descarga_responde_el_archivo_con_su_tipo_y_nombre(api, db, h, extension
     assert len(r.content) > 0
 
 
-@pytest.mark.parametrize("extension", ["docx", "xlsx", "pdf"])
+@pytest.mark.parametrize("extension", ["xlsx", "pdf"])
 def test_descarga_404_si_no_existe_la_cotizacion(api, h, extension) -> None:  # noqa: F811
     assert api.get(f"/api/cotizaciones/999999/proforma.{extension}", headers=h).status_code == 404
 
 
-@pytest.mark.parametrize("extension", ["docx", "xlsx", "pdf"])
+def test_la_proforma_en_word_ya_no_se_ofrece(api, db, h) -> None:  # noqa: F811
+    """Santi no la usaba: se envía el PDF y el Excel queda para editar."""
+    cotizacion = _cotizacion_con_materiales(db)
+    assert api.get(f"/api/cotizaciones/{cotizacion.id}/proforma.docx", headers=h).status_code == 404
+
+
+@pytest.mark.parametrize("extension", ["xlsx", "pdf"])
 def test_descarga_exige_el_mismo_permiso_que_el_detalle(api, db, extension) -> None:  # noqa: F811
     cotizacion = _cotizacion_con_materiales(db)
 

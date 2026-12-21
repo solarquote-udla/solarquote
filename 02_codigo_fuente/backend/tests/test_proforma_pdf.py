@@ -1,9 +1,8 @@
 """
 Proforma en PDF (envío por correo y por WhatsApp).
 
-El PDF repite la hoja del Word, así que se prueba lo mismo: que cada dato
-salga, en el orden de la proforma real, y que no falle sin los datos
-opcionales. El texto se lee con pypdf.
+Se prueba que cada dato salga, en el orden de la proforma real, y que no
+falle sin los datos opcionales. El texto se lee con pypdf.
 """
 
 import io
@@ -79,7 +78,7 @@ def test_resumen_notas_pagos_vigencia_banco_y_firma(db: Session, datos_oferente)
     assert "FORMA DE PAGO" in texto and "VALORES SIN IVA" not in texto
     assert "Anticipo" in texto and "$ 132,00" in texto and "$ 176,00" in texto
     assert "Total sin I.V.A." in texto and "$ 440,00" in texto
-    # Cierra igual que el Word y el Excel: el último valor es el TOTAL del resumen
+    # Cierra igual que el Excel: el último valor es el TOTAL del resumen
     assert re.search(r"Total con I\.V\.A\. \$ 506,00", texto)
     assert "I.V.A. 15% $ 66,00" in texto
     assert f"VIGENCIA DE LA OFERTA: {settings.PROFORMA_VALIDEZ_DIAS} DÍAS." in texto
@@ -98,6 +97,50 @@ def test_sin_datos_del_oferente_no_falla_y_omite_las_secciones(db: Session, sin_
     assert "RUC:" not in texto
     assert "DATOS BANCARIOS" not in texto
     assert "Atentamente" not in texto
+
+
+def test_vigencia_con_la_nota_configurada(db: Session, datos_oferente, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setattr(settings, "PROFORMA_NOTA_VIGENCIA", "Precios sujetos al costo del acero")
+
+    texto = _texto_pdf(documentos_pdf.generar_pdf(_cotizacion_con_materiales(db)))
+
+    assert f"VIGENCIA DE LA OFERTA: {settings.PROFORMA_VALIDEZ_DIAS} DÍAS - Precios sujetos al costo del acero" in texto
+
+
+def test_sin_tramos_propios_usa_los_de_la_configuracion(db: Session, datos_oferente) -> None:  # noqa: F811
+    """Una cotización de antes de SQ-213 no tiene tramos_pago_cotizacion: la tabla no debe salir vacía."""
+    texto = _texto_pdf(documentos_pdf.generar_pdf(_cotizacion_con_materiales(db, pagos=[])))
+
+    assert "30% Anticipo $ 132,00" in texto
+    assert "40% Entrega $ 176,00" in texto
+    assert "30% A 60 días de la entrega $ 132,00" in texto
+
+
+def test_sin_proyecto_no_falla(db: Session, sin_datos_oferente) -> None:  # noqa: F811
+    cotizacion = _cotizacion_con_materiales(db, numero_proforma=None, proyecto_nombre=None)
+
+    texto = _texto_pdf(documentos_pdf.generar_pdf(cotizacion))
+
+    assert "Proforma (borrador)" in texto
+    assert "Proyecto:" not in texto
+
+
+def test_cero_paneles_o_cero_potencia_se_muestran_como_cero(db: Session, sin_datos_oferente) -> None:  # noqa: F811
+    """Cero es un valor, no "sin configurar": la franja muestra 0 y no una raya."""
+    cotizacion = _cotizacion_con_materiales(db, potencia_kwp=Decimal("0"), total_paneles=0)
+
+    texto = _texto_pdf(documentos_pdf.generar_pdf(cotizacion))
+
+    assert "0,00 KWp" in texto and "0 u" in texto
+
+
+def test_sin_potencia_ni_paneles_deja_la_franja_con_guion(db: Session, sin_datos_oferente) -> None:  # noqa: F811
+    cotizacion = _cotizacion_con_materiales(db, potencia_kwp=None)
+
+    texto = _texto_pdf(documentos_pdf.generar_pdf(cotizacion))
+
+    assert "KWp" not in texto
+    assert "PANEL:" not in texto
 
 
 def test_muchos_materiales_pasan_a_otra_pagina_sin_cortarse(db: Session, datos_oferente, monkeypatch) -> None:  # noqa: F811

@@ -501,6 +501,11 @@ describe("Reporte de recepción", () => {
     expect(screen.getByRole("alert").textContent).toContain("Todavía no se registra la recepción");
   });
 
+  it("la fecha de la recepción no deja dos puntos al final (a. m..)", async () => {
+    await abrirRecibida();
+    expect(screen.getByText(/La recepción ya se registró/).textContent).not.toMatch(/\.\.$/);
+  });
+
   it("un lote que todavía no se recibe no ofrece el reporte", async () => {
     await abrirRecepcion();
     expect(screen.queryByText("Descargar reporte (PDF)")).toBeNull();
