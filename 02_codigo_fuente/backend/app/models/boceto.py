@@ -58,6 +58,10 @@ class Boceto(Base):
     # "dxf" (lectura directa de la geometría) o "ia" (Claude)
     metodo: Mapped[str] = mapped_column(String(3), nullable=False)
     advertencias: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    # Bloques como están en un plano de AutoCAD, para dibujarlos en la
+    # confirmación: el navegador no muestra un DXF (revisión del 16 de
+    # diciembre). Nulo en imágenes, PDF y bocetos cargados antes.
+    dibujo: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     # Cuántas veces el Gerente corrigió los bloques en la confirmación (RF-05)
     ediciones_manuales: Mapped[int] = mapped_column(nullable=False, server_default="0", default=0)
 

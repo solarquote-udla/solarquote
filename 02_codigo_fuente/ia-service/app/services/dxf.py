@@ -36,7 +36,7 @@ from ezdxf import recover
 from ezdxf.lldxf.const import DXFStructureError
 from pydantic import ValidationError
 
-from app.schemas.boceto import BloqueDetectado, ResultadoInterpretacion
+from app.schemas.boceto import BloqueDetectado, BloqueDibujado, ResultadoInterpretacion
 
 # Un panel coincide con el tamaño dominante si sus lados difieren menos de esto
 TOLERANCIA_TAMANO = 0.03
@@ -49,6 +49,9 @@ PROFUNDIDAD_MAXIMA = 4
 # Bloques a más de esta distancia entre sí están en zonas distintas del
 # plano (fases o etapas), no separados por un pasillo o un camino.
 SEPARACION_ZONAS_M = 40.0
+# Más bloques que esto no se dibujan: el dibujo es una ayuda y no debe
+# agrandar demasiado la respuesta
+MAXIMO_BLOQUES_DIBUJO = 5000
 
 
 class DxfIlegible(ValueError):
@@ -200,6 +203,13 @@ def rectangulos_de_grupo(posiciones: list[tuple[float, float]], largo: float, co
     las columnas seguidas (a lo largo de L) con el mismo tramo de filas
     forman un bloque, y cada panel queda en uno solo.
     """
+    return [(L, A) for L, A, _ in partes_de_grupo(posiciones, largo, corto)]
+
+
+def partes_de_grupo(
+    posiciones: list[tuple[float, float]], largo: float, corto: float
+) -> list[tuple[int, int, list[int]]]:
+    """Igual que rectangulos_de_grupo, con los índices de los paneles de cada bloque."""
     columnas = _indices([x for x, _ in posiciones], largo)
     filas = _indices([y for _, y in posiciones], corto)
     por_columna: dict[int, set[int]] = defaultdict(set)
@@ -216,20 +226,28 @@ def rectangulos_de_grupo(posiciones: list[tuple[float, float]], largo: float, co
                 resultado.append([f, f])
         return [(a, b) for a, b in resultado]
 
-    bloques: list[tuple[int, int]] = []
-    abiertos: dict[tuple[int, int], int] = {}  # tramo de filas → columnas seguidas
+    def miembros(tramo: tuple[int, int], desde: int, n: int) -> list[int]:
+        return [
+            i
+            for i, (c, f) in enumerate(zip(columnas, filas))
+            if desde <= c < desde + n and tramo[0] <= f <= tramo[1]
+        ]
+
+    bloques: list[tuple[int, int, list[int]]] = []
+    abiertos: dict[tuple[int, int], tuple[int, int]] = {}  # tramo de filas → (primera columna, columnas seguidas)
     anterior = None
     for c in sorted(por_columna):
         actuales = set(tramos(por_columna[c]))
         seguida = anterior is not None and c == anterior + 1
-        for tramo, n in list(abiertos.items()):
+        for tramo, (desde, n) in list(abiertos.items()):
             if not seguida or tramo not in actuales:
-                bloques.append((n, tramo[1] - tramo[0] + 1))
+                bloques.append((n, tramo[1] - tramo[0] + 1, miembros(tramo, desde, n)))
                 del abiertos[tramo]
         for tramo in actuales:
-            abiertos[tramo] = abiertos.get(tramo, 0) + 1
+            desde, n = abiertos.get(tramo, (c, 0))
+            abiertos[tramo] = (desde, n + 1)
         anterior = c
-    bloques.extend((n, tramo[1] - tramo[0] + 1) for tramo, n in abiertos.items())
+    bloques.extend((n, tramo[1] - tramo[0] + 1, miembros(tramo, desde, n)) for tramo, (desde, n) in abiertos.items())
     return bloques
 
 
@@ -269,11 +287,28 @@ class SinPaneles(ValueError):
     """En los rectángulos no hay paneles, o solo hay paneles sueltos (args[0]: "sin paneles" o "solo sueltos")."""
 
 
-def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado], list[str]]:
+def _esquinas(paneles: list[_Rect], indices: list[int], giro: float, largo: float, corto: float) -> list[tuple[float, float]]:
+    """Las cuatro esquinas del bloque en el sistema del plano, a partir de sus paneles."""
+    t = math.radians(giro)
+    cos_t, sin_t = math.cos(t), math.sin(t)
+    # Centros en el marco del bloque (lado mayor del panel sobre el eje X)
+    propios = [(paneles[i].cx * cos_t + paneles[i].cy * sin_t, -paneles[i].cx * sin_t + paneles[i].cy * cos_t) for i in indices]
+    x0 = min(x for x, _ in propios) - largo / 2
+    x1 = max(x for x, _ in propios) + largo / 2
+    y0 = min(y for _, y in propios) - corto / 2
+    y1 = max(y for _, y in propios) + corto / 2
+    return [
+        (round(x * cos_t - y * sin_t, 2), round(x * sin_t + y * cos_t, 2))
+        for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+    ]
+
+
+def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado], list[str], list[BloqueDibujado]]:
     """
     Pasos 2 a 5 del módulo: del conjunto de rectángulos del dibujo a los
-    tipos de bloque (L, A, B) con sus advertencias. Lo usan el DXF y la
-    lectura por geometría del PDF (pdf_vectorial.py).
+    tipos de bloque (L, A, B) con sus advertencias y el dibujo de cada
+    bloque. Lo usan el DXF y la lectura por geometría del PDF
+    (pdf_vectorial.py).
     """
     rects = [r for r in rects if r.largo / r.corto > 1.05]  # un panel nunca es cuadrado
     if not rects:
@@ -317,6 +352,8 @@ def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado]
     partes_escalonadas = 0
     cajas: list[tuple[float, float, float, float, int]] = []
     angulos_grupos: list[float] = []
+    # (L, A, esquinas) de cada bloque, para el dibujo
+    formas: list[tuple[int, int, list[tuple[float, float]]]] = []
     # A corre perpendicular al lado mayor del panel: vertical si ese lado es horizontal
     orientacion = "vertical" if abs(math.cos(math.radians(angulo))) >= math.sqrt(0.5) else "horizontal"
 
@@ -338,12 +375,13 @@ def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado]
             (paneles[i].cx * math.cos(t) - paneles[i].cy * math.sin(t), paneles[i].cx * math.sin(t) + paneles[i].cy * math.cos(t))
             for i in grupo
         ]
-        partes = rectangulos_de_grupo(propios, base.largo, base.corto)
+        partes = partes_de_grupo(propios, base.largo, base.corto)
         if len(partes) > 1:
             escalonados += 1
             partes_escalonadas += len(partes)
-        for L, A in partes:
+        for L, A, indices in partes:
             tipos[(L, A)] += 1
+            formas.append((L, A, _esquinas(paneles, [grupo[k] for k in indices], giro_grupo, base.largo, base.corto)))
 
     if not tipos:
         raise SinPaneles("solo sueltos")
@@ -368,6 +406,13 @@ def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado]
             "El plano tiene un bloque con una cantidad de paneles fuera de lo esperado. "
             "Revisa que los paneles estén bien dibujados y agrupados, y vuelve a exportar el DXF."
         ) from exc
+
+    letra_de = {(b.paneles_largo, b.paneles_ancho): b.etiqueta or "" for b in bloques}
+    dibujo = (
+        [BloqueDibujado(tipo=letra_de[(L, A)], paneles_largo=L, paneles_ancho=A, vertices=v) for L, A, v in formas]
+        if len(formas) <= MAXIMO_BLOQUES_DIBUJO
+        else []
+    )
 
     if girados_aparte:
         advertencias.append(
@@ -413,7 +458,7 @@ def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado]
             f"de a dos. Corrígelos en la confirmación."
         )
 
-    return bloques, advertencias
+    return bloques, advertencias, dibujo
 
 
 def interpretar_dxf(contenido: bytes) -> ResultadoInterpretacion:
@@ -432,7 +477,7 @@ def interpretar_dxf(contenido: bytes) -> ResultadoInterpretacion:
     rects: list[_Rect] = []
     _recolectar(documento.modelspace(), rects)
     try:
-        bloques, advertencias = bloques_desde_rectangulos(rects)
+        bloques, advertencias, dibujo = bloques_desde_rectangulos(rects)
     except SinPaneles as exc:
         if exc.args[0] == "solo sueltos":
             raise DxfIlegible("Se encontraron paneles sueltos, pero ningún bloque de dos o más paneles.") from exc
@@ -440,4 +485,4 @@ def interpretar_dxf(contenido: bytes) -> ResultadoInterpretacion:
             "No se encontraron paneles en el DXF. Cada panel debe estar dibujado como una polilínea "
             "cerrada o como un bloque insertado."
         ) from exc
-    return ResultadoInterpretacion(formato="dxf", metodo="dxf", bloques=bloques, advertencias=advertencias)
+    return ResultadoInterpretacion(formato="dxf", metodo="dxf", bloques=bloques, advertencias=advertencias, dibujo=dibujo)
