@@ -462,7 +462,7 @@ export function ConfirmacionBocetoPage() {
             </div>
             <p className="mt-2 text-xs text-acero-500">
               {numero(totalBloques, 0)} {totalBloques === 1 ? "bloque" : "bloques"} en total.
-              {potencia !== null && ` kWp = ${numero(totalPaneles, 0)} paneles × ${numero(boceto.panel.potencia_wp!, 0)} Wp.`}
+              {potencia !== null && ` kWp = ${numero(totalPaneles, 0)} paneles × ${numero(boceto.panel.potencia_wp!, 0)} Wp ÷ 1.000.`}
             </p>
             {/* Ya cotizado no se elige panel: si se cotizó sin panel, se dice por qué no hay kWp (revisión de Esteban del #139) */}
             {cotizado && potencia === null && (
