@@ -233,14 +233,25 @@ describe("Despacho en planta", () => {
     expect(botonDespachar().disabled).toBe(true);
     expect(screen.getByText(/escribe la justificación/)).toBeTruthy();
     expect(screen.getByText(/1 material difiere de lo cotizado: VAR1650/)).toBeTruthy();
+    const justificacion = screen.getByPlaceholderText(/Por qué sale una cantidad distinta/);
+    expect(justificacion.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(justificacion.getAttribute("aria-describedby") ?? "")?.textContent).toMatch(
+      /1 material difiere/,
+    );
 
-    fireEvent.change(screen.getByPlaceholderText(/Por qué sale una cantidad distinta/), {
+    fireEvent.change(justificacion, {
       target: { value: "Dos con fallas" },
     });
     expect(botonDespachar().disabled).toBe(false);
+    expect(justificacion.getAttribute("aria-invalid")).toBeNull();
+    expect(despachada("VAR1650").getAttribute("aria-invalid")).toBeNull();
 
     fireEvent.change(despachada("VAR1650"), { target: { value: "-3" } });
     expect(botonDespachar().disabled).toBe(true);
+    expect(despachada("VAR1650").getAttribute("aria-invalid")).toBe("true");
+    expect(
+      document.getElementById(despachada("VAR1650").getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toMatch(/número entero/);
   });
 
   it("el conteo de la IA llena la cantidad despachada del material de la foto", async () => {
