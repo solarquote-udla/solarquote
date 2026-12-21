@@ -33,7 +33,7 @@ import {
 import { ETIQUETAS_ESTADO_ITEM, EstadoCotizacion, type EstadoItemRecepcion, type Validacion } from "@/types/api";
 import { formatoCantidad } from "@/utils/dinero";
 import { guardarArchivo } from "@/utils/descargas";
-import { fechaHora } from "@/utils/fechas";
+import { cerrarFrase, fechaHora } from "@/utils/fechas";
 
 const CAMPO =
   "w-full rounded-lg border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500";
@@ -328,7 +328,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
           <p className="text-sm text-acero-700">
             {validacion.estado === EstadoCotizacion.COTIZADA
               ? "Este lote todavía no se despacha."
-              : `La recepción ya se registró${validacion.recepcion ? ` el ${fechaHora(validacion.recepcion.created_at)}` : ""}.`}
+              : cerrarFrase(`La recepción ya se registró${validacion.recepcion ? ` el ${fechaHora(validacion.recepcion.created_at)}` : ""}`)}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             {validacion.recepcion && (
