@@ -1,5 +1,5 @@
 """
-Documentos de la proforma en Word y Excel (RF-07).
+Proforma en Excel (RF-07) y los datos que comparte con el PDF (`documentos_pdf.py`).
 
 Con el formato de las proformas de HEXtructure (revisión del 23 de
 noviembre): logo, datos del
@@ -18,14 +18,14 @@ forma de pago es una lista de tramos (nombre y porcentaje) sobre el
 subtotal, como en las proformas de HEXtructure; la tabla cierra con el
 IVA y el total con IVA. El precio por Wp se calcula (subtotal ÷ potencia en Wp), no se edita.
 
-El Word es un documento fijo. El Excel es editable: los subtotales por
+El PDF es el documento fijo que se envía al cliente. El Excel es editable: los subtotales por
 material, el subtotal general, el IVA, el total, el precio por Wp y la
 tabla de pagos (con "Total sin IVA", el IVA y "Total con IVA") son
 fórmulas, no valores: si Santiago cambia una cantidad, todo lo demás se
 recalcula solo.
 
 Una cotización de antes de las condiciones editables (SQ-213) no tiene
-tramos de pago propios: el Word y el Excel usan los de la configuración,
+tramos de pago propios: el PDF y el Excel usan los de la configuración,
 igual que al confirmarla, en vez de mostrar la tabla de pagos vacía.
 
 El dinero se maneja en `Decimal` y se imprime con el formato de Ecuador
@@ -37,11 +37,6 @@ import io
 from decimal import Decimal
 from pathlib import Path
 
-from docx import Document
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
-from docx.shared import Cm, Pt, RGBColor
 from openpyxl import Workbook
 from openpyxl.drawing.image import Image as ExcelImage
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -319,225 +314,6 @@ def _pie() -> str:
     return "   ·   ".join(p for p in partes if p)
 
 
-# Word
-
-
-def _sombrear(celda, color: str) -> None:
-    propiedades = celda._tc.get_or_add_tcPr()
-    sombra = OxmlElement("w:shd")
-    sombra.set(qn("w:val"), "clear")
-    sombra.set(qn("w:color"), "auto")
-    sombra.set(qn("w:fill"), color)
-    propiedades.append(sombra)
-
-
-def _bordes(tabla, color: str | None) -> None:
-    """Bordes de toda la tabla: `color` o ninguno."""
-    propiedades = tabla._tbl.tblPr
-    bordes = OxmlElement("w:tblBorders")
-    for lado in ("top", "left", "bottom", "right", "insideH", "insideV"):
-        borde = OxmlElement(f"w:{lado}")
-        borde.set(qn("w:val"), "single" if color else "nil")
-        if color:
-            borde.set(qn("w:sz"), "4")
-            borde.set(qn("w:color"), color)
-        bordes.append(borde)
-    propiedades.append(bordes)
-
-
-def _texto(
-    destino,
-    texto: str,
-    *,
-    tamano: float = 9,
-    negrita: bool = False,
-    cursiva: bool = False,
-    color: str | None = None,
-    alineacion=None,
-):
-    """Un párrafo con un solo estilo, en una celda o en el documento."""
-    parrafo = destino.add_paragraph()
-    parrafo.paragraph_format.space_after = Pt(1)
-    parrafo.paragraph_format.space_before = Pt(0)
-    if alineacion is not None:
-        parrafo.alignment = alineacion
-    corrida = parrafo.add_run(texto)
-    corrida.font.size = Pt(tamano)
-    corrida.font.name = "Arial"
-    corrida.bold = negrita
-    corrida.italic = cursiva
-    if color:
-        corrida.font.color.rgb = RGBColor.from_string(color)
-    return parrafo
-
-
-def _anchos_fijos(tabla, anchos) -> None:
-    """Word y LibreOffice respetan el ancho de cada columna solo sin autoajuste y con la grilla definida."""
-    tabla.autofit = False
-    for columna, ancho in zip(tabla.columns, anchos):
-        columna.width = ancho
-
-
-def _celda(celda, texto: str, **estilo) -> None:
-    """Reemplaza el párrafo vacío de la celda por el texto con estilo."""
-    celda.paragraphs[0]._element.getparent().remove(celda.paragraphs[0]._element)
-    _texto(celda, texto, **estilo)
-
-
-def _titulo_seccion(documento, texto: str) -> None:
-    parrafo = _texto(documento, texto, tamano=10, negrita=True, color=NARANJA)
-    parrafo.paragraph_format.space_before = Pt(8)
-
-
-def generar_word(cotizacion: Cotizacion) -> bytes:
-    documento = Document()
-    seccion = documento.sections[0]
-    seccion.page_width, seccion.page_height = Cm(21), Cm(29.7)
-    for margen in ("left_margin", "right_margin"):
-        setattr(seccion, margen, Cm(1.5))
-    seccion.top_margin, seccion.bottom_margin = Cm(1.2), Cm(1.5)
-
-    pagos = _pagos(cotizacion)
-    centro, derecha = WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT
-
-    # Encabezado: logo a la izquierda, número y fecha a la derecha
-    encabezado = documento.add_table(rows=1, cols=2)
-    _bordes(encabezado, None)
-    logo, datos = encabezado.rows[0].cells
-    logo.paragraphs[0].add_run().add_picture(str(LOGO), width=Cm(5))
-    _celda(datos, "PROFORMA", tamano=11, negrita=True, color=NARANJA, alineacion=derecha)
-    _texto(datos, _numero_proforma(cotizacion), tamano=14, negrita=True, alineacion=derecha)
-    _texto(datos, _fecha_larga(cotizacion), tamano=9, color=GRIS_TEXTO, alineacion=derecha)
-
-    # Recuadros del oferente y del cliente
-    recuadros = documento.add_table(rows=1, cols=2)
-    _bordes(recuadros, GRIS_BORDE)
-    oferente, cliente = recuadros.rows[0].cells
-    _celda(oferente, "DATOS DEL OFERENTE", tamano=8, negrita=True, color=NARANJA)
-    for etiqueta, valor in _datos_oferente():
-        _texto(oferente, f"{etiqueta}: {valor}" if etiqueta else valor, tamano=8.5, negrita=not etiqueta)
-    _celda(cliente, "CLIENTE / DIRECCIÓN", tamano=8, negrita=True, color=NARANJA)
-    for etiqueta, valor in _datos_cliente(cotizacion):
-        _texto(cliente, f"{etiqueta}: {valor}" if etiqueta else valor, tamano=8.5, negrita=not etiqueta)
-
-    # Concepto y panel
-    _texto(documento, settings.PROFORMA_CONCEPTO.upper(), tamano=11, negrita=True).paragraph_format.space_before = Pt(8)
-    wp = _potencia_panel_wp(cotizacion)
-    if wp is not None:
-        _texto(documento, f"PANEL: {wp} Wp", tamano=8.5, color=GRIS_TEXTO)
-
-    # Franja: potencia, paneles, plazo, garantía
-    franja = documento.add_table(rows=2, cols=4)
-    _bordes(franja, None)
-    for columna, (etiqueta, valor) in enumerate(_franja(cotizacion)):
-        arriba, abajo = franja.rows[0].cells[columna], franja.rows[1].cells[columna]
-        _celda(arriba, etiqueta, tamano=7, negrita=True, color=NARANJA)
-        _celda(abajo, valor, tamano=9, negrita=True)
-        _sombrear(arriba, DURAZNO)
-        _sombrear(abajo, DURAZNO)
-
-    if pagos:
-        _texto(documento, f"FORMA DE PAGO: {_linea_forma_de_pago(pagos)}", tamano=8, color=GRIS_TEXTO).paragraph_format.space_before = Pt(6)
-
-    # Materiales
-    tabla = documento.add_table(rows=1, cols=6)
-    _bordes(tabla, "D9D9D9")
-    anchos = (Cm(1.7), Cm(1.8), Cm(0.9), Cm(9.4), Cm(1.8), Cm(2.4))
-    _anchos_fijos(tabla, anchos)
-    for celda, texto, ancho in zip(tabla.rows[0].cells, ["Código", "Cantidad", "Uni", "Descripción", "P. Unit.", "Total"], anchos):
-        _celda(celda, texto, tamano=8.5, negrita=True, color="FFFFFF", alineacion=centro)
-        _sombrear(celda, NARANJA)
-        celda.width = ancho
-    for material in _materiales_en_orden(cotizacion):
-        fila = tabla.add_row().cells
-        valores = [
-            (_codigo(material), centro),
-            (_numero(Decimal(material.cantidad)), derecha),
-            (_unidad(material), centro),
-            (_descripcion(material), None),
-            (_moneda(material.precio_unitario), derecha),
-            (_moneda(_subtotal_material(material)), derecha),
-        ]
-        for celda, (texto, alineacion), ancho in zip(fila, valores, anchos):
-            _celda(celda, texto, tamano=7.5, alineacion=alineacion)
-            celda.width = ancho
-
-    # Notas a la izquierda, resumen a la derecha
-    abajo = documento.add_table(rows=1, cols=2)
-    _bordes(abajo, None)
-    notas, resumen = abajo.rows[0].cells
-    _celda(notas, "NOTAS", tamano=9, negrita=True, color=NARANJA)
-    for nota in _notas_proforma(cotizacion):
-        _texto(notas, nota, tamano=7.5, color=GRIS_TEXTO)
-    _sombrear(resumen, DURAZNO)
-    _celda(resumen, "RESUMEN", tamano=9, negrita=True, color=NARANJA)
-    iva = f"IVA {_porcentaje(cotizacion.iva_porcentaje)}" if cotizacion.iva_porcentaje is not None else "IVA"
-    for etiqueta, monto in (("SUBTOTAL", cotizacion.subtotal), (iva, cotizacion.iva_monto), ("TOTAL", cotizacion.total)):
-        _texto(resumen, f"{etiqueta}: {_moneda(monto)}", tamano=9, negrita=etiqueta == "TOTAL", alineacion=derecha)
-    if cotizacion.precio_wp is not None:
-        _texto(resumen, f"PRECIO: {_precio_wp(cotizacion.precio_wp)} USD/Wp", tamano=11, negrita=True, alineacion=centro)
-
-    # Forma de pago y valores sin IVA
-    _titulo_seccion(documento, "FORMA DE PAGO")
-    tabla_pagos = documento.add_table(rows=1, cols=3)
-    _bordes(tabla_pagos, None)
-    for celda, texto in zip(tabla_pagos.rows[0].cells, ["Porcentaje", "Etapa", "Valor"]):
-        _celda(celda, texto, tamano=8, negrita=True, alineacion=centro)
-        _sombrear(celda, DURAZNO)
-    for etiqueta, pct, monto in pagos:
-        fila = tabla_pagos.add_row().cells
-        for celda, texto in zip(fila, [_porcentaje(pct), etiqueta, _moneda(monto)]):
-            _celda(celda, texto, tamano=8, alineacion=centro)
-    if pagos:
-        for valores in _filas_totales_pagos(cotizacion):
-            total = tabla_pagos.add_row().cells
-            for celda, texto in zip(total, valores):
-                _celda(celda, texto, tamano=8, negrita=True, alineacion=centro)
-                _sombrear(celda, DURAZNO)
-    _texto(documento, _vigencia(cotizacion), tamano=9, negrita=True).paragraph_format.space_before = Pt(6)
-
-    if settings.HEXTRUCTURE_BANCO:
-        _titulo_seccion(documento, "DATOS BANCARIOS")
-        for etiqueta, valor in (
-            ("Banco", settings.HEXTRUCTURE_BANCO),
-            ("Tipo de cuenta", settings.HEXTRUCTURE_BANCO_TIPO_CUENTA),
-            ("Número de cuenta", settings.HEXTRUCTURE_BANCO_NUMERO_CUENTA),
-            ("Titular", settings.HEXTRUCTURE_BANCO_TITULAR),
-        ):
-            if valor:
-                _texto(documento, f"{etiqueta}: {valor}", tamano=8.5)
-
-    # Figura referencial y distribución de los bloques
-    _titulo_seccion(documento, "FIG. REFERENCIAL ELEMENTOS")
-    documento.add_paragraph().add_run().add_picture(str(FIGURA_ELEMENTOS), width=Cm(16))
-    for item in cotizacion.items:
-        _texto(
-            documento,
-            f"L={item.paneles_largo} ; A={item.paneles_ancho} : {_pluralizar(item.bloques, 'BLOQUE', 'BLOQUES')}",
-            tamano=8,
-            negrita=True,
-            color=NARANJA,
-        )
-
-    if settings.HEXTRUCTURE_REPRESENTANTE:
-        _texto(documento, "Atentamente:", tamano=9).paragraph_format.space_before = Pt(14)
-        _texto(documento, settings.HEXTRUCTURE_REPRESENTANTE, tamano=9, cursiva=True)
-        if settings.HEXTRUCTURE_CARGO_REPRESENTANTE:
-            _texto(documento, settings.HEXTRUCTURE_CARGO_REPRESENTANTE.upper(), tamano=9)
-        if settings.HEXTRUCTURE_RAZON_SOCIAL:
-            _texto(documento, settings.HEXTRUCTURE_RAZON_SOCIAL.upper(), tamano=9, negrita=True)
-
-    pie = seccion.footer.paragraphs[0]
-    pie.alignment = centro
-    corrida = pie.add_run(_pie())
-    corrida.font.size = Pt(8)
-    corrida.font.name = "Arial"
-
-    salida = io.BytesIO()
-    documento.save(salida)
-    return salida.getvalue()
-
-
 # Excel
 
 FORMATO_MONEDA_EXCEL = '"$" #,##0.00'
@@ -547,7 +323,7 @@ FORMATO_CANTIDAD_EXCEL = "#,##0.00"
 # Columnas de la hoja. La descripción ocupa dos columnas combinadas (D:E):
 # así la tabla de materiales tiene el ancho que necesita y, a la vez, los
 # recuadros del oferente (A:D) y del cliente (E:G) y las cuatro casillas de
-# la franja quedan del mismo ancho, como en el Word.
+# la franja quedan del mismo ancho, como en el PDF.
 COLUMNAS = ("A", "B", "C", "D", "E", "F", "G")
 ANCHOS = {"A": 12, "B": 14, "C": 8, "D": 25, "E": 30, "F": 13, "G": 15}
 RECUADROS = (("A", "D"), ("E", "G"))
@@ -590,7 +366,7 @@ def _recuadro(hoja, desde: str, hasta: str, color: str = GRIS_BORDE) -> None:
 
 def generar_excel(cotizacion: Cotizacion) -> bytes:
     """
-    La misma hoja que el Word, pero editable: el total de cada material,
+    La misma hoja que el PDF, pero editable: el total de cada material,
     el subtotal, el IVA, el total, el precio por Wp y la forma de pago
     son fórmulas sobre las cantidades y los precios de las filas.
     """
