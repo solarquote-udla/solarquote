@@ -30,6 +30,7 @@ horas. La medición válida empieza en la fecha de la tabla de arriba.
 | Fecha | Uptime del período — `/health` | Uptime del período — `/health/db` | Uptime del período — `/health/servicios` | Boceto real cargado (dependiente de Anthropic) | Observaciones |
 |---|---|---|---|---|---|
 | 13/12/2026 | 100 % (10/11 al 13/12) | 94,207 % (10/11 al 13/12) | 100 % (10/11 al 13/12) | No anotado | Primer corte. Una caída de `/health/db` del 28 al 30/11 (ver Incidentes). Informe: [disponibilidad-rnf-06.md](../reportes/disponibilidad-rnf-06.md) |
+| 21/12/2026 | 100 % (10/11 al 21/12); 100 % a 30 días | 95,32 % (10/11 al 21/12, calculado); 93,620 % a 30 días; 100 % a 7 días | 100 % (10/11 al 21/12); 100 % a 30 días | No anotado | Segundo corte, 08:36. Sin incidentes nuevos: `/health/db` arriba desde el 30/11 (20 d 13 h 30 min). Capturas en `05_evidencias/capturas/sprint-08/uptimerobot/` |
 
 **Pausa del 14 de diciembre (no cuenta como caída).** El monitor de Base de
 datos se pausó un rato mientras Neon pasaba al plan Launch y luego se
@@ -54,3 +55,6 @@ procedimiento).
 | 10/11 al 13/12/2026, `/health` | 212,25 | 0 | 100 % | Sí |
 | 10/11 al 13/12/2026, `/health/db` | 212,25 | 540 en horario laboral (2.756 en total) | 95,76 % (94,207 % en 24 h) | No |
 | 10/11 al 13/12/2026, `/health/servicios` | 212,25 | 0 | 100 % | Sí |
+| 10/11 al 21/12/2026, `/health` | 257,85 | 0 | 100 % | Sí |
+| 10/11 al 21/12/2026, `/health/db` | 257,85 | 540 en horario laboral (2.756 en total) | 96,51 % (95,32 % en 24 h) | No |
+| 10/11 al 21/12/2026, `/health/servicios` | 257,85 | 0 | 100 % | Sí |
