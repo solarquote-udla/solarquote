@@ -448,7 +448,12 @@ describe("Recepción en terreno", () => {
     }
     const acciones = screen.getByTestId("acciones-recepcion");
     expect(acciones.className).toContain("sticky");
-    expect(within(acciones).getByText("Generar reporte de recepción").className).toContain("min-h-12");
+    const principal = within(acciones).getByText("Generar reporte de recepción");
+    expect(principal.className).toContain("control-tactil");
+    // Texto oscuro sobre el naranja también en modo claro (REGLAS-INTERFAZ.md)
+    expect(principal.className).toContain("texto-sobre-solar");
+    fireEvent.click(within(fila("VAR1650")).getByText("OK"));
+    expect(within(within(fila("VAR1650")).getByRole("group")).getByText("OK").className).toContain("texto-sobre-solar");
     // Letra de 16 px en los campos: con menos, Safari del iPhone acerca la pantalla al escribir
     expect((screen.getByPlaceholderText("Instalador u operario que recibe en obra") as HTMLInputElement).className).toContain("text-base");
   });
