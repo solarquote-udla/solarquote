@@ -122,8 +122,8 @@ export function ClientesPage() {
         <span className="text-acero-700">Clientes</span>
       </nav>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-lg font-semibold text-acero-900">Clientes</h1>
           <p className="mt-1 text-sm text-acero-500">Instaladores a los que HEXtructure cotiza</p>
         </div>
@@ -134,7 +134,7 @@ export function ClientesPage() {
               setAviso(null);
               setEdicion("nuevo");
             }}
-            className="rounded-md bg-solar-500 px-3 py-1.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600"
+            className="control-tactil w-full rounded-md bg-solar-500 px-4 text-sm font-semibold texto-sobre-solar transition-colors duration-150 hover:bg-solar-600 sm:w-auto"
           >
             Nuevo cliente
           </button>
@@ -144,11 +144,21 @@ export function ClientesPage() {
       {(error || aviso) && (
         <div
           className={[
-            "mt-4 rounded-md border px-3 py-2 text-sm",
-            error ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-800",
+            "mt-4 flex items-start gap-2 rounded-md border-l-4 px-3 py-2.5 text-sm",
+            error ? "border-red-600 bg-red-50 text-red-700" : "border-green-800 bg-green-50 text-green-800",
           ].join(" ")}
         >
-          {error ?? aviso}
+          <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
+            {error ? (
+              <>
+                <circle cx="10" cy="10" r="8" />
+                <path d="M10 6v5M10 14h.01" strokeLinecap="round" />
+              </>
+            ) : (
+              <path d="M4 10.5 8 14l8-8" strokeLinecap="round" strokeLinejoin="round" />
+            )}
+          </svg>
+          <span>{error ?? aviso}</span>
         </div>
       )}
 
@@ -165,27 +175,27 @@ export function ClientesPage() {
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-4">
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <input
           type="search"
-          className="w-full max-w-sm rounded-md border border-acero-300 px-3 py-2 text-sm focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500"
+          className="control-tactil texto-control w-full rounded-md border border-acero-400 bg-superficie px-3 text-acero-900 placeholder:text-acero-500 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 claro:border-acero-500 sm:max-w-sm"
           placeholder="Buscar por nombre o identificación"
           value={buscar}
           onChange={(e) => setBuscar(e.target.value)}
           aria-label="Buscar clientes"
         />
-        <label className="flex items-center gap-2 text-sm text-acero-600">
+        <label className="control-tactil flex items-center gap-2 text-sm text-acero-600">
           <input
             type="checkbox"
             checked={incluirInactivos}
             onChange={(e) => setIncluirInactivos(e.target.checked)}
-            className="h-4 w-4 accent-solar-500"
+            className="h-5 w-5 accent-solar-500 sm:h-4 sm:w-4"
           />
           Mostrar dados de baja
         </label>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-md border border-acero-200 bg-superficie">
+      <div className="mt-4 overflow-x-auto rounded-md border border-acero-200 bg-superficie">
         {cargando && clientes.length === 0 ? (
           <p className="p-4 text-sm text-acero-500">Cargando clientes…</p>
         ) : clientes.length === 0 ? (
@@ -198,20 +208,20 @@ export function ClientesPage() {
             )}
           </div>
         ) : (
-          <table className={["w-full text-sm", cargando ? "opacity-60" : ""].join(" ")}>
-            <thead className="bg-acero-50 text-left text-xs uppercase tracking-wide text-acero-500">
+          <table className={["w-full min-w-[44rem] text-base sm:text-sm", cargando ? "opacity-50" : ""].join(" ")}>
+            <thead className="bg-acero-100 text-left text-xs uppercase tracking-wide text-acero-600">
               <tr>
-                <th className="px-3 py-2 font-medium">Cliente</th>
-                <th className="px-3 py-2 font-medium">Identificación</th>
-                <th className="px-3 py-2 font-medium">Contacto</th>
-                <th className="px-3 py-2 text-right font-medium">Proyectos</th>
-                <th className="px-3 py-2" />
+                <th className="sticky left-0 border-r border-acero-200 bg-acero-100 px-3 py-2.5 font-medium sm:border-r-0">Cliente</th>
+                <th className="px-3 py-2.5 font-medium">Identificación</th>
+                <th className="px-3 py-2.5 font-medium">Contacto</th>
+                <th className="px-3 py-2.5 text-right font-medium">Proyectos</th>
+                <th className="px-3 py-2.5" />
               </tr>
             </thead>
             <tbody className="divide-y divide-acero-100">
               {clientes.map((c) => (
-                <tr key={c.id} className={c.activo ? "hover:bg-acero-50" : "bg-acero-50/60 text-acero-400"}>
-                  <td className="px-3 py-2">
+                <tr key={c.id} className={c.activo ? "group hover:bg-acero-50" : "group bg-acero-50 text-acero-500"}>
+                  <td className={["sticky left-0 min-w-40 border-r border-acero-200 px-3 py-2 group-hover:bg-acero-50 sm:border-r-0", c.activo ? "bg-superficie" : "bg-acero-50"].join(" ")}>
                     <p className={["font-medium", c.activo ? "text-acero-800" : ""].join(" ")}>
                       {c.nombre}
                       {!c.activo && (
@@ -222,15 +232,15 @@ export function ClientesPage() {
                     </p>
                   </td>
                   <td className="px-3 py-2">
-                    <span className="text-xs text-acero-400">{ETIQUETAS_TIPO_IDENTIFICACION[c.tipo_identificacion]}</span>
-                    <p className="font-mono text-xs">{c.identificacion}</p>
+                    <span className="text-xs text-acero-500">{ETIQUETAS_TIPO_IDENTIFICACION[c.tipo_identificacion]}</span>
+                    <p className="font-mono text-xs tabular-nums">{c.identificacion}</p>
                   </td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className="px-3 py-2 text-xs tabular-nums">
                     {c.email && <p>{c.email}</p>}
                     {c.telefono && <p>{c.telefono}</p>}
-                    {!c.email && !c.telefono && <span className="text-acero-400">—</span>}
+                    {!c.email && !c.telefono && <span className="text-acero-500">—</span>}
                   </td>
-                  <td className="px-3 py-2 text-right font-medium">{c.total_proyectos}</td>
+                  <td className="px-3 py-2 text-right font-medium tabular-nums">{c.total_proyectos}</td>
                   <td className="px-3 py-2 text-right">
                     {confirmandoBaja === c.id ? (
                       <div className="ml-auto max-w-xs text-left">
@@ -241,7 +251,7 @@ export function ClientesPage() {
                             : "No podrás crearle proyectos nuevos hasta reactivarlo."}
                         </p>
                         <div className="mt-2 flex justify-end gap-2">
-                          <button type="button" onClick={() => setConfirmandoBaja(null)} className="rounded-md border border-acero-300 px-2.5 py-1 text-xs text-acero-700 hover:bg-acero-100">
+                          <button type="button" onClick={() => setConfirmandoBaja(null)} className="control-tactil rounded-md border border-acero-400 px-3 text-xs text-acero-700 hover:bg-acero-100 claro:border-acero-500">
                             {c.total_proyectos > 0 ? "Entendido" : "Cancelar"}
                           </button>
                           {c.total_proyectos === 0 && (
@@ -249,7 +259,7 @@ export function ClientesPage() {
                               type="button"
                               disabled={procesando === c.id}
                               onClick={() => void unaVez(`baja-${c.id}`, () => darDeBaja(c))}
-                              className="rounded-md bg-red-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-400 disabled:opacity-50"
+                              className="control-tactil rounded-md bg-red-600 px-3 text-xs font-semibold text-acero-50 hover:bg-red-700 disabled:opacity-50 claro:text-white"
                             >
                               Dar de baja
                             </button>
@@ -257,17 +267,17 @@ export function ClientesPage() {
                         </div>
                       </div>
                     ) : (
-                      <div className="flex justify-end gap-3 text-sm">
+                      <div className="flex justify-end gap-2 sm:gap-1">
                         {c.activo ? (
                           <>
                             <button
                               type="button"
                               onClick={() => abrirEdicion(c)}
-                              className="font-medium text-solar-700 hover:underline"
+                              className="control-tactil px-2 font-medium text-solar-700 hover:underline"
                             >
                               Editar
                             </button>
-                            <button type="button" onClick={() => setConfirmandoBaja(c.id)} className="text-acero-500 hover:text-red-600">
+                            <button type="button" onClick={() => setConfirmandoBaja(c.id)} className="control-tactil whitespace-nowrap px-2 text-acero-600 hover:text-red-700">
                               Dar de baja
                             </button>
                           </>
@@ -276,7 +286,7 @@ export function ClientesPage() {
                             type="button"
                             disabled={procesando === c.id}
                             onClick={() => void unaVez(`reactivar-${c.id}`, () => reactivar(c))}
-                            className="font-medium text-solar-700 hover:underline disabled:opacity-50"
+                            className="control-tactil px-2 font-medium text-solar-700 hover:underline disabled:opacity-50"
                           >
                             Reactivar
                           </button>
