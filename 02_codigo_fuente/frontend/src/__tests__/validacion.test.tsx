@@ -338,6 +338,8 @@ describe("Despacho en planta", () => {
       "/validacion/seguimiento/1",
     );
     expect(screen.queryByText("Confirmar despacho")).toBeNull();
+    // La hora ya termina en punto ("a. m."): no debe quedar "a. m.."
+    expect(screen.getByText(/Este lote ya se despachó el/).textContent).not.toMatch(/\.\.$/);
   });
 });
 

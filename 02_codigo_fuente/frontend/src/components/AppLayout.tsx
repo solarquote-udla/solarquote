@@ -14,7 +14,7 @@
  * celular). Antes ocupaba más de la mitad de la pantalla.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 
 import { menuVisible } from "@/components/menu";
@@ -31,6 +31,16 @@ export function AppLayout() {
   // Solo en el celular: en pantallas medianas la barra está siempre a la vista
   const [menuAbierto, setMenuAbierto] = useState(false);
   const cerrarMenu = () => setMenuAbierto(false);
+
+  // Al abrir el menú el foco pasa a su primer enlace, y al cerrarlo vuelve al botón Menú
+  const botonMenu = useRef<HTMLButtonElement>(null);
+  const navegacion = useRef<HTMLElement>(null);
+  const estabaAbierto = useRef(false);
+  useEffect(() => {
+    if (menuAbierto) navegacion.current?.querySelector<HTMLElement>("a, button")?.focus();
+    else if (estabaAbierto.current) botonMenu.current?.focus();
+    estabaAbierto.current = menuAbierto;
+  }, [menuAbierto]);
 
   useEffect(() => {
     if (!menuAbierto) return;
@@ -51,10 +61,12 @@ export function AppLayout() {
       <aside
         id="menu-lateral"
         className={[
-          "fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-acero-200 bg-superficie transition-[translate,visibility]",
+          "fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-acero-200 bg-superficie",
           "md:static md:z-auto md:w-56 md:translate-x-0 print:hidden",
           // Cerrado en el celular queda invisible para que Tab no llegue a sus enlaces
-          menuAbierto ? "translate-x-0" : "-translate-x-full max-md:invisible",
+          // Al abrir se hace visible enseguida (si la visibilidad se anima, Chrome no deja enfocar el primer enlace);
+          // al cerrar se anima para que se vea deslizarse antes de esconderse
+          menuAbierto ? "translate-x-0 transition-[translate]" : "-translate-x-full max-md:invisible transition-[translate,visibility]",
         ].join(" ")}
       >
         <div className="flex h-12 shrink-0 items-center justify-between border-b border-acero-200 px-4">
@@ -73,7 +85,7 @@ export function AppLayout() {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto py-3" aria-label="Menú principal">
+        <nav ref={navegacion} className="flex-1 overflow-y-auto py-3" aria-label="Menú principal">
           {grupos.map((grupo) => (
             <div key={grupo.titulo ?? "inicio"} className="mb-3">
               {grupo.titulo && (
@@ -125,10 +137,12 @@ export function AppLayout() {
       </aside>
 
       {/* Contenido */}
-      <div className="flex flex-1 flex-col overflow-hidden print:overflow-visible">
+      {/* Con el menú abierto en el celular, lo de atrás no recibe el foco */}
+      <div className="flex flex-1 flex-col overflow-hidden print:overflow-visible" inert={menuAbierto}>
         <header className="flex h-12 shrink-0 items-center justify-end gap-3 border-b border-acero-200 bg-superficie px-3 md:px-6 print:hidden">
           <button
             type="button"
+            ref={botonMenu}
             onClick={() => setMenuAbierto(true)}
             aria-label="Abrir menú"
             aria-expanded={menuAbierto}
