@@ -71,7 +71,8 @@ export function DespachoPage() {
       <p className="mt-1 text-sm text-acero-500">Valida el lote antes de enviarlo al cliente.</p>
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
-        {/* En el celular, con un lote elegido, el lote va primero y la lista queda debajo */}
+        {/* min-w-0: sin esto, la tabla de materiales estira la grilla y en el celular la página se sale por el costado.
+            Con un lote elegido, en el celular el lote va primero y la lista queda debajo */}
         <aside className={`min-w-0 ${cotizacionId === null ? "" : "order-2 lg:order-none"}`}>
           <ListaCotizacionesValidacion
             titulo="COTIZACIÓN A DESPACHAR"
