@@ -33,7 +33,9 @@ import { formatoCantidad } from "@/utils/dinero";
 import { fechaHora } from "@/utils/fechas";
 
 const CAMPO =
-  "w-full rounded-md border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 disabled:opacity-60";
+  "control-tactil texto-control w-full rounded-md border bg-acero-50 px-3 py-2 text-acero-900 placeholder:text-acero-500 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 disabled:opacity-50";
+const BORDE_CONTROL = "border-acero-400 claro:border-acero-500";
+const BOTON_SECUNDARIO = `control-tactil rounded-md border px-4 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50 ${BORDE_CONTROL}`;
 const ETIQUETA = "block text-xs font-medium text-acero-600";
 const TARJETA = "p-4";
 const TITULO_TARJETA = "text-xs font-semibold tracking-wider text-acero-400";
@@ -69,7 +71,8 @@ export function DespachoPage() {
       <p className="mt-1 text-sm text-acero-500">Valida el lote antes de enviarlo al cliente.</p>
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
-        <aside>
+        {/* En el celular, con un lote elegido, el lote va primero y la lista queda debajo */}
+        <aside className={cotizacionId === null ? "" : "order-2 lg:order-none"}>
           <ListaCotizacionesValidacion
             titulo="COTIZACIÓN A DESPACHAR"
             cargar={listarPorDespachar}
@@ -79,7 +82,9 @@ export function DespachoPage() {
             conFechas
           />
         </aside>
-        <section className="divide-y divide-acero-200 rounded-md border border-acero-200 bg-superficie">
+        <section
+          className={`divide-y divide-acero-200 rounded-md border border-acero-200 bg-superficie ${cotizacionId === null ? "" : "order-1 lg:order-none"}`}
+        >
           {cotizacionId === null ? (
             <div className={`${TARJETA} text-sm text-acero-500`}>Selecciona una cotización para validar su lote.</div>
           ) : (
@@ -275,8 +280,12 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
   if (cargando) return <p className="p-4 text-sm text-acero-500">Cargando cotización…</p>;
   if (errorCarga || !validacion) {
     return (
-      <p role="alert" className="border-l-2 border-l-red-700 bg-red-50 p-4 text-sm text-red-700">
-        {errorCarga ?? "No se encontró la cotización."}
+      <p role="alert" className="flex items-start gap-2 border-l-4 border-l-red-600 bg-red-50 p-4 text-sm text-red-700">
+        <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="10" cy="10" r="8" />
+          <path d="M10 6v5M10 14h.01" strokeLinecap="round" />
+        </svg>
+        <span>{errorCarga ?? "No se encontró la cotización."}</span>
       </p>
     );
   }
@@ -308,12 +317,16 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
       ) : (
         <>
           {error && (
-            <div role="alert" className="border-l-2 border-l-red-700 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
+            <div role="alert" className="flex items-start gap-2 border-l-4 border-l-red-600 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="10" cy="10" r="8" />
+                <path d="M10 6v5M10 14h.01" strokeLinecap="round" />
+              </svg>
+              <span>{error}</span>
             </div>
           )}
 
-          <div className="border-l-2 border-l-sky-800 bg-sky-50 px-4 py-3 text-sm text-sky-800">
+          <div className="border-l-4 border-l-sky-800 bg-sky-50 px-4 py-3 text-sm text-sky-800">
             <p className="font-semibold">Cómo fotografiar el lote</p>
             <p className="mt-1">
               Fotografía de frente los extremos de las varillas, con buena luz. La IA cuenta los círculos visibles y el
@@ -328,7 +341,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
               <label className={`${ETIQUETA} min-w-48 flex-1`}>
                 Material de la foto
                 <select
-                  className={`mt-1 ${CAMPO}`}
+                  className={`mt-1 ${CAMPO} ${BORDE_CONTROL}`}
                   value={materialFoto ?? ""}
                   onChange={(e) => setMaterialFoto(Number(e.target.value))}
                 >
@@ -354,7 +367,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
                 type="button"
                 onClick={() => entrada.current?.click()}
                 disabled={fotos.length >= MAXIMO_FOTOS}
-                className="rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50"
+                className={`w-full sm:w-auto ${BOTON_SECUNDARIO}`}
               >
                 Agregar foto
               </button>
@@ -382,7 +395,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
                       type="button"
                       onClick={() => quitarFoto(f)}
                       disabled={f.estado === "contando"}
-                      className="text-xs text-red-700 hover:underline disabled:opacity-50"
+                      className="control-tactil px-2 text-sm text-red-700 hover:underline disabled:opacity-50 sm:text-xs"
                     >
                       Quitar
                     </button>
@@ -394,10 +407,10 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
 
           <div className="overflow-x-auto">
             <h2 className={`border-b border-acero-200 px-4 py-3 ${TITULO_TARJETA}`}>MATERIALES DEL LOTE</h2>
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-acero-500">
+            <table className="w-full min-w-[36rem] text-base sm:text-sm">
+              <thead className="bg-acero-100 text-left text-xs uppercase tracking-wide text-acero-600">
                 <tr>
-                  <th className="px-4 py-2 font-medium">Material</th>
+                  <th className="sticky left-0 border-r border-acero-200 bg-acero-100 px-4 py-2.5 font-medium sm:border-r-0">Material</th>
                   <th className="px-3 py-2 text-right font-medium">Cotizada</th>
                   <th className="px-3 py-2 text-right font-medium">Conteo IA</th>
                   <th className="px-3 py-2 text-right font-medium">Despachada</th>
@@ -410,12 +423,12 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
                   const diferencia = esCantidad(valor) ? Number(valor) - m.cantidad : null;
                   return (
                     <tr key={m.material_id}>
-                      <td className="px-4 py-2">
+                      <td className="sticky left-0 border-r border-acero-200 bg-superficie px-4 py-2 sm:border-r-0">
                         <span className="font-mono text-xs text-acero-500">{m.codigo}</span>
                         <span className="ml-2 text-acero-700">{m.nombre}</span>
                       </td>
-                      <td className="px-3 py-2 text-right text-acero-700">{formatoCantidad(m.cantidad)}</td>
-                      <td className="px-3 py-2 text-right text-acero-500">{conteoPorMaterial[m.material_id] ?? "—"}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-acero-700">{formatoCantidad(m.cantidad)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-acero-500">{conteoPorMaterial[m.material_id] ?? "—"}</td>
                       <td className="px-3 py-2 text-right">
                         <input
                           aria-label={`Despachada ${m.codigo}`}
@@ -424,13 +437,13 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
                           aria-describedby={esCantidad(valor) ? undefined : "impedimento-despacho"}
                           value={valor}
                           onChange={(e) => setEditadas((c) => ({ ...c, [m.material_id]: e.target.value }))}
-                          className={`w-24 rounded-md border px-2 py-1 text-right text-sm text-acero-900 ${
-                            esCantidad(valor) ? "border-acero-300 bg-acero-50" : "border-red-400 bg-red-50 ring-1 ring-red-400"
+                          className={`control-tactil texto-control w-24 rounded-md border px-2 py-1 text-right tabular-nums text-acero-900 ${
+                            esCantidad(valor) ? `bg-acero-50 ${BORDE_CONTROL}` : "border-red-400 bg-red-50 ring-1 ring-red-400"
                           }`}
                         />
                       </td>
                       <td
-                        className={`px-4 py-2 text-right font-medium ${
+                        className={`px-4 py-2 text-right font-medium tabular-nums ${
                           diferencia ? "text-amber-700" : "text-acero-400"
                         }`}
                       >
@@ -459,7 +472,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
               <label className={`${ETIQUETA} sm:col-span-2`}>
                 Destino *
                 <input
-                  className={`mt-1 ${CAMPO}`}
+                  className={`mt-1 ${CAMPO} ${BORDE_CONTROL}`}
                   value={destino}
                   maxLength={200}
                   placeholder="Proyecto o dirección de entrega"
@@ -472,7 +485,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
                   aria-required={diferencias.length > 0 ? true : undefined}
                   aria-invalid={diferencias.length > 0 && !justificacion.trim() ? true : undefined}
                   aria-describedby={diferencias.length > 0 ? "diferencias-despacho" : undefined}
-                  className={`mt-1 ${CAMPO} ${diferencias.length > 0 && !justificacion.trim() ? "border-amber-400 ring-1 ring-amber-400" : ""}`}
+                  className={`mt-1 ${CAMPO} ${diferencias.length > 0 && !justificacion.trim() ? "border-amber-400 ring-1 ring-amber-400" : BORDE_CONTROL}`}
                   rows={3}
                   maxLength={2000}
                   value={justificacion}
@@ -489,9 +502,10 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-3 px-4 py-3">
+          {/* En el celular queda fija abajo, al alcance del pulgar */}
+          <div className="sticky -bottom-4 z-10 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-b-md bg-superficie px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:pb-3">
             {impedimento && (
-              <p id="impedimento-despacho" className="text-xs text-acero-500">
+              <p id="impedimento-despacho" className="w-full text-xs text-acero-500 sm:w-auto">
                 {impedimento}
               </p>
             )}
@@ -500,7 +514,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
               onClick={() => void unaVez("despachar", confirmar)}
               disabled={impedimento !== null || enviando}
               title={impedimento ?? undefined}
-              className="rounded-md bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="control-tactil w-full rounded-md bg-solar-500 px-4 text-sm font-semibold texto-sobre-solar transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               {enviando ? "Registrando…" : "Confirmar despacho"}
             </button>
