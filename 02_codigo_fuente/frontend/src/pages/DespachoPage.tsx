@@ -69,7 +69,8 @@ export function DespachoPage() {
       <p className="mt-1 text-sm text-acero-500">Valida el lote antes de enviarlo al cliente.</p>
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
-        <aside>
+        {/* min-w-0: sin esto, la tabla de materiales estira la grilla y en el celular la página se sale por el costado */}
+        <aside className="min-w-0">
           <ListaCotizacionesValidacion
             titulo="COTIZACIÓN A DESPACHAR"
             cargar={listarPorDespachar}
@@ -79,7 +80,7 @@ export function DespachoPage() {
             conFechas
           />
         </aside>
-        <section className="divide-y divide-acero-200 rounded-md border border-acero-200 bg-superficie">
+        <section className="min-w-0 divide-y divide-acero-200 rounded-md border border-acero-200 bg-superficie">
           {cotizacionId === null ? (
             <div className={`${TARJETA} text-sm text-acero-500`}>Selecciona una cotización para validar su lote.</div>
           ) : (
