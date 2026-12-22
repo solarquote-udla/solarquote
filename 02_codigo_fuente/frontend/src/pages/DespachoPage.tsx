@@ -72,7 +72,7 @@ export function DespachoPage() {
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
         {/* En el celular, con un lote elegido, el lote va primero y la lista queda debajo */}
-        <aside className={cotizacionId === null ? "" : "order-2 lg:order-none"}>
+        <aside className={`min-w-0 ${cotizacionId === null ? "" : "order-2 lg:order-none"}`}>
           <ListaCotizacionesValidacion
             titulo="COTIZACIÓN A DESPACHAR"
             cargar={listarPorDespachar}
@@ -83,7 +83,7 @@ export function DespachoPage() {
           />
         </aside>
         <section
-          className={`divide-y divide-acero-200 rounded-md border border-acero-200 bg-superficie ${cotizacionId === null ? "" : "order-1 lg:order-none"}`}
+          className={`min-w-0 divide-y divide-acero-200 rounded-md border border-acero-200 bg-superficie ${cotizacionId === null ? "" : "order-1 lg:order-none"}`}
         >
           {cotizacionId === null ? (
             <div className={`${TARJETA} text-sm text-acero-500`}>Selecciona una cotización para validar su lote.</div>
@@ -407,14 +407,14 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
 
           <div className="overflow-x-auto">
             <h2 className={`border-b border-acero-200 px-4 py-3 ${TITULO_TARJETA}`}>MATERIALES DEL LOTE</h2>
-            <table className="w-full min-w-[36rem] text-base sm:text-sm">
+            <table className="w-full text-base sm:text-sm">
               <thead className="bg-acero-100 text-left text-xs uppercase tracking-wide text-acero-600">
                 <tr>
-                  <th className="sticky left-0 border-r border-acero-200 bg-acero-100 px-4 py-2.5 font-medium sm:border-r-0">Material</th>
-                  <th className="px-3 py-2 text-right font-medium">Cotizada</th>
-                  <th className="px-3 py-2 text-right font-medium">Conteo IA</th>
-                  <th className="px-3 py-2 text-right font-medium">Despachada</th>
-                  <th className="px-4 py-2 text-right font-medium">Diferencia</th>
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Material</th>
+                  <th className="px-2 py-2.5 text-right font-medium sm:px-3">Cotizada</th>
+                  <th className="px-2 py-2.5 text-right font-medium sm:px-3">Conteo IA</th>
+                  <th className="px-2 py-2.5 text-right font-medium sm:px-3">Despachada</th>
+                  <th className="px-3 py-2.5 text-right font-medium sm:px-4">Diferencia</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-acero-100">
@@ -423,13 +423,13 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
                   const diferencia = esCantidad(valor) ? Number(valor) - m.cantidad : null;
                   return (
                     <tr key={m.material_id}>
-                      <td className="sticky left-0 border-r border-acero-200 bg-superficie px-4 py-2 sm:border-r-0">
+                      <td className="px-3 py-2 sm:px-4">
                         <span className="font-mono text-xs text-acero-500">{m.codigo}</span>
-                        <span className="ml-2 text-acero-700">{m.nombre}</span>
+                        <span className="block text-acero-700 sm:ml-2 sm:inline">{m.nombre}</span>
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums text-acero-700">{formatoCantidad(m.cantidad)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-acero-500">{conteoPorMaterial[m.material_id] ?? "—"}</td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-2 py-2 text-right tabular-nums sm:px-3 text-acero-700">{formatoCantidad(m.cantidad)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums sm:px-3 text-acero-500">{conteoPorMaterial[m.material_id] ?? "—"}</td>
+                      <td className="px-2 py-2 text-right sm:px-3">
                         <input
                           aria-label={`Despachada ${m.codigo}`}
                           inputMode="numeric"
@@ -437,13 +437,13 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
                           aria-describedby={esCantidad(valor) ? undefined : "impedimento-despacho"}
                           value={valor}
                           onChange={(e) => setEditadas((c) => ({ ...c, [m.material_id]: e.target.value }))}
-                          className={`control-tactil texto-control w-24 rounded-md border px-2 py-1 text-right tabular-nums text-acero-900 ${
+                          className={`control-tactil texto-control w-20 rounded-md sm:w-24 border px-2 py-1 text-right tabular-nums text-acero-900 ${
                             esCantidad(valor) ? `bg-acero-50 ${BORDE_CONTROL}` : "border-red-400 bg-red-50 ring-1 ring-red-400"
                           }`}
                         />
                       </td>
                       <td
-                        className={`px-4 py-2 text-right font-medium tabular-nums ${
+                        className={`px-3 py-2 text-right font-medium tabular-nums sm:px-4 ${
                           diferencia ? "text-amber-700" : "text-acero-400"
                         }`}
                       >
