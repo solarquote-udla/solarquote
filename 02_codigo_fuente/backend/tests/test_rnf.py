@@ -23,7 +23,7 @@ from app.core.security import hash_password, verificar_password
 from app.models.cliente import Cliente, TipoIdentificacion
 from app.models.cotizacion import Cotizacion, ItemCotizacion, MaterialCotizado
 from app.models.material import Material
-from app.services import documentos
+from app.services import documentos, documentos_pdf
 from app.services.calculo_layout import (
     InversorLayout,
     PanelLayout,
@@ -123,7 +123,7 @@ def test_rnf03_documento_de_cotizacion_en_menos_de_10_s(db):
     db.refresh(cotizacion)
 
     inicio = time.perf_counter()
-    documentos.generar_word(cotizacion)
+    documentos_pdf.generar_pdf(cotizacion)
     documentos.generar_excel(cotizacion)
     duracion = time.perf_counter() - inicio
 

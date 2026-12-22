@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hoyISO, primerDiaHaceMeses } from "@/utils/fechas";
+import { cerrarFrase, hoyISO, primerDiaHaceMeses } from "@/utils/fechas";
 
 describe("fechas", () => {
   beforeEach(() => {
@@ -35,5 +35,12 @@ describe("fechas", () => {
     vi.setSystemTime(new Date(2026, 1, 15)); // 15 de febrero de 2026
 
     expect(primerDiaHaceMeses(6)).toBe("2025-09-01");
+  });
+});
+
+describe("cerrarFrase", () => {
+  it("agrega el punto final solo si falta", () => {
+    expect(cerrarFrase("Funciona hasta el 14 nov 2026, 09:39 a. m.")).toBe("Funciona hasta el 14 nov 2026, 09:39 a. m.");
+    expect(cerrarFrase("Funciona hasta el 14 nov 2026, 21:39")).toBe("Funciona hasta el 14 nov 2026, 21:39.");
   });
 });

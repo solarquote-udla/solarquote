@@ -33,12 +33,15 @@ import {
 import { ETIQUETAS_ESTADO_ITEM, EstadoCotizacion, type EstadoItemRecepcion, type Validacion } from "@/types/api";
 import { formatoCantidad } from "@/utils/dinero";
 import { guardarArchivo } from "@/utils/descargas";
-import { fechaHora } from "@/utils/fechas";
+import { cerrarFrase, fechaHora } from "@/utils/fechas";
 
+// En el celular, controles de 48 px y letra de 16 px: con menos, Safari del iPhone acerca la pantalla al escribir
 const CAMPO =
-  "w-full rounded-lg border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500";
+  "w-full min-h-12 rounded-md border border-acero-300 bg-acero-50 px-3 py-2 text-base text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 sm:min-h-0 sm:text-sm";
+const BOTON_SECUNDARIO =
+  "min-h-12 rounded-md border border-acero-300 px-4 py-2 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50 sm:min-h-0";
 const ETIQUETA = "block text-xs font-medium text-acero-600";
-const TARJETA = "rounded-xl border border-acero-200 bg-superficie p-5";
+const TARJETA = "rounded-md border border-acero-200 bg-superficie p-4";
 const TITULO_TARJETA = "text-xs font-semibold tracking-wider text-acero-400";
 
 const ESTILO_ESTADO: Record<EstadoItemRecepcion, string> = {
@@ -94,7 +97,7 @@ export function RecepcionPage() {
   const cotizacionId = id !== null && Number.isInteger(id) && id > 0 ? id : null;
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="w-full">
       <nav className="text-sm text-acero-500">
         <span>Operaciones</span>
         <span className="mx-2">/</span>
@@ -105,8 +108,9 @@ export function RecepcionPage() {
       <h1 className="mt-3 text-2xl font-bold text-acero-900">Recepción en terreno</h1>
       <p className="mt-1 text-sm text-acero-500">Verificación de los materiales recibidos frente a los despachados.</p>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <aside>
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        {/* En el celular, con un lote elegido, el checklist va primero y la lista queda debajo */}
+        <aside className={cotizacionId === null ? "" : "order-2 lg:order-none"}>
           <ListaCotizacionesValidacion
             titulo="COTIZACIÓN DESPACHADA"
             cargar={listarPorRecibir}
@@ -115,7 +119,7 @@ export function RecepcionPage() {
             vacio="No hay lotes despachados por recibir."
           />
         </aside>
-        <section className="space-y-4 lg:col-span-2">
+        <section className={`space-y-4 lg:col-span-2 ${cotizacionId === null ? "" : "order-1 lg:order-none"}`}>
           {cotizacionId === null ? (
             <div className={`${TARJETA} text-sm text-acero-500`}>Selecciona el lote que llegó a obra.</div>
           ) : (
@@ -328,7 +332,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
           <p className="text-sm text-acero-700">
             {validacion.estado === EstadoCotizacion.COTIZADA
               ? "Este lote todavía no se despacha."
-              : `La recepción ya se registró${validacion.recepcion ? ` el ${fechaHora(validacion.recepcion.created_at)}` : ""}.`}
+              : cerrarFrase(`La recepción ya se registró${validacion.recepcion ? ` el ${fechaHora(validacion.recepcion.created_at)}` : ""}`)}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             {validacion.recepcion && (
@@ -336,7 +340,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                 type="button"
                 onClick={() => void unaVez("reporte", descargarReporte)}
                 disabled={descargando}
-                className="rounded-lg bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-12 w-full rounded-md bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
               >
                 {descargando ? "Descargando…" : "Descargar reporte (PDF)"}
               </button>
@@ -362,15 +366,15 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
             </div>
           )}
 
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <dl className="grid grid-cols-4 gap-2 sm:gap-3">
             {[
               { titulo: "Esperadas", valor: formatoCantidad(conteo.esperadas), color: "text-sky-700" },
               { titulo: "Revisados", valor: `${conteo.revisados}/${items.length}`, color: "text-green-700" },
               { titulo: "Diferencias", valor: conteo.diferencias, color: "text-amber-700" },
               { titulo: "Pendientes", valor: conteo.pendientes, color: "text-acero-700" },
             ].map((c) => (
-              <div key={c.titulo} className="rounded-xl border border-acero-200 bg-superficie p-3 text-center">
-                <dd className={`text-2xl font-bold ${c.color}`}>{c.valor}</dd>
+              <div key={c.titulo} className="rounded-md border border-acero-200 bg-superficie px-1 py-2 text-center sm:p-3">
+                <dd className={`text-lg font-bold tabular-nums sm:text-2xl ${c.color}`}>{c.valor}</dd>
                 <dt className="text-xs text-acero-500">{c.titulo}</dt>
               </div>
             ))}
@@ -390,20 +394,20 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                   <li
                     key={i.material_id}
                     data-testid={`fila-${i.codigo}`}
-                    className={`rounded-xl border p-4 ${ESTILO_ESTADO[fila.estado]}`}
+                    className={`rounded-md border p-3 sm:p-4 ${ESTILO_ESTADO[fila.estado]}`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm font-semibold text-acero-900">
                         {i.codigo} <span className="font-normal text-acero-600">· {i.nombre}</span>
                       </p>
-                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${BADGE_ESTADO[fila.estado]}`}>
+                      <span className={`rounded-sm px-1.5 py-px text-xs font-medium ${BADGE_ESTADO[fila.estado]}`}>
                         {ETIQUETAS_ESTADO_ITEM[fila.estado]}
                       </span>
                     </div>
-                    <div className="mt-2 flex flex-wrap items-end gap-6 text-sm">
+                    <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-3 text-sm">
                       <div>
                         <p className="text-xs text-acero-500">Esperadas</p>
-                        <p className="font-semibold text-acero-800">{formatoCantidad(i.esperada)}</p>
+                        <p className="font-semibold tabular-nums text-acero-800">{formatoCantidad(i.esperada)}</p>
                       </div>
                       {fila.estado === "diferencia" ? (
                         <>
@@ -414,12 +418,12 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                               inputMode="numeric"
                               value={fila.recibida}
                               onChange={(e) => cambiarFila(i.material_id, { recibida: e.target.value })}
-                              className="mt-1 block w-24 rounded-lg border border-acero-300 bg-acero-50 px-2 py-1 text-right text-sm text-acero-900"
+                              className="mt-1 block min-h-12 w-28 rounded-md border border-acero-300 bg-acero-50 px-2 py-1 text-right text-base tabular-nums text-acero-900 sm:min-h-0 sm:w-24 sm:text-sm"
                             />
                           </label>
                           <div>
                             <p className="text-xs text-acero-500">Diferencia</p>
-                            <p className="font-semibold text-amber-700">
+                            <p className="font-semibold tabular-nums text-amber-700">
                               {diferencia === null ? "—" : diferencia > 0 ? `+${formatoCantidad(diferencia)}` : formatoCantidad(diferencia)}
                             </p>
                           </div>
@@ -427,12 +431,16 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                       ) : (
                         <div>
                           <p className="text-xs text-acero-500">Recibidas</p>
-                          <p className="font-semibold text-acero-800">
+                          <p className="font-semibold tabular-nums text-acero-800">
                             {fila.estado === "ok" ? formatoCantidad(i.esperada) : "—"}
                           </p>
                         </div>
                       )}
-                      <div className="ml-auto flex gap-2" role="group" aria-label={`Estado de ${i.codigo}`}>
+                      <div
+                        className="grid w-full grid-cols-3 gap-2 sm:ml-auto sm:flex sm:w-auto"
+                        role="group"
+                        aria-label={`Estado de ${i.codigo}`}
+                      >
                         {(["ok", "diferencia", "pendiente"] as const).map((estado) => (
                           <button
                             key={estado}
@@ -440,7 +448,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                             aria-pressed={fila.estado === estado}
                             onClick={() => marcar(i.material_id, estado)}
                             className={[
-                              "rounded-lg border px-3 py-1.5 text-xs font-medium transition",
+                              "min-h-12 rounded-md border px-3 py-1.5 text-sm font-medium transition sm:min-h-0 sm:text-xs",
                               fila.estado === estado
                                 ? "border-solar-500 bg-solar-500 text-acero-50"
                                 : "border-acero-300 text-acero-700 hover:bg-acero-100",
@@ -509,11 +517,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                   }}
                 />
                 <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-acero-700">
-                  <button
-                    type="button"
-                    onClick={() => entradaGuia.current?.click()}
-                    className="rounded-lg border border-acero-300 px-4 py-2 text-sm text-acero-700 hover:bg-acero-100"
-                  >
+                  <button type="button" onClick={() => entradaGuia.current?.click()} className={`w-full sm:w-auto ${BOTON_SECUNDARIO}`}>
                     {guia ? "Cambiar foto de la guía" : "Subir foto de la guía"}
                   </button>
                   {guia && <span>{guia.name}</span>}
@@ -535,19 +539,19 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                   type="button"
                   onClick={() => entrada.current?.click()}
                   disabled={fotos.length >= MAXIMO_FOTOS}
-                  className="rounded-lg border border-acero-300 px-4 py-2 text-sm text-acero-700 hover:bg-acero-100 disabled:opacity-50"
+                  className={`w-full sm:w-auto ${BOTON_SECUNDARIO}`}
                 >
                   Subir foto de evidencia
                 </button>
                 {fotos.length > 0 && (
                   <ul className="mt-2 space-y-1 text-sm text-acero-700">
                     {fotos.map((f, indice) => (
-                      <li key={`${f.name}-${indice}`} className="flex items-center gap-3">
-                        <span>{f.name}</span>
+                      <li key={`${f.name}-${indice}`} className="flex items-center justify-between gap-3 sm:justify-start">
+                        <span className="min-w-0 truncate">{f.name}</span>
                         <button
                           type="button"
                           onClick={() => setFotos((actuales) => actuales.filter((_, j) => j !== indice))}
-                          className="text-xs text-red-700 hover:underline"
+                          className="min-h-12 px-2 text-sm text-red-700 hover:underline sm:min-h-0 sm:px-0 sm:text-xs"
                         >
                           Quitar
                         </button>
@@ -559,14 +563,13 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            {impedimento && <p className="text-xs text-acero-500">{impedimento}</p>}
-            <button
-              type="button"
-              onClick={limpiar}
-              disabled={enviando}
-              className="rounded-lg border border-acero-300 px-4 py-2.5 text-sm text-acero-700 hover:bg-acero-100"
-            >
+          {/* En el celular queda fija abajo, al alcance del pulgar */}
+          <div
+            data-testid="acciones-recepcion"
+            className="sticky -bottom-4 z-10 -mx-3 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t border-acero-200 bg-superficie px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0"
+          >
+            {impedimento && <p className="w-full text-xs text-acero-500 sm:w-auto">{impedimento}</p>}
+            <button type="button" onClick={limpiar} disabled={enviando} className={BOTON_SECUNDARIO}>
               Limpiar
             </button>
             <button
@@ -574,7 +577,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
               onClick={() => void unaVez("recibir", confirmar)}
               disabled={impedimento !== null || enviando}
               title={impedimento ?? undefined}
-              className="rounded-lg bg-solar-500 px-5 py-2.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-12 flex-1 rounded-md bg-solar-500 px-5 py-2.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:flex-none"
             >
               {enviando ? "Registrando…" : "Generar reporte de recepción"}
             </button>
