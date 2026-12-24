@@ -534,14 +534,32 @@ def test_un_inversor_se_lleva_todo():
 
 def test_dos_inversores_iguales_se_reparten_mitad_y_mitad():
     """
-    1764 paneles, corte en 882. Cada franja suma 196: tras 4 franjas van
-    784. En la quinta, el bloque de abajo (96) termina en 880 y su punto
-    medio (832) cae antes del corte: Inversor 1. El siguiente ya no.
+    1764 paneles, corte en 882. Cada columna suma 196 y va entera a un
+    inversor (revisión del 22 de diciembre). La quinta va de 784 a 980 y su
+    punto medio (882) cae justo en el corte: Inversor 1. El reparto queda a
+    una columna de la mitad.
     """
     bloques = _planta_100x60()
     asignacion = asignar_inversores(bloques, [160, 160])
     paneles = [sum(p for (_, p), i in zip(bloques, asignacion) if i == k) for k in (0, 1)]
-    assert paneles == [880, 884]
+    assert paneles == [980, 784]
+
+
+def test_cada_columna_va_entera_a_un_inversor():
+    """En planta el inversor va en el pasillo junto a sus columnas: una columna no se parte."""
+    bloques = _planta_100x60()
+    asignacion = asignar_inversores(bloques, [100, 100, 100, 100])
+    por_columna: dict[float, set[int]] = {}
+    for (vertices, _), inversor in zip(bloques, asignacion):
+        por_columna.setdefault(round(vertices[3][0], 1), set()).add(inversor)
+    assert all(len(inversores) == 1 for inversores in por_columna.values())
+
+
+def test_con_menos_columnas_que_inversores_se_reparte_por_bloque():
+    """Dos columnas y cuatro inversores: por columna, dos quedarían vacíos."""
+    bloques = [b for b in _planta_100x60() if round(b[0][3][0], 1) <= round(sorted({round(v[3][0], 1) for v, _ in _planta_100x60()})[1], 1)]
+    asignacion = asignar_inversores(bloques, [100, 100, 100, 100])
+    assert set(asignacion) == {0, 1, 2, 3}
 
 
 def test_cada_inversor_recibe_un_sector_seguido():
@@ -557,8 +575,8 @@ def test_el_reparto_sigue_la_potencia_de_cada_inversor():
     bloques = _planta_100x60()
     asignacion = asignar_inversores(bloques, [200, 100])
     grande = sum(p for (_, p), i in zip(bloques, asignacion) if i == 0)
-    # Dos tercios de 1764 = 1176, con el margen de medio bloque (48)
-    assert abs(grande - 1176) <= 48
+    # Dos tercios de 1764 = 1176, con el margen de media columna (98)
+    assert abs(grande - 1176) <= 98
 
 
 def test_la_asignacion_usa_el_norte_del_layout():
@@ -640,3 +658,53 @@ def test_el_aviso_no_sugiere_otro_ancho():
     """10 × 21 no entra en el caso de referencia y no es compacto: el aviso solo dice la causa."""
     aviso = aviso_reparto([560, 280, 560, 280], [300] * 4, 720)
     assert "×" not in aviso and "Prueba" not in aviso
+
+
+# Columnas enteras: casos de la revisión de Esteban del #228
+
+
+def _bloque_en(x: float, y: float, paneles: int = 48):
+    """Bloque de 9 × 12 m con la esquina suroeste en (x, y), en el orden SE, NE, NO, SO."""
+    return ([[x + 9, y], [x + 9, y + 12], [x, y + 12], [x, y]], paneles)
+
+
+def test_si_un_inversor_queda_vacio_por_columnas_se_reparte_por_bloque():
+    """Columnas de 4, 1 y 1 bloques con 3 inversores iguales: por columnas el 2 quedaría en 0."""
+    bloques = [_bloque_en(0, 13 * k) for k in range(4)] + [_bloque_en(10, 0), _bloque_en(20, 0)]
+    assert set(asignar_inversores(bloques, [100, 100, 100])) == {0, 1, 2}
+
+
+def test_bloques_de_la_misma_columna_que_difieren_en_milimetros_no_se_separan():
+    """En terrenos girados la misma columna puede quedar en 10,049 y 10,051 m."""
+    bloques = [_bloque_en(10.049, 0), _bloque_en(10.051, 13), _bloque_en(20, 0), _bloque_en(20, 13)]
+    asignacion = asignar_inversores(bloques, [100, 100])
+    assert asignacion[0] == asignacion[1] and asignacion[2] == asignacion[3]
+    assert asignacion[0] != asignacion[2]
+
+
+def test_columnas_enteras_solo_si_no_dejan_mas_inversores_fuera_de_rango():
+    """
+    Tres columnas de 192 paneles y dos inversores de 150 kW: por columnas
+    quedarían 384 y 192 paneles (1,48 y 0,74 de DC/AC); por bloque, 288 y
+    288 (1,11). Con la potencia del panel se elige el reparto por bloque.
+    """
+    bloques = [_bloque_en(x, 13 * k) for x in (0, 10, 20) for k in range(4)]
+    asignacion = asignar_inversores(bloques, [150, 150], 0, 580)
+    paneles = [sum(p for (_, p), k in zip(bloques, asignacion) if k == i) for i in range(2)]
+    assert paneles == [288, 288]
+    assert aviso_reparto(paneles, [150, 150], 580) is None
+    # Sin la potencia del panel no se puede comparar y van columnas enteras
+    sin_potencia = asignar_inversores(bloques, [150, 150], 0)
+    assert [sum(p for (_, p), k in zip(bloques, sin_potencia) if k == i) for i in range(2)] == [384, 192]
+
+
+def test_con_la_potencia_del_panel_las_columnas_siguen_si_no_empeoran():
+    """100 × 60 con bloques 4 × 24 y dos de 450 kW: por columnas quedan en 1,26 y 1,01, dentro de rango."""
+    bloques = _planta_100x60()
+    assert asignar_inversores(bloques, [450, 450], 0, 580) == asignar_inversores(bloques, [450, 450], 0)
+
+
+def test_el_aviso_dice_columnas_cuando_van_enteras():
+    aviso = aviso_reparto([432, 288, 288, 288], [160, 160, 160, 160], 580, por_columnas=True)
+    assert aviso is not None and aviso.startswith("Las columnas van enteras a cada inversor")
+    assert aviso_reparto([432, 288, 288, 288], [160, 160, 160, 160], 580).startswith("Los bloques van enteros")

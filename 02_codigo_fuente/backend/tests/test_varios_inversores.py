@@ -201,13 +201,14 @@ def test_generar_reparte_los_bloques_entre_los_inversores(api, h, pid):
     layout = generar(api, h, pid)
 
     assert {b["inversor"] for b in layout["bloques"]} == {0, 1}
-    assert paneles_por_inversor(layout) == [880, 884]
+    # Columnas enteras (revisión del 22 de diciembre): la quinta columna cae justo en el corte y va al 1
+    assert paneles_por_inversor(layout) == [980, 784]
     primero = layout["inversores"][0]
-    assert (primero["numero"], primero["bloques"]) == (1, 13)
-    assert primero["potencia_kwp"] == pytest.approx(880 * 0.58)
-    assert primero["relacion_dc_ac"] == pytest.approx(880 * 0.58 / 160, abs=0.01)
-    # 880 paneles = 41 strings de 21 (sobran 19) → 21 por MPPT y admite 10
-    assert (primero["strings"], primero["paneles_sin_string"]) == (41, 19)
+    assert (primero["numero"], primero["bloques"]) == (1, 15)
+    assert primero["potencia_kwp"] == pytest.approx(980 * 0.58)
+    assert primero["relacion_dc_ac"] == pytest.approx(980 * 0.58 / 160, abs=0.01)
+    # 980 paneles = 46 strings de 21 (sobran 14) → 21 por MPPT y admite 10
+    assert (primero["strings"], primero["paneles_sin_string"]) == (46, 14)
     assert primero["compatible"] is False
     # 1.764 paneles (1.023,1 kWp) con el inversor de 160 kW: 1.023,1 ÷ (160 × 1,3) = 4,92 y
     # 1.764 ÷ 420 que admite = 4,2 → 5, con la relación DC/AC sobre 1,3
@@ -273,7 +274,7 @@ def test_pasar_un_bloque_a_otro_inversor(api, h, pid):
     editado = r.json()
     assert editado["bloques"][0]["inversor"] == 1
     movidos = layout["bloques"][0]["paneles"]
-    assert paneles_por_inversor(editado) == [880 - movidos, 884 + movidos]
+    assert paneles_por_inversor(editado) == [980 - movidos, 784 + movidos]
 
 
 def test_bloque_sin_inversor_reparte_todo(api, h, pid):
@@ -290,7 +291,7 @@ def test_inversor_inexistente_reparte_todo(api, h, pid):
     layout = generar(api, h, pid)
     editado = api.put(f"/api/proyectos/{pid}/layout/bloques", headers=h, json=como_edicion(layout, {0: 7})).json()
     assert {b["inversor"] for b in editado["bloques"]} == {0, 1}
-    assert paneles_por_inversor(editado) == [880, 884]
+    assert paneles_por_inversor(editado) == [980, 784]
 
 
 def test_inversor_negativo_es_422(api, h, pid):
