@@ -5,7 +5,11 @@
  * el pasillo ancho que se deja cada tantas columnas de bloques (fotos de
  * plantas armadas, 22 de diciembre). Aquí se buscan esos pasillos en el
  * layout y cada inversor se ubica en el pasillo más cercano a sus bloques,
- * repartidos a lo largo. Solo es un dibujo: no cambia el cálculo.
+ * repartidos a lo largo.
+ *
+ * Lenin (23 de diciembre): el inversor va donde quiera el cliente, en el
+ * pasillo o todos en un cuarto en una esquina, así que el Gerente lo puede
+ * colocar a mano. Los colocados (`fijos`) mandan sobre el pasillo.
  */
 import type { Punto } from "@/types/api";
 
@@ -19,6 +23,23 @@ export interface InversorEnPasillo {
   inversor: number;
   vertices: Punto[];
   centro: Punto;
+}
+
+export interface InversorFijo {
+  inversor: number;
+  centro: Punto;
+}
+
+interface Opciones {
+  /** Largo mínimo de la cajita, para que se vea en plantas grandes */
+  largoMinimo?: number;
+  /** Inversores colocados a mano: van ahí aunque haya pasillo */
+  fijos?: InversorFijo[];
+  /**
+   * Sin pasillo, ubicar igual a los que no están colocados (al sur de sus
+   * bloques), para poder arrastrarlos mientras se editan.
+   */
+  todos?: boolean;
 }
 
 /** Medida de la cajita del inversor en metros: a lo largo y a lo ancho del pasillo */
@@ -43,14 +64,13 @@ interface Pasillo {
 
 /**
  * `separacionColumnas`: el pasillo normal entre columnas, en metros. Sin
- * pasillo de inversores en el layout no hay dónde ponerlos y la lista sale
- * vacía.
+ * pasillo de inversores en el layout (o con `Infinity`), solo salen los
+ * colocados a mano y, con `todos`, los demás al sur de sus bloques.
  */
 export function inversoresEnPasillos(
   bloques: BloqueConInversor[],
   separacionColumnas: number,
-  /** Largo mínimo de la cajita, para que se vea en plantas grandes */
-  largoMinimo = 0,
+  { largoMinimo = 0, fijos = [], todos = false }: Opciones = {},
 ): InversorEnPasillo[] {
   if (bloques.length === 0) return [];
   // Marco de los bloques: el lado sur (esquina SO → SE) sobre el eje X
@@ -61,6 +81,18 @@ export function inversoresEnPasillos(
   const aLocal = ([x, y]: Punto): Punto => [x * cos + y * sin, -x * sin + y * cos];
   const aPlano = ([x, y]: Punto): Punto => [x * cos - y * sin, x * sin + y * cos];
 
+  const largo = Math.max(LARGO_CAJA_M, largoMinimo);
+  const caja = (inversor: number, [x, y]: Punto, ancho: number): InversorEnPasillo => {
+    const esquinas: Punto[] = [
+      [x + ancho / 2, y - largo / 2],
+      [x + ancho / 2, y + largo / 2],
+      [x - ancho / 2, y + largo / 2],
+      [x - ancho / 2, y - largo / 2],
+    ];
+    return { inversor, vertices: esquinas.map(aPlano), centro: aPlano([x, y]) };
+  };
+  const anchoLibre = Math.max(ANCHO_CAJA_M, largo * 0.6);
+
   const locales = bloques.map((b) => b.vertices.map(aLocal));
   const columnas = new Map<number, Columna>();
   for (const vertices of locales) {
@@ -68,10 +100,12 @@ export function inversoresEnPasillos(
     const ys = vertices.map(([, y]) => y);
     const clave = Math.round(Math.min(...xs) * 10) / 10;
     const c = columnas.get(clave);
-    const caja = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    const limites = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
     columnas.set(
       clave,
-      c ? { x0: Math.min(c.x0, caja.x0), x1: Math.max(c.x1, caja.x1), y0: Math.min(c.y0, caja.y0), y1: Math.max(c.y1, caja.y1) } : caja,
+      c
+        ? { x0: Math.min(c.x0, limites.x0), x1: Math.max(c.x1, limites.x1), y0: Math.min(c.y0, limites.y0), y1: Math.max(c.y1, limites.y1) }
+        : limites,
     );
   }
   const ordenadas = [...columnas.values()].sort((a, b) => a.x0 - b.x0);
@@ -85,7 +119,6 @@ export function inversoresEnPasillos(
       pasillos.push({ x: (a.x1 + b.x0) / 2, ancho: hueco, y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) });
     }
   }
-  if (pasillos.length === 0) return [];
 
   // Centro de los bloques de cada inversor, en el marco de los bloques
   const centros = new Map<number, { x: number; y: number; n: number }>();
@@ -101,33 +134,39 @@ export function inversoresEnPasillos(
     });
   });
 
-  // Cada inversor al pasillo más cercano a sus bloques
-  const porPasillo = pasillos.map(() => [] as { inversor: number; y: number }[]);
-  for (const [inversor, c] of centros) {
-    const x = c.x / c.n;
-    let mejor = 0;
-    pasillos.forEach((p, j) => {
-      if (Math.abs(p.x - x) < Math.abs(pasillos[mejor].x - x)) mejor = j;
-    });
-    porPasillo[mejor].push({ inversor, y: c.y / c.n });
-  }
-
   const resultado: InversorEnPasillo[] = [];
-  pasillos.forEach((p, j) => {
-    // Uno detrás de otro a lo largo del pasillo, en el orden de sus bloques
-    const lista = porPasillo[j].sort((a, b) => a.y - b.y);
-    const largo = Math.max(LARGO_CAJA_M, largoMinimo);
-    const ancho = Math.min(Math.max(ANCHO_CAJA_M, largo * 0.6), p.ancho * 0.6);
-    lista.forEach(({ inversor }, k) => {
-      const y = p.y0 + ((k + 0.5) * (p.y1 - p.y0)) / lista.length;
-      const esquinas: Punto[] = [
-        [p.x + ancho / 2, y - largo / 2],
-        [p.x + ancho / 2, y + largo / 2],
-        [p.x - ancho / 2, y + largo / 2],
-        [p.x - ancho / 2, y - largo / 2],
-      ];
-      resultado.push({ inversor, vertices: esquinas.map(aPlano), centro: aPlano([p.x, y]) });
+  const colocados = new Set<number>();
+  for (const f of fijos) {
+    resultado.push(caja(f.inversor, aLocal(f.centro), anchoLibre));
+    colocados.add(f.inversor);
+  }
+  const libres = [...centros].filter(([k]) => !colocados.has(k));
+
+  if (pasillos.length > 0) {
+    // Cada inversor al pasillo más cercano a sus bloques
+    const porPasillo = pasillos.map(() => [] as { inversor: number; y: number }[]);
+    for (const [inversor, c] of libres) {
+      const x = c.x / c.n;
+      let mejor = 0;
+      pasillos.forEach((p, j) => {
+        if (Math.abs(p.x - x) < Math.abs(pasillos[mejor].x - x)) mejor = j;
+      });
+      porPasillo[mejor].push({ inversor, y: c.y / c.n });
+    }
+    pasillos.forEach((p, j) => {
+      // Uno detrás de otro a lo largo del pasillo, en el orden de sus bloques
+      const lista = porPasillo[j].sort((a, b) => a.y - b.y);
+      const ancho = Math.min(anchoLibre, p.ancho * 0.6);
+      lista.forEach(({ inversor }, k) => {
+        resultado.push(caja(inversor, [p.x, p.y0 + ((k + 0.5) * (p.y1 - p.y0)) / lista.length], ancho));
+      });
     });
-  });
+  } else if (todos) {
+    // Sin pasillo: al sur de la planta, bajo sus bloques, para poder arrastrarlos
+    const sur = Math.min(...locales.flatMap((v) => v.map(([, y]) => y)));
+    for (const [inversor, c] of libres) {
+      resultado.push(caja(inversor, [c.x / c.n, sur - largo], anchoLibre));
+    }
+  }
   return resultado.sort((a, b) => a.inversor - b.inversor);
 }

@@ -109,6 +109,35 @@ describe("Mover bloques a mano en el Plano", () => {
     expect(await screen.findByRole("button", { name: "Mover bloques a mano" })).toBeTruthy();
   });
 
+  it("un inversor se arrastra como un bloque y Guardar manda dónde quedó (Lenin, 23 de diciembre)", async () => {
+    vi.mocked(layoutServicio.guardarBloques).mockResolvedValue({ ...LAYOUT, ubicacion_inversores: [{ inversor: 0, centro: [5, 5] }] } as never);
+    await abrirPlano();
+    // Sin pasillo de inversores no hay cajas hasta que se edita
+    expect(screen.queryAllByTestId("inversor-en-pasillo")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Mover bloques a mano" }));
+    expect(screen.getByText("Arrastra un bloque o un inversor para moverlo. Para sacar un bloque, elígelo y usa Quitar bloque.")).toBeTruthy();
+
+    const caja = screen.getByTestId("inversor-en-pasillo") as unknown as SVGPolygonElement;
+    fireEvent.pointerDown(caja, { clientX: 20, clientY: 20 });
+    fireEvent.pointerMove(caja.ownerSVGElement!, { clientX: 23, clientY: 21 });
+    fireEvent.pointerUp(caja.ownerSVGElement!);
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Guardar bloques" })));
+    const [, bloques, inversores] = vi.mocked(layoutServicio.guardarBloques).mock.calls[0];
+    expect(bloques).toHaveLength(2);
+    expect(inversores).toHaveLength(1);
+    expect(inversores![0].inversor).toBe(0);
+    // Sin pasillo, empezó al sur de sus bloques, bajo su centro (x 24,556), y se movió 3 m al este y 1 m al norte
+    const [cx, cy] = inversores![0].centro;
+    expect(cx).toBeCloseTo(27.556, 2);
+    expect(cy).toBeGreaterThan(5);
+    expect(cy).toBeLessThan(10);
+
+    // Guardado: la caja queda donde la puso, aunque no haya pasillo
+    const guardada = await screen.findByTestId("inversor-en-pasillo");
+    expect(guardada.getAttribute("data-inversor")).toBe("0");
+  });
+
   it("un bloque fuera del terreno o encima de otro sale en rojo y no deja guardar", async () => {
     await abrirPlano();
     fireEvent.click(screen.getByRole("button", { name: "Mover bloques a mano" }));

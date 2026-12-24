@@ -10,6 +10,7 @@ import json
 import math
 from dataclasses import asdict
 
+from shapely.geometry import Point, Polygon
 from sqlalchemy.orm import Session
 
 from app.models.equipo import ConfiguracionEquipo
@@ -24,9 +25,11 @@ from app.schemas.layout import (
     LayoutGenerar,
     LayoutLeer,
     TipoBloqueLeer,
+    UbicacionInversor,
 )
 from app.services.calculo_layout import (
     Bloque,
+    EdicionInvalida,
     InversorLayout,
     PASILLO_INVERSORES_DEFECTO_M,
     PanelLayout,
@@ -361,6 +364,22 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: LayoutEditar) -> Layo
     separacion_ancho = _separacion_ancho_del_layout(layout)
     angulo = _angulo_del_layout(layout)
 
+    # Inversores colocados a mano: dentro del terreno y uno por inversor
+    ubicaciones: list[dict] | None = None
+    if datos.inversores is not None:
+        cantidad_inversores = len(equipo.inversores)
+        vistos: set[int] = set()
+        terreno_poligono = Polygon(terreno.vertices)
+        for u in datos.inversores:
+            if u.inversor >= cantidad_inversores:
+                raise EdicionInvalida(f"El inversor {u.inversor + 1} no existe en el equipo.")
+            if u.inversor in vistos:
+                raise EdicionInvalida(f"El inversor {u.inversor + 1} viene dos veces.")
+            if not terreno_poligono.buffer(1e-6).contains(Point(u.centro)):
+                raise EdicionInvalida(f"El inversor {u.inversor + 1} quedó fuera del terreno.")
+            vistos.add(u.inversor)
+        ubicaciones = [{"inversor": u.inversor, "centro": [round(c, 3) for c in u.centro]} for u in datos.inversores]
+
     poligonos = [
         construir_bloque(
             tuple(b.origen), largo_planta, medida_fila(b.paneles_ancho, lado_menor, separacion_ancho), angulo
@@ -440,6 +459,8 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: LayoutEditar) -> Layo
         lado_menor_m=lado_menor,
         ediciones_manuales=resumen.get("ediciones_manuales", 0) + ediciones,
     )
+    if ubicaciones is not None:
+        resumen["ubicacion_inversores"] = ubicaciones
 
     layout.total_paneles = total
     layout.potencia_kwp = round(potencia, 2)
@@ -660,6 +681,12 @@ def a_respuesta(layout: Layout, huella: str, equipo: ConfiguracionEquipo | None)
         ),
         paneles_por_orientacion=resumen.get("paneles_por_orientacion"),
         ediciones_manuales=resumen.get("ediciones_manuales", 0),
+        # Solo los de inversores que siguen en el equipo
+        ubicacion_inversores=[
+            UbicacionInversor(**u)
+            for u in resumen.get("ubicacion_inversores", [])
+            if equipo and u["inversor"] < len(equipo.inversores)
+        ],
         desactualizado=layout.huella != huella,
         created_at=layout.created_at,
         updated_at=layout.updated_at,
