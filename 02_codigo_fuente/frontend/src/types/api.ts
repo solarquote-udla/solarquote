@@ -648,6 +648,8 @@ export interface Layout {
   bloque_compacto: boolean;
   /** Cambios hechos a mano desde la última generación (SQ-64) */
   ediciones_manuales: number;
+  /** Inversores colocados a mano; los demás se dibujan en su pasillo (Lenin, 23 de diciembre) */
+  ubicacion_inversores?: { inversor: number; centro: [number, number] }[];
   /** Terreno, caminos o equipo cambiaron después de generar */
   desactualizado: boolean;
   created_at: string;

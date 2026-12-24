@@ -350,6 +350,9 @@ export function LayoutPage() {
   const [seleccionado, setSeleccionado] = useState<number | null>(null);
   const [guardandoBloques, setGuardandoBloques] = useState(false);
   const origenArrastre = useRef<[number, number] | null>(null);
+  // Inversores movidos a mano mientras se edita (Lenin, 23 de diciembre): número → centro
+  const [inversoresEdicion, setInversoresEdicion] = useState<Record<number, [number, number]>>({});
+  const origenInversor = useRef<[number, number] | null>(null);
 
   // A sugerido mientras A está vacío: 3 × L, el bloque compacto
   const largoEscrito = aNumero(parametros.L);
@@ -429,11 +432,13 @@ export function LayoutPage() {
     if (!layout) return;
     // El cuarto vértice es la esquina suroeste, la que guarda el backend
     setEdicion(layout.bloques.map((b, i) => ({ clave: i, origen: b.vertices[3], paneles_ancho: b.paneles_ancho })));
+    setInversoresEdicion(Object.fromEntries((layout.ubicacion_inversores ?? []).map((u) => [u.inversor, u.centro])));
     setSeleccionado(null);
   }
 
   function descartarEdicion() {
     setEdicion(null);
+    setInversoresEdicion({});
     setSeleccionado(null);
   }
 
@@ -447,16 +452,22 @@ export function LayoutPage() {
     setGuardandoBloques(true);
     setError(null);
     try {
-      const nuevo = await guardarBloques(
-        proyectoId,
-        edicion.map((b) => ({
-          origen: redondearMm(b.origen),
-          paneles_ancho: b.paneles_ancho,
-          inversor: layout.bloques[b.clave].inversor,
-        })),
-      );
+      const bloques = edicion.map((b) => ({
+        origen: redondearMm(b.origen),
+        paneles_ancho: b.paneles_ancho,
+        inversor: layout.bloques[b.clave].inversor,
+      }));
+      // Los inversores viajan solo si se movieron; si no, el backend conserva los que había
+      const nuevo = inversoresMovidos
+        ? await guardarBloques(
+            proyectoId,
+            bloques,
+            Object.entries(inversoresEdicion).map(([k, centro]) => ({ inversor: Number(k), centro: redondearMm(centro) })),
+          )
+        : await guardarBloques(proyectoId, bloques);
       setLayout(nuevo);
       setEdicion(null);
+      setInversoresEdicion({});
       setSeleccionado(null);
       avisos.exito("Bloques guardados.");
     } catch (e) {
@@ -479,10 +490,19 @@ export function LayoutPage() {
   const parametrosCambiados =
     JSON.stringify(aPeticion(parametros)) !==
     JSON.stringify(aPeticion(desdeLayout(layout, equipo?.potencia_objetivo_kwp ?? null)));
+  const guardados = Object.fromEntries((layout?.ubicacion_inversores ?? []).map((u) => [u.inversor, u.centro]));
+  const inversoresMovidos =
+    edicion !== null &&
+    (Object.keys(inversoresEdicion).length !== Object.keys(guardados).length ||
+      Object.entries(inversoresEdicion).some(([k, [x, y]]) => {
+        const antes = guardados[Number(k)];
+        return !antes || Math.abs(antes[0] - x) > 0.0005 || Math.abs(antes[1] - y) > 0.0005;
+      }));
   const edicionCambiada =
     edicion !== null &&
     layout !== null &&
-    (edicion.length !== layout.bloques.length ||
+    (inversoresMovidos ||
+      edicion.length !== layout.bloques.length ||
       edicion.some((b) => {
         const [x, y] = layout.bloques[b.clave].vertices[3];
         return Math.abs(b.origen[0] - x) > 0.0005 || Math.abs(b.origen[1] - y) > 0.0005;
@@ -669,7 +689,7 @@ export function LayoutPage() {
                           <p role="status" className={`mr-auto text-xs ${motivosRojo.length ? "text-red-600" : "text-acero-500"}`}>
                             {motivosRojo.length
                               ? `Los bloques en rojo no se pueden guardar: ${motivosRojo.join(", ")}.`
-                              : "Arrastra un bloque para moverlo. Para sacarlo, elígelo y usa Quitar bloque."}
+                              : "Arrastra un bloque o un inversor para moverlo. Para sacar un bloque, elígelo y usa Quitar bloque."}
                           </p>
                           <button
                             type="button"
@@ -716,6 +736,19 @@ export function LayoutPage() {
                     desactualizado={layout?.desactualizado}
                     inversores={inversoresLeyenda}
                     separacionColumnas={layout?.parametros.pasillo_inversores_cada ? layout.parametros.pasillo_este_oeste_m : undefined}
+                    inversoresFijos={
+                      edicion
+                        ? Object.entries(inversoresEdicion).map(([k, centro]) => ({ inversor: Number(k), centro }))
+                        : (layout?.ubicacion_inversores ?? [])
+                    }
+                    onIniciarArrastreInversor={(inversor, centro) => {
+                      origenInversor.current = inversoresEdicion[inversor] ?? centro;
+                    }}
+                    onArrastrarInversor={(inversor, [dx, dy]) => {
+                      const origen = origenInversor.current;
+                      if (!origen) return;
+                      setInversoresEdicion((actuales) => ({ ...actuales, [inversor]: [origen[0] + dx, origen[1] + dy] }));
+                    }}
                     editable={edicion !== null}
                     seleccionado={seleccionado}
                     onSeleccionar={setSeleccionado}

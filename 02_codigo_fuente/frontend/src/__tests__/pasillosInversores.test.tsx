@@ -64,7 +64,7 @@ describe("VistaLayout con inversores", () => {
     render(<VistaLayout {...props} separacionColumnas={1} />);
     const cajas = screen.getAllByTestId("inversor-en-pasillo");
     expect(cajas.map((c) => c.querySelector("title")?.textContent)).toEqual(["Inversor 1", "Inversor 2"]);
-    expect(screen.getByText("Inversor en su pasillo")).toBeTruthy();
+    expect(screen.getByText("Inversor")).toBeTruthy();
   });
 
   it("sin pasillo de inversores en el layout no dibuja cajas", () => {

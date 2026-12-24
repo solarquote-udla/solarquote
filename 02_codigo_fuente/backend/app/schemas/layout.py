@@ -154,10 +154,26 @@ class BloqueEditar(BaseModel):
     )
 
 
+class UbicacionInversor(BaseModel):
+    """
+    Dónde va un inversor en el plano (Lenin, 23 de diciembre): en el
+    pasillo junto a sus bloques o, si el cliente lo pide, todos en un
+    cuarto en una esquina. Lo coloca el Gerente a mano.
+    """
+
+    inversor: int = Field(ge=0, lt=MAX_INVERSORES, description="Número del inversor (0 = Inversor 1)")
+    centro: list[float] = Field(min_length=2, max_length=2, description="Centro [x, y] en metros, dentro del terreno")
+
+
 class LayoutEditar(BaseModel):
     """Todos los bloques que quedan. Los que no vienen, se eliminan."""
 
     bloques: list[BloqueEditar] = Field(min_length=1, max_length=20_000)
+    inversores: list[UbicacionInversor] | None = Field(
+        default=None,
+        max_length=MAX_INVERSORES,
+        description="Inversores colocados a mano. Sin el campo se conservan los que había; con lista vacía se quitan.",
+    )
 
 
 class BloqueLeer(BaseModel):
@@ -264,6 +280,10 @@ class LayoutLeer(BaseModel):
         description="Paneles que entran siguiendo el norte y alineados al terreno, para sugerir la mejor",
     )
     ediciones_manuales: int = Field(description="Cambios hechos a mano desde la última generación")
+    ubicacion_inversores: list[UbicacionInversor] = Field(
+        default_factory=list,
+        description="Inversores colocados a mano; los que no están se dibujan en su pasillo. Se borran al volver a generar.",
+    )
 
     desactualizado: bool = Field(
         description=(

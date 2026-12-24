@@ -32,7 +32,7 @@ import type { Punto } from "@/types/api";
 import { divisionesPaneles } from "@/utils/bloque";
 import { encuadre, marcas, pasoCuadricula } from "@/utils/geometria";
 import { colorInversor } from "@/utils/inversores";
-import { inversoresEnPasillos } from "@/utils/pasillosInversores";
+import { inversoresEnPasillos, type InversorFijo } from "@/utils/pasillosInversores";
 
 export interface BloqueDibujo {
   clave: number;
@@ -64,6 +64,8 @@ interface Props {
    * inversor se dibuja en el pasillo de inversores más cercano a sus bloques.
    */
   separacionColumnas?: number;
+  /** Inversores colocados a mano (Lenin, 23 de diciembre): mandan sobre el pasillo */
+  inversoresFijos?: InversorFijo[];
 
   // Mover bloques a mano
   editable?: boolean;
@@ -72,6 +74,9 @@ interface Props {
   onIniciarArrastre?: (clave: number) => void;
   /** Desplazamiento total desde que empezó el arrastre, en metros del terreno */
   onArrastrar?: (clave: number, desplazamiento: Punto) => void;
+  /** Al empezar a arrastrar un inversor: dónde estaba su centro */
+  onIniciarArrastreInversor?: (inversor: number, centro: Punto) => void;
+  onArrastrarInversor?: (inversor: number, desplazamiento: Punto) => void;
 }
 
 const puntos = (vertices: Punto[]) => vertices.map(([x, y]) => `${x},${y}`).join(" ");
@@ -101,15 +106,18 @@ export function VistaLayout({
   desactualizado,
   inversores,
   separacionColumnas,
+  inversoresFijos = [],
   editable = false,
   seleccionado = null,
   onSeleccionar,
   onIniciarArrastre,
   onArrastrar,
+  onIniciarArrastreInversor,
+  onArrastrarInversor,
 }: Props) {
   const grupo = useRef<SVGGElement>(null);
-  // Arrastre en curso: qué bloque y dónde empezó, en metros del terreno
-  const arrastre = useRef<{ clave: number; inicio: Punto } | null>(null);
+  // Arrastre en curso: qué bloque o inversor y dónde empezó, en metros del terreno
+  const arrastre = useRef<{ clave: number; inicio: Punto; inversor?: boolean } | null>(null);
   const porInversor = (inversores?.length ?? 0) > 0;
   const clase = (b: BloqueDibujo) => {
     if (b.problema) return "fill-red-500/70 stroke-red-800";
@@ -124,8 +132,15 @@ export function VistaLayout({
   const paso = pasoCuadricula(extension);
   const fuente = extension / 45;
   // Los inversores, uno detrás de otro en el pasillo ancho (fotos de plantas armadas, 22 de diciembre)
+  // Lenin (23 de diciembre): también se colocan a mano; mientras se edita salen todos para poder moverlos
   const cajasInversor =
-    porInversor && separacionColumnas !== undefined ? inversoresEnPasillos(bloques, separacionColumnas, extension / 35) : [];
+    porInversor && (separacionColumnas !== undefined || inversoresFijos.length > 0 || editable)
+      ? inversoresEnPasillos(bloques, separacionColumnas ?? Infinity, {
+          largoMinimo: extension / 35,
+          fijos: inversoresFijos,
+          todos: editable,
+        })
+      : [];
 
   /** Pantalla → metros del terreno, invirtiendo la matriz del grupo volteado. */
   function aTerreno(evento: PointerEvent): Punto | null {
@@ -146,11 +161,24 @@ export function VistaLayout({
     (evento.currentTarget.ownerSVGElement ?? evento.currentTarget).setPointerCapture?.(evento.pointerId);
   }
 
+  function alPresionarInversor(evento: PointerEvent<SVGPolygonElement>, inversor: number, centroActual: Punto) {
+    if (!editable) return;
+    evento.stopPropagation();
+    const inicio = aTerreno(evento);
+    if (!inicio) return;
+    onIniciarArrastreInversor?.(inversor, centroActual);
+    arrastre.current = { clave: inversor, inicio, inversor: true };
+    (evento.currentTarget.ownerSVGElement ?? evento.currentTarget).setPointerCapture?.(evento.pointerId);
+  }
+
   function alMover(evento: PointerEvent<SVGSVGElement>) {
     const a = arrastre.current;
     if (!a) return;
     const actual = aTerreno(evento);
-    if (actual) onArrastrar?.(a.clave, [actual[0] - a.inicio[0], actual[1] - a.inicio[1]]);
+    if (!actual) return;
+    const desplazamiento: Punto = [actual[0] - a.inicio[0], actual[1] - a.inicio[1]];
+    if (a.inversor) onArrastrarInversor?.(a.clave, desplazamiento);
+    else onArrastrar?.(a.clave, desplazamiento);
   }
 
   const soltar = () => {
@@ -233,9 +261,11 @@ export function VistaLayout({
                     key={`i${c.inversor}`}
                     points={puntos(c.vertices)}
                     data-testid="inversor-en-pasillo"
-                    className={`pointer-events-none ${color.relleno} stroke-acero-900`}
+                    data-inversor={c.inversor}
+                    className={[color.relleno, "stroke-acero-900", editable ? "cursor-move" : "pointer-events-none"].join(" ")}
                     strokeWidth={1.5}
                     vectorEffect="non-scaling-stroke"
+                    onPointerDown={(e) => alPresionarInversor(e, c.inversor, c.centro)}
                   >
                     <title>{`Inversor ${c.inversor + 1}`}</title>
                   </polygon>
@@ -285,7 +315,7 @@ export function VistaLayout({
         )}
         {cajasInversor.length > 0 && (
           <span className="flex items-center gap-1.5">
-            <span className="inline-block h-3 w-2 rounded-sm border border-acero-900 bg-acero-400" /> Inversor en su pasillo
+            <span className="inline-block h-3 w-2 rounded-sm border border-acero-900 bg-acero-400" /> Inversor
           </span>
         )}
         {bloques.some((b) => !b.en_proporcion) && (

@@ -332,3 +332,58 @@ def test_reagrupar_requiere_permiso_de_generar_layout(api, db, h, pid):
     generar(api, h, pid)
     otro = _cabecera(crear_usuario(db, perfil=perfil_personalizado(db, Permiso.CLIENTES)))
     assert api.post(f"/api/proyectos/{pid}/layout/reagrupar", headers=otro).status_code == 403
+
+
+# Inversores colocados a mano (Lenin, 23 de diciembre: en el pasillo o todos en un cuarto en una esquina)
+
+
+def test_colocar_los_inversores_a_mano_se_guarda_y_se_lee(api, h, pid):
+    guardar(api, h, pid, equipo(inversor(), inversor()))
+    layout = generar(api, h, pid)
+    assert layout["ubicacion_inversores"] == []
+
+    esquina = [{"inversor": 0, "centro": [2, 2]}, {"inversor": 1, "centro": [4, 2]}]
+    r = api.put(f"/api/proyectos/{pid}/layout/bloques", headers=h, json={**como_edicion(layout), "inversores": esquina})
+    assert r.status_code == 200, r.text
+    assert r.json()["ubicacion_inversores"] == esquina
+    assert leer(api, h, pid)["ubicacion_inversores"] == esquina
+
+    # Mover solo bloques (sin el campo) conserva los inversores; lista vacía los quita
+    assert api.put(f"/api/proyectos/{pid}/layout/bloques", headers=h, json=como_edicion(layout)).json()["ubicacion_inversores"] == esquina
+    vacio = api.put(f"/api/proyectos/{pid}/layout/bloques", headers=h, json={**como_edicion(layout), "inversores": []}).json()
+    assert vacio["ubicacion_inversores"] == []
+
+
+def test_volver_a_generar_borra_los_inversores_colocados(api, h, pid):
+    guardar(api, h, pid, equipo(inversor(), inversor()))
+    layout = generar(api, h, pid)
+    api.put(f"/api/proyectos/{pid}/layout/bloques", headers=h, json={**como_edicion(layout), "inversores": [{"inversor": 0, "centro": [2, 2]}]})
+    assert generar(api, h, pid)["ubicacion_inversores"] == []
+
+
+@pytest.mark.parametrize(
+    ("inversores", "mensaje"),
+    [
+        ([{"inversor": 0, "centro": [150, 2]}], "El inversor 1 quedó fuera del terreno."),
+        ([{"inversor": 5, "centro": [2, 2]}], "El inversor 6 no existe en el equipo."),
+        ([{"inversor": 1, "centro": [2, 2]}, {"inversor": 1, "centro": [4, 2]}], "El inversor 2 viene dos veces."),
+    ],
+)
+def test_inversor_colocado_invalido_es_422(api, h, pid, inversores, mensaje):
+    guardar(api, h, pid, equipo(inversor(), inversor()))
+    layout = generar(api, h, pid)
+    r = api.put(f"/api/proyectos/{pid}/layout/bloques", headers=h, json={**como_edicion(layout), "inversores": inversores})
+    assert r.status_code == 422
+    assert r.json()["detail"] == mensaje
+
+
+def test_quitar_un_inversor_del_equipo_deja_de_mostrar_su_ubicacion(api, h, pid):
+    guardar(api, h, pid, equipo(inversor(), inversor()))
+    layout = generar(api, h, pid)
+    api.put(
+        f"/api/proyectos/{pid}/layout/bloques",
+        headers=h,
+        json={**como_edicion(layout), "inversores": [{"inversor": 0, "centro": [2, 2]}, {"inversor": 1, "centro": [4, 2]}]},
+    )
+    guardar(api, h, pid, equipo(inversor()))
+    assert leer(api, h, pid)["ubicacion_inversores"] == [{"inversor": 0, "centro": [2, 2]}]

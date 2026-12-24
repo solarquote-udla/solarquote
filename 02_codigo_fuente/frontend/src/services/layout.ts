@@ -43,8 +43,10 @@ export async function generarLayout(proyectoId: number, datos: LayoutGenerar): P
 export async function guardarBloques(
   proyectoId: number,
   bloques: { origen: [number, number]; paneles_ancho: number; inversor: number }[],
+  /** Inversores colocados a mano. Sin esto, se conservan los que había */
+  inversores?: { inversor: number; centro: [number, number] }[],
 ): Promise<Layout> {
-  const { data } = await api.put<Layout>(`${ruta(proyectoId)}/bloques`, { bloques });
+  const { data } = await api.put<Layout>(`${ruta(proyectoId)}/bloques`, inversores ? { bloques, inversores } : { bloques });
   return data;
 }
 
