@@ -783,25 +783,70 @@ def electrica_inversor(
 # Asignación de bloques a inversores
 
 
+# Bloques cuya esquina está a menos de esto a lo ancho son de la misma
+# columna: en terrenos girados la misma columna puede diferir en milímetros
+TOLERANCIA_COLUMNA_M = 0.05
+
+
+def columnas_de_bloques(vertices: Sequence[list[list[float]]], angulo_norte: float = 0.0) -> list[list[int]]:
+    """
+    Índices de los bloques agrupados por columna, de oeste a este, y cada
+    columna de sur a norte. Dos bloques son de la misma columna si sus
+    esquinas suroeste están a menos de TOLERANCIA_COLUMNA_M a lo ancho.
+    """
+    theta = math.radians(angulo_norte)
+    cos_t, sin_t = math.cos(theta), math.sin(theta)
+
+    def posicion_local(i: int) -> tuple[float, float]:
+        # Esquina suroeste llevada al marco con el norte hacia +Y
+        x, y = vertices[i][3]
+        return (x * cos_t - y * sin_t, y * cos_t + x * sin_t)
+
+    columnas: list[list[int]] = []
+    inicio_columna = 0.0
+    for i in sorted(range(len(vertices)), key=lambda k: posicion_local(k)[0]):
+        x = posicion_local(i)[0]
+        if columnas and x - inicio_columna <= TOLERANCIA_COLUMNA_M:
+            columnas[-1].append(i)
+        else:
+            columnas.append([i])
+            inicio_columna = x
+    for columna in columnas:
+        columna.sort(key=lambda k: posicion_local(k)[1])
+    return columnas
+
+
+def columnas_enteras(vertices: Sequence[list[list[float]]], asignacion: Sequence[int], angulo_norte: float = 0.0) -> bool:
+    """Si cada columna quedó con un solo inversor (para el texto del aviso de reparto)."""
+    return all(len({asignacion[i] for i in columna}) == 1 for columna in columnas_de_bloques(vertices, angulo_norte))
+
+
 def asignar_inversores(
     bloques: Sequence[tuple[list[list[float]], int]],
     potencias_kw: Sequence[float],
     angulo_norte: float = 0.0,
+    potencia_panel_wp: float | None = None,
+    relacion_maxima: float = RELACION_DC_AC_MAXIMA,
 ) -> list[int]:
     """
     A qué inversor va cada bloque: el número del inversor (0 = el primero).
 
     `bloques` son pares (vértices, paneles). Los bloques se recorren de
-    oeste a este por franja y, dentro de cada franja, de sur a norte (el
+    oeste a este por columna y, dentro de cada columna, de sur a norte (el
     mismo orden en que el algoritmo los ubica), y se cortan en tramos
     seguidos. Así cada inversor recibe un sector compacto de la planta,
-    que es lo que acorta el cableado. Cada columna va entera a un
-    inversor, salvo que haya menos columnas que inversores.
+    que es lo que acorta el cableado.
 
     Cada inversor recibe paneles en proporción a su potencia: con dos
-    iguales, mitad y mitad. Un bloque no se parte, así que el reparto
-    exacto se aproxima: la columna va al inversor en cuyo tramo cae su
-    punto medio.
+    iguales, mitad y mitad. El reparto exacto se aproxima: cada tramo va
+    al inversor en cuyo corte cae su punto medio.
+
+    Columnas enteras (Lenin, 23 de diciembre: cada inversor toma su franja
+    de bloques y va en el pasillo junto a ella). Se reparten columnas
+    enteras salvo que eso deje un inversor sin bloques o que, con la
+    potencia del panel, deje más inversores fuera de 1 a `relacion_maxima`
+    que el reparto por bloque (revisión de Esteban del #228). En esos casos
+    se reparte por bloque, como antes.
 
     Si hay más inversores que bloques, alguno queda sin bloques; la
     pantalla lo avisa.
@@ -812,41 +857,44 @@ def asignar_inversores(
     if len(potencias_kw) <= 1:
         return [0] * n
 
-    theta = math.radians(angulo_norte)
-    cos_t, sin_t = math.cos(theta), math.sin(theta)
-
-    def posicion_local(i: int) -> tuple[float, float]:
-        # Esquina suroeste llevada al marco con el norte hacia +Y
-        x, y = bloques[i][0][3]
-        return (round(x * cos_t - y * sin_t, 1), y * cos_t + x * sin_t)
-
-    orden = sorted(range(n), key=posicion_local)
+    columnas = columnas_de_bloques([v for v, _ in bloques], angulo_norte)
 
     total = sum(paneles for _, paneles in bloques)
     suma = sum(potencias_kw)
     cortes = list(accumulate(total * p / suma for p in potencias_kw[:-1]))
 
-    # Columnas enteras (revisión del 22 de diciembre): en planta, cada
-    # inversor va en el pasillo junto a sus columnas, así que una columna no
-    # se reparte entre dos. Si hay menos columnas que inversores, alguno
-    # quedaría vacío: ahí se reparte por bloque, como antes.
-    columnas: list[list[int]] = []
-    for i in orden:
-        if columnas and posicion_local(columnas[-1][0])[0] == posicion_local(i)[0]:
-            columnas[-1].append(i)
-        else:
-            columnas.append([i])
-    grupos = columnas if len(columnas) >= len(potencias_kw) else [[i] for i in orden]
+    def repartir(grupos: list[list[int]]) -> list[int]:
+        asignacion = [0] * n
+        acumulado = 0
+        for grupo in grupos:
+            paneles = sum(bloques[i][1] for i in grupo)
+            inversor = bisect_left(cortes, acumulado + paneles / 2)
+            for i in grupo:
+                asignacion[i] = inversor
+            acumulado += paneles
+        return asignacion
 
-    asignacion = [0] * n
-    acumulado = 0
-    for grupo in grupos:
-        paneles = sum(bloques[i][1] for i in grupo)
-        inversor = bisect_left(cortes, acumulado + paneles / 2)
-        for i in grupo:
-            asignacion[i] = inversor
-        acumulado += paneles
-    return asignacion
+    por_bloque = repartir([[i] for columna in columnas for i in columna])
+    if len(columnas) < len(potencias_kw):
+        return por_bloque
+    por_columna = repartir(columnas)
+    if len(set(por_columna)) < len(potencias_kw):
+        return por_bloque
+
+    if potencia_panel_wp:
+        def fuera_de_rango(asignacion: list[int]) -> int:
+            paneles = [0] * len(potencias_kw)
+            for (_, p), k in zip(bloques, asignacion):
+                paneles[k] += p
+            return sum(
+                1
+                for p, kw in zip(paneles, potencias_kw)
+                if not 1 <= round(p * potencia_panel_wp / 1000 / kw, 2) <= relacion_maxima
+            )
+
+        if fuera_de_rango(por_columna) > fuera_de_rango(por_bloque):
+            return por_bloque
+    return por_columna
 
 
 # Aviso de reparto entre inversores
@@ -863,6 +911,7 @@ def aviso_reparto(
     potencias_kw: Sequence[float],
     potencia_panel_wp: float,
     relacion_maxima: float = RELACION_DC_AC_MAXIMA,
+    por_columnas: bool = False,
 ) -> str | None:
     """
     Avisa cuando la planta completa tiene una relación DC/AC normal pero
@@ -896,7 +945,8 @@ def aviso_reparto(
         else:
             partes.append(f"los inversores {_lista_es(numeros)} quedan en {numero_es(relacion, 2)}")
     return (
-        f"Los bloques van enteros a cada inversor: {' y '.join(partes)} de relación DC/AC "
+        f"{'Las columnas van enteras' if por_columnas else 'Los bloques van enteros'} a cada inversor: "
+        f"{' y '.join(partes)} de relación DC/AC "
         f"(lo normal es de 1 a {numero_es(relacion_maxima, 1)})."
     )
 

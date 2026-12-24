@@ -33,6 +33,7 @@ from app.services.calculo_layout import (
     ParametrosLayout,
     agrupar_por_tipo,
     asignar_inversores,
+    columnas_enteras,
     aviso_reparto,
     construir_bloque,
     cumple_proporcion,
@@ -222,6 +223,7 @@ def generar(db: Session, proyecto: Proyecto, datos: LayoutGenerar) -> Layout:
         [(b.vertices, b.paneles) for b in resultado.bloques],
         [i.potencia_kw for i in equipo.inversores],
         resultado.angulo_norte,
+        equipo.panel_potencia_wp,
     )
 
     layout = obtener_layout(db, proyecto.id)
@@ -428,6 +430,7 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: LayoutEditar) -> Layo
             [(b.vertices, b.paneles) for b in bloques],
             [i.potencia_kw for i in equipo.inversores],
             angulo,
+            equipo.panel_potencia_wp,
         )
 
     # Los layouts anteriores a varios inversores guardaban aquí la
@@ -472,6 +475,7 @@ def _repartir(layout: Layout, equipo: ConfiguracionEquipo) -> None:
         [(b.vertices, b.paneles_largo * b.paneles_ancho) for b in layout.bloques],
         [i.potencia_kw for i in equipo.inversores],
         _angulo_del_layout(layout),
+        equipo.panel_potencia_wp,
     )
     for bloque, inversor in zip(layout.bloques, asignacion):
         bloque.inversor = inversor
@@ -591,6 +595,11 @@ def a_respuesta(layout: Layout, huella: str, equipo: ConfiguracionEquipo | None)
             [i.paneles for i in inversores],
             [i.potencia_kw for i in inversores],
             equipo.panel_potencia_wp,
+            por_columnas=columnas_enteras(
+                [b.vertices for b in layout.bloques],
+                [b.inversor or 0 for b in layout.bloques],
+                _angulo_del_layout(layout),
+            ),
         )
         if equipo and inversores
         else None
