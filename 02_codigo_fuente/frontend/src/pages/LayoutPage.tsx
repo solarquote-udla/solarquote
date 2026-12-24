@@ -716,6 +716,7 @@ export function LayoutPage() {
                     orientacionNorte={terreno.orientacion_norte}
                     desactualizado={layout?.desactualizado}
                     inversores={inversoresLeyenda}
+                    separacionColumnas={layout?.parametros.pasillo_inversores_cada ? layout.parametros.pasillo_este_oeste_m : undefined}
                     editable={edicion !== null}
                     seleccionado={seleccionado}
                     onSeleccionar={setSeleccionado}
