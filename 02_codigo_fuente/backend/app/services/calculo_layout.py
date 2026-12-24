@@ -795,11 +795,12 @@ def asignar_inversores(
     oeste a este por franja y, dentro de cada franja, de sur a norte (el
     mismo orden en que el algoritmo los ubica), y se cortan en tramos
     seguidos. Así cada inversor recibe un sector compacto de la planta,
-    que es lo que acorta el cableado.
+    que es lo que acorta el cableado. Cada columna va entera a un
+    inversor, salvo que haya menos columnas que inversores.
 
     Cada inversor recibe paneles en proporción a su potencia: con dos
     iguales, mitad y mitad. Un bloque no se parte, así que el reparto
-    exacto se aproxima: el bloque va al inversor en cuyo tramo cae su
+    exacto se aproxima: la columna va al inversor en cuyo tramo cae su
     punto medio.
 
     Si hay más inversores que bloques, alguno queda sin bloques; la
@@ -825,11 +826,25 @@ def asignar_inversores(
     suma = sum(potencias_kw)
     cortes = list(accumulate(total * p / suma for p in potencias_kw[:-1]))
 
+    # Columnas enteras (revisión del 22 de diciembre): en planta, cada
+    # inversor va en el pasillo junto a sus columnas, así que una columna no
+    # se reparte entre dos. Si hay menos columnas que inversores, alguno
+    # quedaría vacío: ahí se reparte por bloque, como antes.
+    columnas: list[list[int]] = []
+    for i in orden:
+        if columnas and posicion_local(columnas[-1][0])[0] == posicion_local(i)[0]:
+            columnas[-1].append(i)
+        else:
+            columnas.append([i])
+    grupos = columnas if len(columnas) >= len(potencias_kw) else [[i] for i in orden]
+
     asignacion = [0] * n
     acumulado = 0
-    for i in orden:
-        paneles = bloques[i][1]
-        asignacion[i] = bisect_left(cortes, acumulado + paneles / 2)
+    for grupo in grupos:
+        paneles = sum(bloques[i][1] for i in grupo)
+        inversor = bisect_left(cortes, acumulado + paneles / 2)
+        for i in grupo:
+            asignacion[i] = inversor
         acumulado += paneles
     return asignacion
 

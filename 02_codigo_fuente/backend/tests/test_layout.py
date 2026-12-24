@@ -534,14 +534,32 @@ def test_un_inversor_se_lleva_todo():
 
 def test_dos_inversores_iguales_se_reparten_mitad_y_mitad():
     """
-    1764 paneles, corte en 882. Cada franja suma 196: tras 4 franjas van
-    784. En la quinta, el bloque de abajo (96) termina en 880 y su punto
-    medio (832) cae antes del corte: Inversor 1. El siguiente ya no.
+    1764 paneles, corte en 882. Cada columna suma 196 y va entera a un
+    inversor (revisión del 22 de diciembre). La quinta va de 784 a 980 y su
+    punto medio (882) cae justo en el corte: Inversor 1. El reparto queda a
+    una columna de la mitad.
     """
     bloques = _planta_100x60()
     asignacion = asignar_inversores(bloques, [160, 160])
     paneles = [sum(p for (_, p), i in zip(bloques, asignacion) if i == k) for k in (0, 1)]
-    assert paneles == [880, 884]
+    assert paneles == [980, 784]
+
+
+def test_cada_columna_va_entera_a_un_inversor():
+    """En planta el inversor va en el pasillo junto a sus columnas: una columna no se parte."""
+    bloques = _planta_100x60()
+    asignacion = asignar_inversores(bloques, [100, 100, 100, 100])
+    por_columna: dict[float, set[int]] = {}
+    for (vertices, _), inversor in zip(bloques, asignacion):
+        por_columna.setdefault(round(vertices[3][0], 1), set()).add(inversor)
+    assert all(len(inversores) == 1 for inversores in por_columna.values())
+
+
+def test_con_menos_columnas_que_inversores_se_reparte_por_bloque():
+    """Dos columnas y cuatro inversores: por columna, dos quedarían vacíos."""
+    bloques = [b for b in _planta_100x60() if round(b[0][3][0], 1) <= round(sorted({round(v[3][0], 1) for v, _ in _planta_100x60()})[1], 1)]
+    asignacion = asignar_inversores(bloques, [100, 100, 100, 100])
+    assert set(asignacion) == {0, 1, 2, 3}
 
 
 def test_cada_inversor_recibe_un_sector_seguido():
@@ -557,8 +575,8 @@ def test_el_reparto_sigue_la_potencia_de_cada_inversor():
     bloques = _planta_100x60()
     asignacion = asignar_inversores(bloques, [200, 100])
     grande = sum(p for (_, p), i in zip(bloques, asignacion) if i == 0)
-    # Dos tercios de 1764 = 1176, con el margen de medio bloque (48)
-    assert abs(grande - 1176) <= 48
+    # Dos tercios de 1764 = 1176, con el margen de media columna (98)
+    assert abs(grande - 1176) <= 98
 
 
 def test_la_asignacion_usa_el_norte_del_layout():
