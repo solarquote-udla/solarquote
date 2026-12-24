@@ -32,6 +32,7 @@ import type { Punto } from "@/types/api";
 import { divisionesPaneles } from "@/utils/bloque";
 import { encuadre, marcas, pasoCuadricula } from "@/utils/geometria";
 import { colorInversor } from "@/utils/inversores";
+import { inversoresEnPasillos } from "@/utils/pasillosInversores";
 
 export interface BloqueDibujo {
   clave: number;
@@ -58,6 +59,11 @@ interface Props {
   desactualizado?: boolean;
   /** Con esto, los bloques se pintan por inversor y la leyenda los cuenta */
   inversores?: InversorLeyenda[];
+  /**
+   * Pasillo normal entre columnas (m). Con él y con `inversores`, cada
+   * inversor se dibuja en el pasillo de inversores más cercano a sus bloques.
+   */
+  separacionColumnas?: number;
 
   // Mover bloques a mano
   editable?: boolean;
@@ -94,6 +100,7 @@ export function VistaLayout({
   orientacionNorte,
   desactualizado,
   inversores,
+  separacionColumnas,
   editable = false,
   seleccionado = null,
   onSeleccionar,
@@ -116,6 +123,9 @@ export function VistaLayout({
   const extension = Math.max(ancho, alto);
   const paso = pasoCuadricula(extension);
   const fuente = extension / 45;
+  // Los inversores, uno detrás de otro en el pasillo ancho (fotos de plantas armadas, 22 de diciembre)
+  const cajasInversor =
+    porInversor && separacionColumnas !== undefined ? inversoresEnPasillos(bloques, separacionColumnas, extension / 35) : [];
 
   /** Pantalla → metros del terreno, invirtiendo la matriz del grupo volteado. */
   function aTerreno(evento: PointerEvent): Punto | null {
@@ -215,6 +225,22 @@ export function VistaLayout({
                 .map((b) => (
                   <polygon key={`p${b.clave}`} points={puntos(b.vertices)} fill="none" className="pointer-events-none stroke-amber-400" strokeWidth={2.5} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" />
                 ))}
+              {/* Inversores en su pasillo */}
+              {cajasInversor.map((c) => {
+                const color = colorInversor(c.inversor);
+                return (
+                  <polygon
+                    key={`i${c.inversor}`}
+                    points={puntos(c.vertices)}
+                    data-testid="inversor-en-pasillo"
+                    className={`pointer-events-none ${color.relleno} stroke-acero-900`}
+                    strokeWidth={1.5}
+                    vectorEffect="non-scaling-stroke"
+                  >
+                    <title>{`Inversor ${c.inversor + 1}`}</title>
+                  </polygon>
+                );
+              })}
               {/* Contorno del bloque elegido, encima de todo */}
               {editable &&
                 bloques
@@ -255,6 +281,11 @@ export function VistaLayout({
         ) : (
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-3 w-3 rounded-sm bg-sky-600" /> Bloque
+          </span>
+        )}
+        {cajasInversor.length > 0 && (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-3 w-2 rounded-sm border border-acero-900 bg-acero-400" /> Inversor en su pasillo
           </span>
         )}
         {bloques.some((b) => !b.en_proporcion) && (

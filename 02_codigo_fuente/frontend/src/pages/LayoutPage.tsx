@@ -307,7 +307,6 @@ function CamposPasillos({
                 </option>
               ))}
             </select>
-            <span className="mt-1 block font-normal text-acero-400">Un pasillo más ancho donde van los inversores</span>
           </label>
           <label className="block text-xs font-medium text-acero-600">
             Ancho del pasillo de inversores (m)
@@ -716,6 +715,7 @@ export function LayoutPage() {
                     orientacionNorte={terreno.orientacion_norte}
                     desactualizado={layout?.desactualizado}
                     inversores={inversoresLeyenda}
+                    separacionColumnas={layout?.parametros.pasillo_inversores_cada ? layout.parametros.pasillo_este_oeste_m : undefined}
                     editable={edicion !== null}
                     seleccionado={seleccionado}
                     onSeleccionar={setSeleccionado}
@@ -825,11 +825,8 @@ export function LayoutPage() {
       <BarraPaso
         // Con cambios sin guardar, useCambiosSinGuardar pregunta antes de salir
         atras={{ etiqueta: "← Anterior", onClick: () => void navegar(rutaPaso(proyectoId, 2)) }}
-        resumen={
-          layout
-            ? `${numero(layout.total_paneles, 0)} paneles · ${numero(layout.potencia_kwp, 1)} kWp · ${layout.bloques.length} bloques`
-            : "Genera el layout para continuar"
-        }
+        // Con layout, los paneles, kWp y bloques ya están arriba en el resumen (revisión del 22 de diciembre)
+        resumen={layout ? undefined : "Genera el layout para continuar"}
         adelante={{
           etiqueta: "Confirmar layout →",
           deshabilitado: !layout || layout.desactualizado,
