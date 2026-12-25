@@ -52,6 +52,19 @@ class BloqueDibujado(BaseModel):
     vertices: list[tuple[float, float]] = Field(min_length=4, max_length=4, description="Esquinas en metros, en el sistema del plano")
 
 
+class BloqueEscalonado(BaseModel):
+    """
+    Un bloque escalonado (columnas de distinto largo) como una sola
+    estructura (sesión con Santi del 24 de diciembre: las partes comparten
+    soportes). calc-service lo usa para cotizarlo por línea de soporte en
+    vez de sumar sus partes rectangulares.
+    """
+
+    lineas: list[int] = Field(description="Paneles de cada tramo seguido de cada línea de soporte (a lo ancho, A + 1 líneas)")
+    columnas: list[int] = Field(description="Paneles de cada tramo seguido de cada columna (a lo largo de L)")
+    partes: list[tuple[int, int]] = Field(description="(L, A) de las partes rectangulares en que se partió para la tabla")
+
+
 class ResultadoInterpretacion(BaseModel):
     formato: Formato
     metodo: Metodo
@@ -59,3 +72,5 @@ class ResultadoInterpretacion(BaseModel):
     advertencias: list[str] = Field(default_factory=list)
     # Solo en la lectura del DXF; vacío con IA y en el PDF, que ya se ven
     dibujo: list[BloqueDibujado] = Field(default_factory=list)
+    # Solo con DXF y PDF de CAD, si hay bloques escalonados
+    escalonados: list[BloqueEscalonado] = Field(default_factory=list)

@@ -247,6 +247,14 @@ describe("Confirmación del boceto", () => {
     expect(screen.getByText("Sin kWp: el plano dice cuántos paneles hay, pero no su potencia. Elige el panel para calcularla.")).toBeTruthy();
   });
 
+  it("avisa cuántos bloques escalonados se cotizan como una sola estructura (24 de diciembre)", async () => {
+    await abrirConfirmacion({ bloques_escalonados: 3 });
+    expect(screen.getByText("3 bloques escalonados se cotizan como una sola estructura, por línea de soporte.")).toBeTruthy();
+    cleanup();
+    await abrirConfirmacion();
+    expect(screen.queryByText(/escalonado/)).toBeNull();
+  });
+
   it("cada tipo del esquema dice su tamaño, cuántos hay y si es compacto, no solo con el color", async () => {
     await abrirConfirmacion();
     const tipoA = screen.getByRole("img", { name: "Tipo A: 4 × 24" }).closest("figure") as HTMLElement;

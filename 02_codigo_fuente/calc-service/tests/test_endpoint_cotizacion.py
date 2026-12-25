@@ -256,3 +256,25 @@ def test_cargo_fijo_sin_precio_se_excluye_de_la_cotizacion():
 
     assert respuesta.status_code == 200
     assert "LOG" not in respuesta.json()["cantidades_totales"]
+
+
+def test_los_escalonados_corrigen_las_cantidades_de_sus_partes():
+    """Sesión con Santi del 24 de diciembre: el escalonado se cotiza por línea de soporte."""
+    cuerpo = {
+        "items": [
+            {"paneles_largo": 2, "paneles_ancho": 10, "bloques": 1},
+            {"paneles_largo": 2, "paneles_ancho": 7, "bloques": 1},
+        ],
+        "precios": PRECIOS,
+        "iva_porcentaje": "15",
+    }
+    sin = client.post("/api/cotizacion/calcular", json=cuerpo).json()
+    con = client.post(
+        "/api/cotizacion/calcular",
+        json={**cuerpo, "escalonados": [{"lineas": [4] * 8 + [2] * 3, "columnas": [10, 10, 7, 7], "partes": [[2, 10], [2, 7]]}]},
+    ).json()
+    assert con["ajuste_escalonados"] == {"VAR1350": -8, "HEX_V18MM": -8, "SOP_V": 8, "SOP_V_E": -16}
+    assert con["cantidades_totales"]["SOP_V_E"] == sin["cantidades_totales"]["SOP_V_E"] - 16
+    assert con["cantidades_totales"]["VAR1650"] == sin["cantidades_totales"]["VAR1650"]
+    assert Decimal(con["subtotal"]) < Decimal(sin["subtotal"])
+    assert sin["ajuste_escalonados"] == {}

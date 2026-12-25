@@ -27,6 +27,17 @@ class ItemEntrada(BaseModel):
         return valor
 
 
+class EscalonadoEntrada(BaseModel):
+    """
+    Un bloque escalonado leído del plano, que va como una sola estructura
+    (ver `ajuste_escalonado`). Sus partes rectangulares ya vienen en `items`.
+    """
+
+    lineas: list[PositiveInt] = Field(min_length=1, max_length=20_000)
+    columnas: list[PositiveInt] = Field(min_length=1, max_length=20_000)
+    partes: list[tuple[PositiveInt, PositiveInt]] = Field(min_length=2, max_length=1_000)
+
+
 class CalcularCotizacionEntrada(BaseModel):
     items: list[ItemEntrada] = Field(min_length=1)
 
@@ -39,6 +50,10 @@ class CalcularCotizacionEntrada(BaseModel):
     # decide la cantidad (hoy siempre 1) y este servicio solo la suma como
     # un material más, usando su precio vigente igual que los demás.
     cargos_fijos: dict[str, PositiveInt] = Field(default_factory=dict)
+
+    # Bloques escalonados del boceto (sesión con Santi del 24 de diciembre):
+    # se corrigen las cantidades de sus partes para cotizarlos por línea de soporte.
+    escalonados: list[EscalonadoEntrada] = Field(default_factory=list, max_length=10_000)
 
     # Lo resuelve el backend (configurable, no hardcodeado acá): este
     # servicio no asume ninguna tasa por su cuenta.
@@ -55,6 +70,8 @@ class ItemCalculado(BaseModel):
 class CalcularCotizacionSalida(BaseModel):
     items: list[ItemCalculado]
     cantidades_totales: dict[str, int]
+    # Cuánto se sumó o restó a cada material por los bloques escalonados (ya incluido en cantidades_totales)
+    ajuste_escalonados: dict[str, int] = Field(default_factory=dict)
 
     subtotal: Decimal
 

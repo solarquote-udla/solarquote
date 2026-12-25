@@ -210,3 +210,21 @@ def test_un_bloque_escalonado_se_dibuja_en_sus_partes():
     columna = next(d for d in r.dibujo if (d.paneles_largo, d.paneles_ancho) == (1, 7))
     x0 = 30 + 3 * (2.278 + 0.02)
     assert _cerca(sorted(columna.vertices), sorted([(x0, 0), (x0 + 2.278, 0), (x0 + 2.278, 7 * 1.134 + 6 * 0.02), (x0, 7 * 1.134 + 6 * 0.02)]))
+
+
+def test_un_bloque_escalonado_se_describe_como_una_sola_estructura():
+    """
+    Sesión con Santi del 24 de diciembre: las partes de un escalonado comparten
+    soportes. Al 4 × 10 le faltan 3 paneles de una columna: las líneas de
+    soporte entre filas con 4 columnas miden 4 y las de las filas de 3, 3.
+    """
+    r = interpretar_dxf(crear_dxf(PLANTA, quitar=3))
+    (escalonado,) = r.escalonados
+    assert escalonado.lineas == [4] * 8 + [3] * 3
+    assert sorted(escalonado.columnas) == [7, 10, 10, 10]
+    assert sorted(escalonado.partes) == [(1, 7), (3, 10)]
+    assert any("se cotizan como una sola estructura" in a for a in r.advertencias)
+
+
+def test_sin_escalonados_no_hay_detalle():
+    assert interpretar_dxf(crear_dxf(PLANTA)).escalonados == []

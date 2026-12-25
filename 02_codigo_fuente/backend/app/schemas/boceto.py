@@ -100,6 +100,9 @@ class BocetoLeer(BaseModel):
     panel: PanelReferencia
     tolerancia_proporcion: float
     ediciones_manuales: int
+    bloques_escalonados: int = Field(
+        default=0, description="Bloques escalonados que se cotizan como una sola estructura, por línea de soporte"
+    )
     dibujo: list[BloqueDibujadoLeer] | None = Field(
         default=None,
         description="Solo en planos de AutoCAD (DXF o DWG) leídos después de agregar el dibujo; el resto ya se ve en el navegador",

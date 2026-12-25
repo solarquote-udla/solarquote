@@ -36,7 +36,7 @@ from ezdxf import recover
 from ezdxf.lldxf.const import DXFStructureError
 from pydantic import ValidationError
 
-from app.schemas.boceto import BloqueDetectado, BloqueDibujado, ResultadoInterpretacion
+from app.schemas.boceto import BloqueDetectado, BloqueDibujado, BloqueEscalonado, ResultadoInterpretacion
 
 # Un panel coincide con el tamaño dominante si sus lados difieren menos de esto
 TOLERANCIA_TAMANO = 0.03
@@ -303,7 +303,48 @@ def _esquinas(paneles: list[_Rect], indices: list[int], giro: float, largo: floa
     ]
 
 
-def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado], list[str], list[BloqueDibujado]]:
+def _tramos(posiciones: set[int]) -> list[int]:
+    """Largo de cada tramo de posiciones seguidas: {1, 2, 3, 7, 8} → [3, 2]."""
+    ordenadas = sorted(posiciones)
+    tramos: list[list[int]] = []
+    for p in ordenadas:
+        if tramos and p == tramos[-1][1] + 1:
+            tramos[-1][1] = p
+        else:
+            tramos.append([p, p])
+    return [b - a + 1 for a, b in tramos]
+
+
+def escalonado_de_grupo(
+    posiciones: list[tuple[float, float]], largo: float, corto: float, partes: list[tuple[int, int]]
+) -> BloqueEscalonado:
+    """
+    Un bloque escalonado como una sola estructura: cada línea de soporte
+    corre entre dos filas (a lo ancho hay A + 1 líneas) y abarca las
+    columnas que tienen panel en alguna de esas dos filas; cada tramo
+    seguido es una línea con sus propias puntas. Así no se cuentan puntas
+    de más donde el bloque se partió en rectángulos (sesión con Santi del
+    24 de diciembre).
+    """
+    columnas = _indices([x for x, _ in posiciones], largo)
+    filas = _indices([y for _, y in posiciones], corto)
+    por_fila: dict[int, set[int]] = defaultdict(set)
+    por_columna: dict[int, set[int]] = defaultdict(set)
+    for c, f in zip(columnas, filas):
+        por_fila[f].add(c)
+        por_columna[c].add(f)
+    lineas = [
+        tramo
+        for k in range(min(por_fila), max(por_fila) + 2)
+        for tramo in _tramos(por_fila.get(k - 1, set()) | por_fila.get(k, set()))
+    ]
+    tramos_columnas = [tramo for c in sorted(por_columna) for tramo in _tramos(por_columna[c])]
+    return BloqueEscalonado(lineas=lineas, columnas=tramos_columnas, partes=partes)
+
+
+def bloques_desde_rectangulos(
+    rects: list[_Rect],
+) -> tuple[list[BloqueDetectado], list[str], list[BloqueDibujado], list[BloqueEscalonado]]:
     """
     Pasos 2 a 5 del módulo: del conjunto de rectángulos del dibujo a los
     tipos de bloque (L, A, B) con sus advertencias y el dibujo de cada
@@ -354,6 +395,7 @@ def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado]
     angulos_grupos: list[float] = []
     # (L, A, esquinas) de cada bloque, para el dibujo
     formas: list[tuple[int, int, list[tuple[float, float]]]] = []
+    escalonados_detalle: list[BloqueEscalonado] = []
     # A corre perpendicular al lado mayor del panel: vertical si ese lado es horizontal
     orientacion = "vertical" if abs(math.cos(math.radians(angulo))) >= math.sqrt(0.5) else "horizontal"
 
@@ -379,6 +421,7 @@ def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado]
         if len(partes) > 1:
             escalonados += 1
             partes_escalonadas += len(partes)
+            escalonados_detalle.append(escalonado_de_grupo(propios, base.largo, base.corto, [(L, A) for L, A, _ in partes]))
         for L, A, indices in partes:
             tipos[(L, A)] += 1
             formas.append((L, A, _esquinas(paneles, [grupo[k] for k in indices], giro_grupo, base.largo, base.corto)))
@@ -433,9 +476,9 @@ def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado]
         advertencias.append(f"Se ignoraron {sueltos} paneles sueltos que no forman un bloque.")
     if escalonados:
         advertencias.append(
-            f"{escalonados} bloque(s) escalonados (columnas de distinto largo) se partieron en "
-            f"{partes_escalonadas} bloques rectangulares para cotizarlos. Revisa en la confirmación "
-            f"si corresponde cotizarlos así."
+            f"{escalonados} bloque(s) escalonados (columnas de distinto largo) se muestran como "
+            f"{partes_escalonadas} bloques rectangulares, pero se cotizan como una sola estructura, "
+            f"por línea de soporte. Si corriges la tabla, se cotizan los rectángulos que queden."
         )
     if angulos_grupos and max(angulos_grupos) - min(angulos_grupos) > 0.5:
         advertencias.append(
@@ -458,7 +501,7 @@ def bloques_desde_rectangulos(rects: list[_Rect]) -> tuple[list[BloqueDetectado]
             f"de a dos. Corrígelos en la confirmación."
         )
 
-    return bloques, advertencias, dibujo
+    return bloques, advertencias, dibujo, escalonados_detalle
 
 
 def interpretar_dxf(contenido: bytes) -> ResultadoInterpretacion:
@@ -477,7 +520,7 @@ def interpretar_dxf(contenido: bytes) -> ResultadoInterpretacion:
     rects: list[_Rect] = []
     _recolectar(documento.modelspace(), rects)
     try:
-        bloques, advertencias, dibujo = bloques_desde_rectangulos(rects)
+        bloques, advertencias, dibujo, escalonados = bloques_desde_rectangulos(rects)
     except SinPaneles as exc:
         if exc.args[0] == "solo sueltos":
             raise DxfIlegible("Se encontraron paneles sueltos, pero ningún bloque de dos o más paneles.") from exc
@@ -485,4 +528,6 @@ def interpretar_dxf(contenido: bytes) -> ResultadoInterpretacion:
             "No se encontraron paneles en el DXF. Cada panel debe estar dibujado como una polilínea "
             "cerrada o como un bloque insertado."
         ) from exc
-    return ResultadoInterpretacion(formato="dxf", metodo="dxf", bloques=bloques, advertencias=advertencias, dibujo=dibujo)
+    return ResultadoInterpretacion(
+        formato="dxf", metodo="dxf", bloques=bloques, advertencias=advertencias, dibujo=dibujo, escalonados=escalonados
+    )

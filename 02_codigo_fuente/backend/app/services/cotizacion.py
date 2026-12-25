@@ -110,6 +110,7 @@ def crear_cotizacion(
     *,
     potencia_kwp: float | None = None,
     total_paneles: int | None = None,
+    escalonados: list[dict] | None = None,
 ) -> tuple[Cotizacion, ResultadoCalculoCotizacion]:
     """
     Calcula y emite la cotización. `potencia_kwp` y `total_paneles` solo
@@ -167,6 +168,7 @@ def crear_cotizacion(
         precios=precios,
         cargos_fijos=cargos_fijos,
         iva_porcentaje=settings.IVA_PORCENTAJE,
+        escalonados=escalonados,
     )
 
     if cliente is not None:
