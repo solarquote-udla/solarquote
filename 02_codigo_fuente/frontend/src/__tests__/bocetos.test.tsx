@@ -10,6 +10,7 @@ import { CargarBocetoPage } from "@/pages/CargarBocetoPage";
 import { ConfirmacionBocetoPage } from "@/pages/ConfirmacionBocetoPage";
 import { HistorialPage } from "@/pages/HistorialPage";
 import * as bocetos from "@/services/bocetos";
+import * as clientes from "@/services/clientes";
 import * as proyectos from "@/services/proyectos";
 
 import { montar, PROYECTO } from "./utilidades";
@@ -27,6 +28,7 @@ vi.mock("@/services/proyectos", async () => {
 });
 vi.mock("@/services/clientes", () => ({
   listarClientes: vi.fn(async () => [{ id: 9, nombre: "Cliente", activo: true }]),
+  crearCliente: vi.fn(),
 }));
 vi.mock("@/services/cotizaciones", () => ({ listarCotizaciones: vi.fn() }));
 vi.mock("@/services/bocetos", async (original) => ({
@@ -202,6 +204,43 @@ describe("Cargar boceto", () => {
 
     expect(screen.getByRole("status").textContent).toContain("Se canceló");
     expect(screen.queryByText("PROCESANDO BOCETO")).toBeNull();
+  });
+
+  it("registra el cliente ahí mismo y lo deja elegido (sesión con Santi del 24 de diciembre)", async () => {
+    vi.mocked(clientes.listarClientes).mockResolvedValueOnce([]);
+    vi.mocked(clientes.crearCliente).mockResolvedValue({
+      id: 31, nombre: "Agrícola Imbabura", tipo_identificacion: "cedula", identificacion: "1710034065",
+      empresa: null, email: null, telefono: null, direccion: null, activo: true, total_proyectos: 0,
+      created_at: "2026-12-25T10:00:00Z", updated_at: "2026-12-25T10:00:00Z",
+    } as never);
+    await abrirCarga();
+    expect(screen.getByText("Todavía no hay clientes: regístralo con «Nuevo cliente».")).toBeTruthy();
+    fireEvent.click(screen.getByText("+ Nuevo cliente"));
+
+    const dialogo = screen.getByRole("dialog", { name: "Nuevo cliente" });
+    const escribir = (campo: HTMLElement, valor: string) => fireEvent.change(campo, { target: { value: valor } });
+    escribir(within(dialogo).getByLabelText(/^Nombre o razón social/), "Agrícola Imbabura");
+    escribir(within(dialogo).getByLabelText(/^Tipo de identificación/), "cedula");
+    escribir(within(dialogo).getByLabelText(/^Identificación/), "1710034065");
+    escribir(within(dialogo).getByLabelText(/^Correo/), "agricola@example.com");
+    escribir(within(dialogo).getByLabelText(/^Teléfono/), "0991234567");
+    await act(async () => fireEvent.click(within(dialogo).getByText("Registrar cliente")));
+
+    expect(clientes.crearCliente).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const select = screen.getByRole("combobox") as HTMLSelectElement;
+    expect(select.value).toBe("31");
+    // Con nombre y archivo ya se puede procesar
+    fireEvent.change(screen.getByPlaceholderText(/San Pablo de Lago/), { target: { value: "Sweet & Coffee" } });
+    elegirArchivo(archivo("planta.dxf"));
+    expect(botonProcesar().disabled).toBe(false);
+  });
+
+  it("en un proyecto existente no ofrece registrar otro cliente", async () => {
+    vi.mocked(bocetos.obtenerBoceto).mockResolvedValue(BOCETO() as never);
+    montar(<CargarBocetoPage />, "/bocetos/5", ["/bocetos/:proyectoId"]);
+    await screen.findByText(/Cargar otro lo reemplaza/);
+    expect(screen.queryByText("+ Nuevo cliente")).toBeNull();
   });
 
   it("en un proyecto existente avisa que reemplaza el boceto anterior", async () => {
