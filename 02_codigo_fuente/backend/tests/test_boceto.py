@@ -54,7 +54,7 @@ def secreto(monkeypatch):
 @pytest.fixture
 def ia(monkeypatch, calc):  # noqa: F811 (calc simula calc-service; ia se monta encima)
     """ia-service simulado. `ia["respuesta"]` cambia lo que devuelve."""
-    estado: dict = {"respuesta": httpx.Response(200, json=LECTURA), "llamadas": []}
+    estado: dict = {"respuesta": httpx.Response(200, json=LECTURA), "llamadas": [], "calc": calc}
     siguiente = httpx.post
 
     def post_falso(url, **kwargs):
@@ -548,3 +548,48 @@ def test_dos_cargas_simultaneas_se_ordenan_y_gana_la_ultima(_engine, monkeypatch
             limpiar.execute(delete(Usuario).where(Usuario.id == ids["usuario"]))
             limpiar.execute(delete(Perfil).where(Perfil.id == ids["perfil"]))
             limpiar.commit()
+
+
+# Bloques escalonados como una sola estructura (sesión con Santi del 24 de diciembre)
+
+ESCALONADO = {"lineas": [4] * 8 + [2] * 3, "columnas": [10, 10, 7, 7], "partes": [[2, 10], [2, 7]]}
+LECTURA_ESCALONADA = {
+    **LECTURA,
+    "formato": "dxf",
+    "metodo": "dxf",
+    "bloques": [
+        {"etiqueta": "A", "paneles_largo": 2, "paneles_ancho": 10, "repeticiones": 1, "orientacion": "vertical"},
+        {"etiqueta": "B", "paneles_largo": 2, "paneles_ancho": 7, "repeticiones": 1, "orientacion": "vertical"},
+    ],
+    "escalonados": [ESCALONADO],
+}
+
+
+def test_los_escalonados_se_guardan_y_van_a_calc_service_al_cotizar(api, db, h, pid, ia):
+    _sembrar_precios(db)
+    ia["respuesta"] = httpx.Response(200, json=LECTURA_ESCALONADA)
+    r = subir(api, h, pid, b"0\\nSECTION", "Planta.dxf")
+    assert r.status_code == 201, r.text
+    assert r.json()["bloques_escalonados"] == 1
+
+    assert cotizar(api, h, pid, acepta_fuera_de_proporcion=True).status_code == 201
+    assert ia["calc"]["json"]["escalonados"] == [ESCALONADO]
+
+
+def test_renombrar_un_tipo_conserva_los_escalonados_y_cambiar_cantidades_los_quita(api, h, pid, ia):
+    ia["respuesta"] = httpx.Response(200, json=LECTURA_ESCALONADA)
+    subir(api, h, pid, b"0\\nSECTION", "Planta.dxf")
+
+    renombrado = editar(api, h, pid, tipo(2, 10, 1, etiqueta="Norte"), tipo(2, 7, 1, etiqueta="Sur"))
+    assert renombrado.json()["bloques_escalonados"] == 1
+
+    cambiado = editar(api, h, pid, tipo(2, 10, 2), tipo(2, 7, 1))
+    assert cambiado.json()["bloques_escalonados"] == 0
+
+
+def test_sin_escalonados_no_se_manda_el_campo(api, db, h, pid, ia):
+    _sembrar_precios(db)
+    ia["respuesta"] = httpx.Response(200, json={**LECTURA, "bloques": [tipo(4, 12, 30, confianza=0.9)]})
+    subir(api, h, pid)
+    assert cotizar(api, h, pid).status_code == 201
+    assert "escalonados" not in ia["calc"]["json"]

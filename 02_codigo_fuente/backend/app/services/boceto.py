@@ -18,6 +18,8 @@ pedido de Joseph del 4 de diciembre), el del equipo si ya se configuró
 (RF-02), o si no el de referencia de 2278 × 1134 mm, este último sin Wp.
 """
 
+from collections import Counter
+
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -77,6 +79,12 @@ class _BloqueDibujadoRecibido(BaseModel):
     vertices: list[tuple[float, float]] = Field(min_length=4, max_length=4)
 
 
+class _EscalonadoRecibido(BaseModel):
+    lineas: list[int] = Field(min_length=1)
+    columnas: list[int] = Field(min_length=1)
+    partes: list[tuple[int, int]] = Field(min_length=2)
+
+
 class _ResultadoRecibido(BaseModel):
     formato: str = Field(pattern="^(pdf|png|jpg|dxf|dwg)$")
     metodo: str = Field(pattern="^(dxf|pdf|ia)$")
@@ -84,6 +92,8 @@ class _ResultadoRecibido(BaseModel):
     advertencias: list[str] = []
     # Solo lo manda ia-service con un DXF; una versión anterior no lo trae
     dibujo: list[_BloqueDibujadoRecibido] = []
+    # Una versión anterior de ia-service no lo manda
+    escalonados: list[_EscalonadoRecibido] = []
 
 
 def obtener_boceto(db: Session, proyecto_id: int) -> Boceto | None:
@@ -155,6 +165,7 @@ def cargar_boceto(
         metodo=resultado.metodo,
         advertencias=resultado.advertencias,
         dibujo=[d.model_dump() for d in resultado.dibujo] or None,
+        escalonados=[e.model_dump(mode="json") for e in resultado.escalonados] or None,
         ediciones_manuales=0,
         bloques=[
             BloqueBoceto(
@@ -179,6 +190,14 @@ def cargar_boceto(
         raise BocetoNoEditable("Se estaba guardando otro boceto de este proyecto. Intenta de nuevo.") from exc
     db.refresh(boceto)
     return boceto
+
+
+def _conteo_por_tamano(bloques) -> Counter:
+    """Cuántos bloques hay de cada L × A, sin importar el nombre del tipo."""
+    conteo: Counter = Counter()
+    for b in bloques:
+        conteo[(b.paneles_largo, b.paneles_ancho)] += b.repeticiones
+    return conteo
 
 
 def editar_bloques(db: Session, proyecto: Proyecto, datos: BocetoBloquesEditar) -> Boceto:
@@ -211,6 +230,10 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: BocetoBloquesEditar) 
     ]
     cambio = [clave(b) for b in boceto.bloques] != [clave(b) for b in nuevos]
     if cambio:
+        # Si cambian las cantidades de algún tipo, los escalonados leídos ya no
+        # corresponden: se cotizan los rectángulos que quedan (renombrar no cuenta)
+        if _conteo_por_tamano(boceto.bloques) != _conteo_por_tamano(nuevos):
+            boceto.escalonados = None
         boceto.bloques.clear()
         db.flush()
         boceto.bloques.extend(nuevos)
@@ -311,6 +334,7 @@ def a_respuesta(db: Session, boceto: Boceto) -> BocetoLeer:
         tolerancia_proporcion=TOLERANCIA_DEFECTO,
         ediciones_manuales=boceto.ediciones_manuales,
         dibujo=boceto.dibujo,
+        bloques_escalonados=len(boceto.escalonados or []),
         created_at=boceto.created_at,
         updated_at=boceto.updated_at,
     )
