@@ -231,7 +231,7 @@ describe("Cargar boceto", () => {
     const select = screen.getByRole("combobox") as HTMLSelectElement;
     expect(select.value).toBe("31");
     // Con nombre y archivo ya se puede procesar
-    fireEvent.change(screen.getByPlaceholderText(/San Pablo de Lago/), { target: { value: "Sweet & Coffee" } });
+    fireEvent.change(screen.getByPlaceholderText(/San Pablo de Lago/), { target: { value: "Planta de prueba" } });
     elegirArchivo(archivo("planta.dxf"));
     expect(botonProcesar().disabled).toBe(false);
   });
