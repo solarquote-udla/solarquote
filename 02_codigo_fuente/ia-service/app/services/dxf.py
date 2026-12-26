@@ -478,7 +478,7 @@ def bloques_desde_rectangulos(
         advertencias.append(
             f"{escalonados} bloque(s) escalonados (columnas de distinto largo) se muestran como "
             f"{partes_escalonadas} bloques rectangulares, pero se cotizan como una sola estructura, "
-            f"por línea de soporte. Si corriges la tabla, se cotizan los rectángulos que queden."
+            f"por línea de soporte. Si en la tabla cambias o quitas una de sus partes, ese bloque se cotiza por rectángulos."
         )
     if angulos_grupos and max(angulos_grupos) - min(angulos_grupos) > 0.5:
         advertencias.append(

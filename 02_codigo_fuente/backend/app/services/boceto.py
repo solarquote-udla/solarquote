@@ -200,6 +200,21 @@ def _conteo_por_tamano(bloques) -> Counter:
     return conteo
 
 
+def escalonados_vigentes(escalonados: list[dict], conteo: Counter) -> list[dict]:
+    """
+    Los escalonados cuyas partes siguen todas en la tabla. Cada parte usa un
+    bloque de su tamaño, así que dos escalonados no pueden contar el mismo.
+    """
+    disponibles = Counter(conteo)
+    vigentes = []
+    for escalonado in escalonados:
+        partes = Counter(tuple(p) for p in escalonado["partes"])
+        if all(disponibles[tamano] >= cantidad for tamano, cantidad in partes.items()):
+            disponibles -= partes
+            vigentes.append(escalonado)
+    return vigentes
+
+
 def editar_bloques(db: Session, proyecto: Proyecto, datos: BocetoBloquesEditar) -> Boceto:
     """
     Reemplaza los tipos de bloque por los que deja el Gerente. Un tipo que
@@ -230,10 +245,11 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: BocetoBloquesEditar) 
     ]
     cambio = [clave(b) for b in boceto.bloques] != [clave(b) for b in nuevos]
     if cambio:
-        # Si cambian las cantidades de algún tipo, los escalonados leídos ya no
-        # corresponden: se cotizan los rectángulos que quedan (renombrar no cuenta)
-        if _conteo_por_tamano(boceto.bloques) != _conteo_por_tamano(nuevos):
-            boceto.escalonados = None
+        # Un escalonado sigue si todas sus partes siguen en la tabla; si se
+        # quitó o cambió alguna, ese se cotiza por rectángulos. Corregir otro
+        # bloque no lo toca (revisión de Esteban del #231); renombrar tampoco.
+        if boceto.escalonados:
+            boceto.escalonados = escalonados_vigentes(boceto.escalonados, _conteo_por_tamano(nuevos)) or None
         boceto.bloques.clear()
         db.flush()
         boceto.bloques.extend(nuevos)
