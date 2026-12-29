@@ -30,7 +30,7 @@ import {
 } from "@/services/validacion";
 import { EstadoCotizacion, type Validacion } from "@/types/api";
 import { formatoCantidad } from "@/utils/dinero";
-import { fechaHora } from "@/utils/fechas";
+import { cerrarFrase, fechaHora } from "@/utils/fechas";
 
 const CAMPO =
   "control-tactil texto-control w-full rounded-md border bg-acero-50 px-3 py-2 text-acero-900 placeholder:text-acero-500 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 disabled:opacity-50";
@@ -305,8 +305,9 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
       {!porDespachar ? (
         <div className={TARJETA}>
           <p className="text-sm text-acero-700">
-            Este lote ya se despachó
-            {validacion.despacho ? ` el ${fechaHora(validacion.despacho.created_at)}` : ""}.
+            {cerrarFrase(
+              `Este lote ya se despachó${validacion.despacho ? ` el ${fechaHora(validacion.despacho.created_at)}` : ""}`,
+            )}
           </p>
           <Link
             to={`/validacion/seguimiento/${validacion.cotizacion_id}`}
