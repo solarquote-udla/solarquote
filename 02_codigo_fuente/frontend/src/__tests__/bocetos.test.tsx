@@ -298,7 +298,8 @@ describe("Confirmación del boceto", () => {
     await abrirConfirmacion();
     const tipoA = screen.getByRole("img", { name: "Tipo A: 4 × 24" }).closest("figure") as HTMLElement;
     expect(tipoA.textContent).toBe("Tipo AL 4 × A 24 · 30 bloquesNo compacto");
-    expect(screen.getByText(/Compacto \(verde\) es A = 3 × L/)).toBeTruthy();
+    // Sin el párrafo de ayuda debajo (pedido de Joseph del 29 de diciembre): cada tipo ya dice si es compacto
+    expect(screen.queryByText(/Cada tipo de bloque dibujado/)).toBeNull();
   });
 
   it("elegir el panel del boceto da los kWp, sin pasar por el Paso 2", async () => {

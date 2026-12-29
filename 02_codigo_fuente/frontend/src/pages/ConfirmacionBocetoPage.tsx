@@ -176,11 +176,6 @@ function EsquemaTipos({ tipos }: { tipos: TipoEsquema[] }) {
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-acero-500">
-        Cada tipo de bloque dibujado a la misma escala y orientado como en el plano. L son los paneles en el largo (la pendiente) y A los
-        paneles a lo ancho. Compacto (verde) es A = 3 × L, la proporción que HEXtructure recomienda por resistencia a sismos; no compacto
-        (ámbar) se puede cotizar igual, bajo responsabilidad.
-      </p>
     </div>
   );
 }
