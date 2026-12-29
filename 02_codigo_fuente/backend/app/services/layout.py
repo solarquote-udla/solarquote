@@ -386,6 +386,11 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: LayoutEditar) -> Layo
         )
         for b in datos.bloques
     ]
+    # Un inversor no puede quedar encima de un bloque, ni un bloque encima de un inversor (revisión de Esteban del #229)
+    for u in ubicaciones or []:
+        if any(p.contains(Point(u["centro"])) for p in poligonos):
+            raise EdicionInvalida(f"El inversor {u['inversor'] + 1} queda encima de un bloque.")
+
     advertencias_pasillo = validar_bloques(
         terreno.vertices,
         [c.vertices for c in terreno.caminos],
@@ -529,6 +534,12 @@ def reagrupar_si_hay_layout(db: Session, proyecto: Proyecto, equipo: Configuraci
     layout = obtener_layout(db, proyecto.id)
     if layout is not None:
         _repartir(layout, equipo)
+        # Los inversores colocados a mano eran de la lista anterior: si se quita uno y se vuelve a
+        # agregar no debe aparecer en su posición vieja (revisión de Esteban del #229)
+        if "ubicacion_inversores" in layout.resumen:
+            resumen = dict(layout.resumen)
+            resumen.pop("ubicacion_inversores")
+            layout.resumen = resumen
 
 
 # Respuesta

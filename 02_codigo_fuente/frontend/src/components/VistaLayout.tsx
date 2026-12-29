@@ -66,6 +66,8 @@ interface Props {
   separacionColumnas?: number;
   /** Inversores colocados a mano (Lenin, 23 de diciembre): mandan sobre el pasillo */
   inversoresFijos?: InversorFijo[];
+  /** Inversores que no se pueden guardar donde están (encima de un bloque): salen en rojo */
+  inversoresConProblema?: Set<number>;
 
   // Mover bloques a mano
   editable?: boolean;
@@ -107,6 +109,7 @@ export function VistaLayout({
   inversores,
   separacionColumnas,
   inversoresFijos = [],
+  inversoresConProblema,
   editable = false,
   seleccionado = null,
   onSeleccionar,
@@ -262,7 +265,10 @@ export function VistaLayout({
                     points={puntos(c.vertices)}
                     data-testid="inversor-en-pasillo"
                     data-inversor={c.inversor}
-                    className={[color.relleno, "stroke-acero-900", editable ? "cursor-move" : "pointer-events-none"].join(" ")}
+                    className={[
+                      inversoresConProblema?.has(c.inversor) ? "fill-red-500/70 stroke-red-800" : `${color.relleno} stroke-acero-900`,
+                      editable ? "cursor-move" : "pointer-events-none",
+                    ].join(" ")}
                     strokeWidth={1.5}
                     vectorEffect="non-scaling-stroke"
                     onPointerDown={(e) => alPresionarInversor(e, c.inversor, c.centro)}

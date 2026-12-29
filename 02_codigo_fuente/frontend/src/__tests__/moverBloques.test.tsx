@@ -138,6 +138,20 @@ describe("Mover bloques a mano en el Plano", () => {
     expect(guardada.getAttribute("data-inversor")).toBe("0");
   });
 
+  it("un inversor encima de un bloque sale en rojo y no deja guardar (revisión del #229)", async () => {
+    await abrirPlano();
+    fireEvent.click(screen.getByRole("button", { name: "Mover bloques a mano" }));
+    const caja = screen.getByTestId("inversor-en-pasillo") as unknown as SVGPolygonElement;
+    // Empieza al sur del primer bloque (10, 10); se sube 8 m y queda encima
+    fireEvent.pointerDown(caja, { clientX: 20, clientY: 20 });
+    fireEvent.pointerMove(caja.ownerSVGElement!, { clientX: 10, clientY: 26 });
+    fireEvent.pointerUp(caja.ownerSVGElement!);
+
+    expect(screen.getByTestId("inversor-en-pasillo").getAttribute("class")).toContain("fill-red-500/70");
+    expect(screen.getByText(/un inversor queda encima de un bloque/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Guardar bloques" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("un bloque fuera del terreno o encima de otro sale en rojo y no deja guardar", async () => {
     await abrirPlano();
     fireEvent.click(screen.getByRole("button", { name: "Mover bloques a mano" }));

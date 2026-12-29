@@ -134,13 +134,11 @@ export function inversoresEnPasillos(
     });
   });
 
-  const resultado: InversorEnPasillo[] = [];
-  const colocados = new Set<number>();
-  for (const f of fijos) {
-    resultado.push(caja(f.inversor, aLocal(f.centro), anchoLibre));
-    colocados.add(f.inversor);
-  }
-  const libres = [...centros].filter(([k]) => !colocados.has(k));
+  // Los lugares se calculan con todos los inversores y después se reemplazan los colocados a mano:
+  // así, mover uno no hace saltar al otro del mismo pasillo (revisión de Esteban del #229)
+  const colocados = new Map(fijos.map((f) => [f.inversor, f.centro]));
+  let resultado: InversorEnPasillo[] = [];
+  const libres = [...centros];
 
   if (pasillos.length > 0) {
     // Cada inversor al pasillo más cercano a sus bloques
@@ -168,5 +166,7 @@ export function inversoresEnPasillos(
       resultado.push(caja(inversor, [c.x / c.n, sur - largo], anchoLibre));
     }
   }
+  resultado = resultado.filter((c) => !colocados.has(c.inversor));
+  for (const [inversor, centro] of colocados) resultado.push(caja(inversor, aLocal(centro), anchoLibre));
   return resultado.sort((a, b) => a.inversor - b.inversor);
 }

@@ -88,7 +88,7 @@ export function verticesBloque(b: BloqueEdicion, g: GeometriaLayout): Punto[] {
 // ─── Pruebas geométricas en el marco local ──────────────────────────
 
 /** Punto dentro del polígono (rayo hacia +X). */
-function dentroDePoligono([x, y]: Punto, poligono: Punto[]): boolean {
+export function dentroDePoligono([x, y]: Punto, poligono: Punto[]): boolean {
   let dentro = false;
   for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
     const [xi, yi] = poligono[i];

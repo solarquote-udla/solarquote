@@ -56,7 +56,7 @@ import {
   type Terreno,
 } from "@/types/api";
 import { aCompacto } from "@/utils/bloque";
-import { redondearMm, validarBloques, verticesBloque, type BloqueEdicion, type GeometriaLayout } from "@/utils/edicionLayout";
+import { dentroDePoligono, redondearMm, validarBloques, verticesBloque, type BloqueEdicion, type GeometriaLayout } from "@/utils/edicionLayout";
 import { formatoCantidad } from "@/utils/dinero";
 
 const CAMPO =
@@ -552,7 +552,17 @@ export function LayoutPage() {
           problema: problemas.get(b.clave),
         }))
       : (layout?.bloques ?? []).map((b, i) => ({ ...b, clave: i }));
-  const motivosRojo = [...new Set(problemas.values())].map((m) => m.toLowerCase());
+  // Un inversor colocado a mano no puede quedar encima de un bloque (revisión de Esteban del #229)
+  const inversoresConProblema = new Set(
+    edicion
+      ? Object.entries(inversoresEdicion)
+          .filter(([, centro]) => bloquesDibujo.some((b) => dentroDePoligono(centro, b.vertices)))
+          .map(([k]) => Number(k))
+      : [],
+  );
+  const motivosRojo = [
+    ...new Set([...problemas.values(), ...(inversoresConProblema.size ? ["Un inversor queda encima de un bloque"] : [])]),
+  ].map((m) => m.toLowerCase());
   const capacidad = layout?.capacidad ?? null;
   // Qué bloques van a cada inversor, con su color del Paso 2 (revisión del 7 de diciembre)
   const inversoresLeyenda = (layout?.inversores ?? []).map((i) => ({ numero: i.numero, bloques: i.bloques, paneles: i.paneles }));
@@ -736,6 +746,7 @@ export function LayoutPage() {
                     desactualizado={layout?.desactualizado}
                     inversores={inversoresLeyenda}
                     separacionColumnas={layout?.parametros.pasillo_inversores_cada ? layout.parametros.pasillo_este_oeste_m : undefined}
+                    inversoresConProblema={inversoresConProblema}
                     inversoresFijos={
                       edicion
                         ? Object.entries(inversoresEdicion).map(([k, centro]) => ({ inversor: Number(k), centro }))

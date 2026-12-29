@@ -337,12 +337,28 @@ def test_reagrupar_requiere_permiso_de_generar_layout(api, db, h, pid):
 # Inversores colocados a mano (Lenin, 23 de diciembre: en el pasillo o todos en un cuarto en una esquina)
 
 
+def puntos_libres(layout: dict, cantidad: int = 2) -> list[list[float]]:
+    """Puntos del terreno de 100 × 60 que no caen sobre ningún bloque, para colocar inversores."""
+    from shapely.geometry import Point, Polygon
+
+    bloques = [Polygon(b["vertices"]) for b in layout["bloques"]]
+    libres = [
+        [x + 0.5, y + 0.5]
+        for y in range(60)
+        for x in range(100)
+        if not any(p.buffer(0.5).contains(Point(x + 0.5, y + 0.5)) for p in bloques)
+    ]
+    assert len(libres) >= cantidad
+    return libres[:cantidad]
+
+
 def test_colocar_los_inversores_a_mano_se_guarda_y_se_lee(api, h, pid):
     guardar(api, h, pid, equipo(inversor(), inversor()))
     layout = generar(api, h, pid)
     assert layout["ubicacion_inversores"] == []
 
-    esquina = [{"inversor": 0, "centro": [2, 2]}, {"inversor": 1, "centro": [4, 2]}]
+    a, b = puntos_libres(layout)
+    esquina = [{"inversor": 0, "centro": a}, {"inversor": 1, "centro": b}]
     r = api.put(f"/api/proyectos/{pid}/layout/bloques", headers=h, json={**como_edicion(layout), "inversores": esquina})
     assert r.status_code == 200, r.text
     assert r.json()["ubicacion_inversores"] == esquina
@@ -357,7 +373,8 @@ def test_colocar_los_inversores_a_mano_se_guarda_y_se_lee(api, h, pid):
 def test_volver_a_generar_borra_los_inversores_colocados(api, h, pid):
     guardar(api, h, pid, equipo(inversor(), inversor()))
     layout = generar(api, h, pid)
-    api.put(f"/api/proyectos/{pid}/layout/bloques", headers=h, json={**como_edicion(layout), "inversores": [{"inversor": 0, "centro": [2, 2]}]})
+    (a,) = puntos_libres(layout, 1)
+    api.put(f"/api/proyectos/{pid}/layout/bloques", headers=h, json={**como_edicion(layout), "inversores": [{"inversor": 0, "centro": a}]})
     assert generar(api, h, pid)["ubicacion_inversores"] == []
 
 
@@ -377,13 +394,31 @@ def test_inversor_colocado_invalido_es_422(api, h, pid, inversores, mensaje):
     assert r.json()["detail"] == mensaje
 
 
-def test_quitar_un_inversor_del_equipo_deja_de_mostrar_su_ubicacion(api, h, pid):
+def test_quitar_y_volver_a_agregar_un_inversor_no_recupera_su_posicion_vieja(api, h, pid):
+    """Revisión de Esteban del #229: al cambiar la cantidad de inversores se borran los colocados a mano."""
     guardar(api, h, pid, equipo(inversor(), inversor()))
     layout = generar(api, h, pid)
     api.put(
         f"/api/proyectos/{pid}/layout/bloques",
         headers=h,
-        json={**como_edicion(layout), "inversores": [{"inversor": 0, "centro": [2, 2]}, {"inversor": 1, "centro": [4, 2]}]},
+        json={**como_edicion(layout), "inversores": [{"inversor": k, "centro": c} for k, c in enumerate(puntos_libres(layout))]},
     )
+    assert len(leer(api, h, pid)["ubicacion_inversores"]) == 2
     guardar(api, h, pid, equipo(inversor()))
-    assert leer(api, h, pid)["ubicacion_inversores"] == [{"inversor": 0, "centro": [2, 2]}]
+    assert leer(api, h, pid)["ubicacion_inversores"] == []
+    guardar(api, h, pid, equipo(inversor(), inversor()))
+    assert leer(api, h, pid)["ubicacion_inversores"] == []
+
+
+def test_inversor_encima_de_un_bloque_es_422(api, h, pid):
+    guardar(api, h, pid, equipo(inversor(), inversor()))
+    layout = generar(api, h, pid)
+    v = layout["bloques"][0]["vertices"]
+    centro_bloque = [sum(p[0] for p in v) / 4, sum(p[1] for p in v) / 4]
+    r = api.put(
+        f"/api/proyectos/{pid}/layout/bloques",
+        headers=h,
+        json={**como_edicion(layout), "inversores": [{"inversor": 0, "centro": centro_bloque}]},
+    )
+    assert r.status_code == 422
+    assert r.json()["detail"] == "El inversor 1 queda encima de un bloque."
