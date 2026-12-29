@@ -66,6 +66,8 @@ class ItemCalculado(BaseModel):
 class ResultadoCalculoCotizacion(BaseModel):
     items: list[ItemCalculado]
     cantidades_totales: dict[str, int]
+    # Ya incluido en cantidades_totales: lo que se corrigió por los bloques escalonados
+    ajuste_escalonados: dict[str, int] = {}
 
     subtotal: Decimal
 

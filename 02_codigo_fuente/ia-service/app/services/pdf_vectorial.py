@@ -43,7 +43,7 @@ import pdfplumber
 from pdfminer.pdfparser import PDFSyntaxError
 from pdfplumber.utils.exceptions import PdfminerException
 
-from app.schemas.boceto import BloqueDetectado, ResultadoInterpretacion
+from app.schemas.boceto import BloqueEscalonado, BloqueDetectado, ResultadoInterpretacion
 from app.services.dxf import SinPaneles, _Rect, bloques_desde_rectangulos
 
 # Un tramo es horizontal o vertical si se desvía menos que esto (puntos PDF)
@@ -292,8 +292,9 @@ def _rectangulos_de_panel(pagina) -> list[_Rect]:
     return max(por_figuras, por_tramos, key=len)
 
 
-def _leer(contenido: bytes) -> tuple[Counter, dict[tuple[int, int], str], list[str]]:
+def _leer(contenido: bytes) -> tuple[Counter, dict[tuple[int, int], str], list[str], list[BloqueEscalonado]]:
     tipos: Counter = Counter()
+    todos_escalonados: list[BloqueEscalonado] = []
     orientaciones: dict[tuple[int, int], str] = {}
     advertencias: list[str] = []
     with pdfplumber.open(io.BytesIO(contenido)) as documento:
@@ -302,24 +303,25 @@ def _leer(contenido: bytes) -> tuple[Counter, dict[tuple[int, int], str], list[s
             if len(rects) < PANELES_MINIMOS:
                 continue
             try:
-                bloques, avisos, _dibujo = bloques_desde_rectangulos(rects)
+                bloques, avisos, _dibujo, escalonados = bloques_desde_rectangulos(rects)
             except SinPaneles:
                 continue
             for b in bloques:
                 tipos[(b.paneles_largo, b.paneles_ancho)] += b.repeticiones
                 orientaciones[(b.paneles_largo, b.paneles_ancho)] = b.orientacion
             advertencias += [a for a in avisos if a not in advertencias]
+            todos_escalonados += escalonados
         if len(documento.pages) > MAXIMO_PAGINAS and tipos:
             advertencias.append(
                 f"El PDF tiene {len(documento.pages)} páginas: se leyeron las {MAXIMO_PAGINAS} primeras."
             )
-    return tipos, orientaciones, advertencias
+    return tipos, orientaciones, advertencias, todos_escalonados
 
 
 def interpretar_pdf_vectorial(contenido: bytes) -> ResultadoInterpretacion | None:
     """El boceto leído de la geometría del PDF, o None si no trae paneles dibujados como vectores."""
     try:
-        tipos, orientaciones, advertencias = _leer(contenido)
+        tipos, orientaciones, advertencias, escalonados = _leer(contenido)
     except PDF_ILEGIBLE:
         return None
 
@@ -338,4 +340,6 @@ def interpretar_pdf_vectorial(contenido: bytes) -> ResultadoInterpretacion | Non
         for i, ((L, A), b) in enumerate(orden)
     ]
     advertencias.insert(0, "Leído de la geometría del PDF, sin IA: los paneles están dibujados como vectores.")
-    return ResultadoInterpretacion(formato="pdf", metodo="pdf", bloques=bloques, advertencias=advertencias)
+    return ResultadoInterpretacion(
+        formato="pdf", metodo="pdf", bloques=bloques, advertencias=advertencias, escalonados=escalonados
+    )

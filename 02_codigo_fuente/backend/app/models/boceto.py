@@ -62,6 +62,10 @@ class Boceto(Base):
     # confirmación: el navegador no muestra un DXF (revisión del 16 de
     # diciembre). Nulo en imágenes, PDF y bocetos cargados antes.
     dibujo: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    # Bloques escalonados del plano como una sola estructura (sesión con
+    # Santi del 24 de diciembre): calc-service los cotiza por línea de
+    # soporte. Nulo si no hay, o si el Gerente cambió los tipos de bloque.
+    escalonados: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     # Cuántas veces el Gerente corrigió los bloques en la confirmación (RF-05)
     ediciones_manuales: Mapped[int] = mapped_column(nullable=False, server_default="0", default=0)
 

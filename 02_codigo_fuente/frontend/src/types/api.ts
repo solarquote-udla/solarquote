@@ -864,6 +864,8 @@ export interface Boceto {
   };
   tolerancia_proporcion: number;
   ediciones_manuales: number;
+  /** Bloques escalonados que se cotizan como una sola estructura, por línea de soporte (24 de diciembre) */
+  bloques_escalonados?: number;
   /** Solo en planos de AutoCAD leídos con el dibujo; null en imágenes, PDF y bocetos anteriores */
   dibujo?: BloqueDibujado[] | null;
   created_at: string;

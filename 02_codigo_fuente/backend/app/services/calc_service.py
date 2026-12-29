@@ -27,6 +27,7 @@ def calcular_via_calc_service(
     precios: dict[str, Decimal],
     cargos_fijos: dict[str, int],
     iva_porcentaje: Decimal,
+    escalonados: list[dict] | None = None,
 ) -> ResultadoCalculoCotizacion:
     payload = {
         "items": [item.model_dump() for item in items],
@@ -34,6 +35,9 @@ def calcular_via_calc_service(
         "cargos_fijos": cargos_fijos,
         "iva_porcentaje": str(iva_porcentaje),
     }
+    # Solo si hay: un calc-service anterior no conoce el campo
+    if escalonados:
+        payload["escalonados"] = escalonados
 
     try:
         respuesta = httpx.post(
