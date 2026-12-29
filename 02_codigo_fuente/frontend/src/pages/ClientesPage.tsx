@@ -119,8 +119,6 @@ export function ClientesPage() {
       <nav className="text-xs text-acero-500">
         <span>Configuración</span>
         <span className="mx-1.5">/</span>
-        <span>Parametrización</span>
-        <span className="mx-1.5">/</span>
         <span className="text-acero-700">Clientes</span>
       </nav>
 
