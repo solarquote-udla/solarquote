@@ -216,7 +216,9 @@ export function AppLayout() {
           </button>
         </header>
 
-        <main className="flex-1 overflow-y-auto px-3 py-4 md:px-6 md:py-5 print:overflow-visible print:p-0">
+        {/* relative: los textos solo para lector de pantalla (sr-only) son absolutos; sin un ancestro posicionado
+            se ubicaban respecto de la página y la alargaban, y se podía bajar a un espacio en blanco */}
+        <main className="relative flex-1 overflow-y-auto px-3 py-4 md:px-6 md:py-5 print:overflow-visible print:p-0">
           <Outlet />
         </main>
       </div>
