@@ -27,6 +27,7 @@ from app.services.calculo_layout import (
     ParametrosLayout as _ParametrosLayout,
     asignar_inversores,
     aviso_reparto,
+    columnas_enteras,
     cumple_proporcion,
     medida_fila,
     electrica_inversor,
@@ -682,26 +683,20 @@ def test_bloques_de_la_misma_columna_que_difieren_en_milimetros_no_se_separan():
     assert asignacion[0] != asignacion[2]
 
 
-def test_columnas_enteras_solo_si_no_dejan_mas_inversores_fuera_de_rango():
+def test_las_columnas_van_enteras_aunque_los_inversores_queden_desparejos():
     """
-    Tres columnas de 192 paneles y dos inversores de 150 kW: por columnas
-    quedarían 384 y 192 paneles (1,48 y 0,74 de DC/AC); por bloque, 288 y
-    288 (1,11). Con la potencia del panel se elige el reparto por bloque.
+    El ejemplo que se le consultó a Lenin: tres columnas de 192 paneles y
+    dos inversores de 150 kW. Van 384 y 192 paneles (columnas enteras) y no
+    288 y 288 partiendo la del medio; el aviso muestra 1,48 y 0,74 de DC/AC.
     """
     bloques = [_bloque_en(x, 13 * k) for x in (0, 10, 20) for k in range(4)]
-    asignacion = asignar_inversores(bloques, [150, 150], 0, 580)
+    asignacion = asignar_inversores(bloques, [150, 150], 0)
     paneles = [sum(p for (_, p), k in zip(bloques, asignacion) if k == i) for i in range(2)]
-    assert paneles == [288, 288]
-    assert aviso_reparto(paneles, [150, 150], 580) is None
-    # Sin la potencia del panel no se puede comparar y van columnas enteras
-    sin_potencia = asignar_inversores(bloques, [150, 150], 0)
-    assert [sum(p for (_, p), k in zip(bloques, sin_potencia) if k == i) for i in range(2)] == [384, 192]
-
-
-def test_con_la_potencia_del_panel_las_columnas_siguen_si_no_empeoran():
-    """100 × 60 con bloques 4 × 24 y dos de 450 kW: por columnas quedan en 1,26 y 1,01, dentro de rango."""
-    bloques = _planta_100x60()
-    assert asignar_inversores(bloques, [450, 450], 0, 580) == asignar_inversores(bloques, [450, 450], 0)
+    assert paneles == [384, 192]
+    assert columnas_enteras([v for v, _ in bloques], asignacion)
+    aviso = aviso_reparto(paneles, [150, 150], 580, por_columnas=True)
+    assert aviso is not None and aviso.startswith("Las columnas van enteras a cada inversor")
+    assert "1,48" in aviso and "0,74" in aviso
 
 
 def test_el_aviso_dice_columnas_cuando_van_enteras():

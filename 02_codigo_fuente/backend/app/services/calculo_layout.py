@@ -825,8 +825,6 @@ def asignar_inversores(
     bloques: Sequence[tuple[list[list[float]], int]],
     potencias_kw: Sequence[float],
     angulo_norte: float = 0.0,
-    potencia_panel_wp: float | None = None,
-    relacion_maxima: float = RELACION_DC_AC_MAXIMA,
 ) -> list[int]:
     """
     A qué inversor va cada bloque: el número del inversor (0 = el primero).
@@ -842,11 +840,11 @@ def asignar_inversores(
     al inversor en cuyo corte cae su punto medio.
 
     Columnas enteras (Lenin, 23 de diciembre: cada inversor toma su franja
-    de bloques y va en el pasillo junto a ella). Se reparten columnas
-    enteras salvo que eso deje un inversor sin bloques o que, con la
-    potencia del panel, deje más inversores fuera de 1 a `relacion_maxima`
-    que el reparto por bloque (revisión de Esteban del #228). En esos casos
-    se reparte por bloque, como antes.
+    de bloques y va en el pasillo junto a ella). Lenin confirmó el 29 de
+    diciembre que van enteras aunque los inversores queden desparejos:
+    emparejarlos repartiendo strings es criterio del constructor, y el aviso
+    de reparto lo muestra. Solo se reparte por bloque si por columnas algún
+    inversor queda sin bloques.
 
     Si hay más inversores que bloques, alguno queda sin bloques; la
     pantalla lo avisa.
@@ -881,19 +879,6 @@ def asignar_inversores(
     if len(set(por_columna)) < len(potencias_kw):
         return por_bloque
 
-    if potencia_panel_wp:
-        def fuera_de_rango(asignacion: list[int]) -> int:
-            paneles = [0] * len(potencias_kw)
-            for (_, p), k in zip(bloques, asignacion):
-                paneles[k] += p
-            return sum(
-                1
-                for p, kw in zip(paneles, potencias_kw)
-                if not 1 <= round(p * potencia_panel_wp / 1000 / kw, 2) <= relacion_maxima
-            )
-
-        if fuera_de_rango(por_columna) > fuera_de_rango(por_bloque):
-            return por_bloque
     return por_columna
 
 
