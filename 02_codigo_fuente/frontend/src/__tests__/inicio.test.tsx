@@ -123,6 +123,17 @@ describe("Dashboard", () => {
     expect(celdas.slice(0, 4)).toEqual(["CT-012-2026", "San Pablo", "Cliente", "Otavalo"]);
   });
 
+  it("el contenedor de la tabla es relativo para que el Acción oculto no corra la página en el celular", async () => {
+    permisos = ["generar_layout"];
+    vi.mocked(proyectosServicio.listarProyectos).mockResolvedValue([proyecto(5, "San Pablo", 10)]);
+    abrir();
+
+    const lista = await screen.findByRole("region", { name: "Proyectos recientes" });
+    const contenedor = within(lista).getByRole("table").parentElement;
+    expect(contenedor?.className).toContain("overflow-x-auto");
+    expect(contenedor?.className).toContain("relative");
+  });
+
   it("el nombre del proyecto lleva al paso en que quedó", async () => {
     permisos = ["generar_layout"];
     vi.mocked(proyectosServicio.listarProyectos).mockResolvedValue([
