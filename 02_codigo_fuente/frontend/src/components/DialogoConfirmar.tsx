@@ -9,13 +9,15 @@ interface Props {
   titulo: string;
   mensaje: string;
   confirmar: string;
+  /** Texto del botón que cierra sin hacer nada; otro cuando la acción misma es cancelar */
+  volver?: string;
   /** "peligro" (rojo) para quitar o borrar; "normal" para seguir con una acción */
   tono?: "peligro" | "normal";
   onConfirmar: () => void;
   onCancelar: () => void;
 }
 
-export function DialogoConfirmar({ titulo, mensaje, confirmar, tono = "peligro", onConfirmar, onCancelar }: Props) {
+export function DialogoConfirmar({ titulo, mensaje, confirmar, volver = "Cancelar", tono = "peligro", onConfirmar, onCancelar }: Props) {
   const cancelar = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export function DialogoConfirmar({ titulo, mensaje, confirmar, tono = "peligro",
             onClick={onCancelar}
             className="rounded-md border border-acero-300 px-3 py-1.5 text-sm text-acero-700 hover:bg-acero-100"
           >
-            Cancelar
+            {volver}
           </button>
           <button
             type="button"

@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.fechas import ZONA_ECUADOR
 from app.models.cotizacion import Cotizacion
-from app.services.cotizacion import CotizacionNoEncontrada, marcar_enviada, obtener_cotizacion
+from app.services.cotizacion import CotizacionNoEncontrada, marcar_enviada, obtener_cotizacion, verificar_no_cancelada
 
 AUDIENCIA = "proforma-descarga"
 MESES = (
@@ -107,11 +107,12 @@ def preparar_envio_whatsapp(db: Session, cotizacion_id: int, url_base: str) -> d
     """
     Arma el enlace de descarga, el mensaje y el enlace de wa.me, y marca la
     cotización como enviada. `url_base` es la dirección pública del backend.
-    Lanza `CotizacionNoEncontrada` o `ProformaVencida`.
+    Lanza `CotizacionNoEncontrada`, `CotizacionCancelada` o `ProformaVencida`.
     """
     cotizacion = obtener_cotizacion(db, cotizacion_id)
     if cotizacion is None:
         raise CotizacionNoEncontrada(f"No existe la cotización {cotizacion_id}")
+    verificar_no_cancelada(cotizacion)
     vence = vencimiento(cotizacion)
     if vence < datetime.now(ZONA_ECUADOR):
         raise ProformaVencida(

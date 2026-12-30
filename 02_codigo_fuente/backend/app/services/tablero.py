@@ -19,6 +19,10 @@ rango por defecto son los últimos `MESES_POR_DEFECTO` meses.
 la cotización, no la FK `cliente_id`): así cuenta igual a un cliente
 del catálogo que a uno cotizado al vuelo, igual que el filtro `buscar`
 del historial en RF-10.
+
+Las cotizaciones canceladas no cuentan en ningún indicador de cotizaciones.
+Los lotes despachados y recibidos sí se cuentan aunque después se cancele:
+ese material salió de planta.
 """
 
 from datetime import date, datetime, time
@@ -85,7 +89,7 @@ def _cotizaciones_por_periodo(
 
     filas = (
         db.query(Cotizacion.created_at, Cotizacion.total)
-        .filter(Cotizacion.created_at >= desde_dt, Cotizacion.created_at <= hasta_dt)
+        .filter(Cotizacion.created_at >= desde_dt, Cotizacion.created_at <= hasta_dt, Cotizacion.cancelada_at.is_(None))
         .all()
     )
     for creado_en, total in filas:
@@ -104,7 +108,7 @@ def _cotizaciones_por_periodo(
 def _cotizaciones_por_estado(db: Session, desde_dt: datetime, hasta_dt: datetime) -> list[CotizacionesPorEstadoLeer]:
     conteos = dict(
         db.query(Cotizacion.estado, func.count())
-        .filter(Cotizacion.created_at >= desde_dt, Cotizacion.created_at <= hasta_dt)
+        .filter(Cotizacion.created_at >= desde_dt, Cotizacion.created_at <= hasta_dt, Cotizacion.cancelada_at.is_(None))
         .group_by(Cotizacion.estado)
         .all()
     )
@@ -116,7 +120,7 @@ def _cotizaciones_por_estado(db: Session, desde_dt: datetime, hasta_dt: datetime
 def _clientes_frecuentes(db: Session, desde_dt: datetime, hasta_dt: datetime, top: int) -> list[ClienteFrecuenteLeer]:
     filas = (
         db.query(Cotizacion.cliente_nombre, func.count().label("cantidad"))
-        .filter(Cotizacion.created_at >= desde_dt, Cotizacion.created_at <= hasta_dt)
+        .filter(Cotizacion.created_at >= desde_dt, Cotizacion.created_at <= hasta_dt, Cotizacion.cancelada_at.is_(None))
         .group_by(Cotizacion.cliente_nombre)
         .order_by(func.count().desc(), Cotizacion.cliente_nombre)
         .limit(top)
@@ -137,7 +141,7 @@ def _materiales_mas_consumidos(
         )
         .join(MaterialCotizado, MaterialCotizado.material_id == Material.id)
         .join(Cotizacion, Cotizacion.id == MaterialCotizado.cotizacion_id)
-        .filter(Cotizacion.created_at >= desde_dt, Cotizacion.created_at <= hasta_dt)
+        .filter(Cotizacion.created_at >= desde_dt, Cotizacion.created_at <= hasta_dt, Cotizacion.cancelada_at.is_(None))
         .group_by(Material.id, Material.codigo, Material.nombre)
         .order_by(func.sum(MaterialCotizado.cantidad).desc(), Material.codigo)
         .limit(top)
@@ -156,7 +160,7 @@ def _resumen(db: Session, desde_dt: datetime, hasta_dt: datetime) -> ResumenTabl
             func.coalesce(func.sum(Cotizacion.total), 0),
             func.coalesce(func.sum(Cotizacion.potencia_kwp), 0),
         )
-        .filter(Cotizacion.created_at >= desde_dt, Cotizacion.created_at <= hasta_dt)
+        .filter(Cotizacion.created_at >= desde_dt, Cotizacion.created_at <= hasta_dt, Cotizacion.cancelada_at.is_(None))
         .one()
     )
     paneles_cotizados = (
@@ -166,7 +170,7 @@ def _resumen(db: Session, desde_dt: datetime, hasta_dt: datetime) -> ResumenTabl
             )
         )
         .join(Cotizacion, Cotizacion.id == ItemCotizacion.cotizacion_id)
-        .filter(Cotizacion.created_at >= desde_dt, Cotizacion.created_at <= hasta_dt)
+        .filter(Cotizacion.created_at >= desde_dt, Cotizacion.created_at <= hasta_dt, Cotizacion.cancelada_at.is_(None))
         .scalar()
     )
     bocetos_procesados = (

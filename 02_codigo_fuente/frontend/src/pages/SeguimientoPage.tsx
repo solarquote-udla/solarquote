@@ -20,7 +20,7 @@ import { mensajeDeError } from "@/services/api";
 import { marcarInstalada, obtenerValidacion } from "@/services/validacion";
 import { ETIQUETAS_ESTADO_ITEM, EstadoCotizacion, Permiso, type Validacion } from "@/types/api";
 import { formatoCantidad } from "@/utils/dinero";
-import { fechaHora } from "@/utils/fechas";
+import { cerrarFrase, fechaHora } from "@/utils/fechas";
 
 const TARJETA = "rounded-md border border-acero-200 bg-superficie p-4 print:break-inside-avoid";
 const TITULO_TARJETA = "text-xs font-semibold tracking-wider text-acero-400";
@@ -80,8 +80,9 @@ export function SeguimientoPage() {
   }
 
   const { despacho, recepcion } = validacion;
+  const cancelada = Boolean(validacion.cancelada_at);
   const puedeInstalar =
-    validacion.estado === EstadoCotizacion.RECIBIDA && tienePermiso(Permiso.RECEPCION, Permiso.HISTORIAL);
+    !cancelada && validacion.estado === EstadoCotizacion.RECIBIDA && tienePermiso(Permiso.RECEPCION, Permiso.HISTORIAL);
   const codigoDe = (materialId: number | null) =>
     validacion.materiales.find((m) => m.material_id === materialId)?.codigo ?? null;
 
@@ -102,7 +103,7 @@ export function SeguimientoPage() {
           {validacion.proyecto_nombre && <p className="text-sm text-acero-500">{validacion.proyecto_nombre}</p>}
         </div>
         <div className="flex items-center gap-3">
-          <EstadoCotizacionBadge estado={validacion.estado} />
+          <EstadoCotizacionBadge estado={validacion.estado} cancelada={cancelada} />
           <button
             type="button"
             onClick={() => window.print()}
@@ -116,8 +117,11 @@ export function SeguimientoPage() {
       <section className={TARJETA}>
         <h2 className={TITULO_TARJETA}>ESTADO DE LA PROPUESTA</h2>
         <div className="mt-4">
-          <LineaTiempoPropuesta eventos={validacion.linea_tiempo} />
+          <LineaTiempoPropuesta eventos={validacion.linea_tiempo} cancelada={cancelada} />
         </div>
+        {validacion.cancelada_at && (
+          <p className="mt-4 text-sm font-medium text-red-700">{cerrarFrase(`Cancelada el ${fechaHora(validacion.cancelada_at)}`)}</p>
+        )}
         {errorAccion && (
           <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">
             {errorAccion}
@@ -198,7 +202,7 @@ export function SeguimientoPage() {
       ) : (
         <section className={`${TARJETA} text-sm text-acero-500`}>
           El lote todavía no se despacha.{" "}
-          {tienePermiso(Permiso.DESPACHO) && (
+          {!cancelada && tienePermiso(Permiso.DESPACHO) && (
             <Link
               to={`/validacion/despacho/${validacion.cotizacion_id}`}
               className="font-semibold text-solar-700 hover:underline"
@@ -264,7 +268,7 @@ export function SeguimientoPage() {
         despacho && (
           <section className={`${TARJETA} text-sm text-acero-500`}>
             El lote todavía no se recibe en obra.{" "}
-            {tienePermiso(Permiso.RECEPCION) && (
+            {!cancelada && tienePermiso(Permiso.RECEPCION) && (
               <Link
                 to={`/validacion/recepcion/${validacion.cotizacion_id}`}
                 className="font-semibold text-solar-700 hover:underline"

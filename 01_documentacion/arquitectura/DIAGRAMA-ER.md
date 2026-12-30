@@ -147,6 +147,8 @@ erDiagram
         string estado
         datetime instalada_at "nullable"
         int instalada_por_id FK "nullable"
+        datetime cancelada_at "nullable"
+        int cancelada_por_id FK "nullable"
         datetime created_at
         datetime updated_at
     }
@@ -400,6 +402,7 @@ erDiagram
     RECEPCIONES o|--o{ FOTOS_VALIDACION : recepcion
     RECEPCIONES ||--o{ ITEMS_RECEPCION : recepcion
     TERRENOS ||--o{ CAMINOS : terreno
+    USUARIOS o|--o{ COTIZACIONES : cancelada por
     USUARIOS o|--o{ COTIZACIONES : instalada por
     USUARIOS ||--o{ BOCETOS : usuario
     USUARIOS ||--o{ COTIZACIONES : usuario

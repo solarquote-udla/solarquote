@@ -5,9 +5,12 @@
 import { api } from "@/services/api";
 import type { CondicionesProforma, CotizacionDetalle, CotizacionesPagina, EnlaceWhatsapp, EstadoCotizacion } from "@/types/api";
 
+/** Las canceladas se filtran aparte: no salen en la etapa a la que llegaron */
+export type FiltroEstado = EstadoCotizacion | "cancelada" | "";
+
 export interface FiltrosHistorial {
   buscar?: string;
-  estado?: EstadoCotizacion | "";
+  estado?: FiltroEstado;
   desde?: string;
   hasta?: string;
   pagina?: number;
@@ -109,5 +112,11 @@ export async function enviarProformaPorCorreo(cotizacionId: number, destinatario
  */
 export async function prepararEnvioWhatsapp(cotizacionId: number): Promise<EnlaceWhatsapp> {
   const { data } = await api.post<EnlaceWhatsapp>(`/api/cotizaciones/${cotizacionId}/enlace-whatsapp`);
+  return data;
+}
+
+/** La cancela sin borrarla del historial. 409 si ya está instalada. */
+export async function cancelarCotizacion(cotizacionId: number): Promise<CotizacionDetalle> {
+  const { data } = await api.post<CotizacionDetalle>(`/api/cotizaciones/${cotizacionId}/cancelar`);
   return data;
 }

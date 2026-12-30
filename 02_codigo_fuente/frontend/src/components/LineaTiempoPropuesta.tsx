@@ -3,18 +3,19 @@
  *
  * Las cuatro etapas en orden (cotizada, despachada, recibida, instalada),
  * con la fecha y el responsable de las que ya se alcanzaron. Cada etapa
- * lleva una franja arriba: verde si ya pasó, naranja la siguiente.
+ * lleva una franja arriba: verde si ya pasó, naranja la siguiente. En una
+ * cancelada no hay etapa siguiente.
  */
 
 import { ETIQUETAS_ESTADO_COTIZACION, type EventoEstado } from "@/types/api";
 import { fechaHora } from "@/utils/fechas";
 
-export function LineaTiempoPropuesta({ eventos }: { eventos: EventoEstado[] }) {
+export function LineaTiempoPropuesta({ eventos, cancelada = false }: { eventos: EventoEstado[]; cancelada?: boolean }) {
   const siguiente = eventos.findIndex((e) => !e.alcanzado);
   return (
     <ol className="grid grid-cols-4 gap-1" aria-label="Estado de la propuesta">
       {eventos.map((evento, i) => {
-        const esSiguiente = i === siguiente;
+        const esSiguiente = !cancelada && i === siguiente;
         return (
           <li key={evento.estado} className="flex flex-col">
             <span
@@ -40,7 +41,7 @@ export function LineaTiempoPropuesta({ eventos }: { eventos: EventoEstado[] }) {
               )}
             </span>
             <span className="text-xs text-acero-500">
-              {evento.alcanzado ? fechaHora(evento.fecha) : esSiguiente ? "siguiente" : "pendiente"}
+              {evento.alcanzado ? fechaHora(evento.fecha) : esSiguiente ? "siguiente" : cancelada ? "" : "pendiente"}
             </span>
             {evento.responsable && <span className="text-xs text-acero-400">{evento.responsable}</span>}
           </li>

@@ -104,5 +104,6 @@ class ProyectoLeer(BaseModel):
         description="Cotización emitida desde el layout (RF-05), si ya se cotizó.",
     )
     numero_proforma: str | None = Field(default=None, description="Proforma de esa cotización")
+    cancelado: bool = Field(default=False, description="Si esa cotización se canceló.")
     created_at: datetime
     updated_at: datetime

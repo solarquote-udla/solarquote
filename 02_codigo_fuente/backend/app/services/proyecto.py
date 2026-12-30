@@ -26,7 +26,7 @@ class ClienteNoDisponible(ValueError):
 
 
 class ProyectoNoEliminable(ValueError):
-    """Su proforma ya se envió al cliente o ya tiene material despachado."""
+    """Su proforma ya se envió al cliente, ya tiene material despachado o está cancelada."""
 
 
 def obtener_proyecto(db: Session, proyecto_id: int) -> Proyecto | None:
@@ -90,6 +90,8 @@ class Avance:
     cotizacion: dict[int, tuple[int, str | None]] = field(default_factory=dict)
     # Proyectos con boceto del cliente (RF-04): se retoman en su confirmación
     boceto: set[int] = field(default_factory=set)
+    # Proyectos cuya última cotización se canceló
+    cancelado: set[int] = field(default_factory=set)
 
 
 def avance_de(db: Session, proyecto_ids: list[int]) -> Avance:
@@ -130,14 +132,16 @@ def avance_de(db: Session, proyecto_ids: list[int]) -> Avance:
             ultima_cotizacion(Cotizacion.id),
             ultima_cotizacion(Cotizacion.numero_proforma),
             existe(Boceto),
+            ultima_cotizacion(Cotizacion.cancelada_at),
         ).where(Proyecto.id.in_(proyecto_ids))
     ).all()
     return Avance(
-        terreno={pid for pid, t, _, _, _, _, _ in filas if t},
-        equipo={pid for pid, _, e, _, _, _, _ in filas if e},
-        layout={pid for pid, _, _, l, _, _, _ in filas if l},
-        cotizacion={pid: (cid, numero) for pid, _, _, _, cid, numero, _ in filas if cid is not None},
-        boceto={pid for pid, *_, b in filas if b},
+        terreno={pid for pid, t, *_ in filas if t},
+        equipo={pid for pid, _, e, *_ in filas if e},
+        layout={pid for pid, _, _, l, *_ in filas if l},
+        cotizacion={pid: (cid, numero) for pid, _, _, _, cid, numero, *_ in filas if cid is not None},
+        boceto={pid for pid, *_, b, _ in filas if b},
+        cancelado={pid for pid, *_, cancelada_at in filas if cancelada_at is not None},
     )
 
 
@@ -219,6 +223,10 @@ def eliminar_proyecto(db: Session, proyecto_id: int) -> bool:
     ).all()
     for cotizacion in cotizaciones:
         proforma = cotizacion.numero_proforma or cotizacion.id
+        if cotizacion.cancelada_at is not None:
+            raise ProyectoNoEliminable(
+                f"No se puede eliminar {proyecto.nombre}: la propuesta {proforma} está cancelada y queda en el historial."
+            )
         if cotizacion.estado != EstadoCotizacion.COTIZADA:
             raise ProyectoNoEliminable(
                 f"No se puede eliminar {proyecto.nombre}: la propuesta {proforma} ya está {cotizacion.estado.value}."

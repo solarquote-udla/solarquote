@@ -60,6 +60,13 @@ def descargar(token: str, db: Session = Depends(get_db)) -> Response:
             status.HTTP_404_NOT_FOUND,
         )
 
+    if cotizacion.cancelada_at is not None:
+        return _pagina(
+            "Proforma cancelada",
+            "Esta proforma ya no está vigente. Si todavía le interesa, pida a HEXtructure una nueva.",
+            status.HTTP_410_GONE,
+        )
+
     nombre = quote(documentos.nombre_archivo(cotizacion, "pdf"))
     return Response(
         content=documentos_pdf.generar_pdf(cotizacion),

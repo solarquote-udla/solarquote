@@ -7,6 +7,7 @@ Endpoints de cotización.
   GET  /api/cotizaciones/{id}     → detalle completo de una cotización (RF-10)
   PATCH /api/cotizaciones/{id}/materiales/{material_id}/precio
                                    → precio unitario de una línea, solo en esta cotización
+  POST /api/cotizaciones/{id}/cancelar → deja de avanzar, pero queda en el historial
   POST /api/cotizaciones/{id}/enviar-correo → proforma en PDF al correo del cliente
   POST /api/cotizaciones/{id}/enlace-whatsapp → enlace de descarga y mensaje para WhatsApp
 
@@ -19,6 +20,7 @@ es la misma información, solo que en Excel o PDF.
 """
 
 from datetime import date
+from typing import Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -52,6 +54,8 @@ from app.services import documentos, documentos_pdf, enlace_proforma, envio_prof
 from app.services.calc_service import CalcServiceError
 from app.services.correo import CorreoNoConfigurado, CorreoNoEnviado
 from app.services.cotizacion import (
+    CotizacionCancelada,
+    CotizacionNoCancelable,
     CotizacionNoEditable,
     CotizacionNoEncontrada,
     LineaLogisticaFaltante,
@@ -103,6 +107,7 @@ def _detalle(cotizacion: Cotizacion) -> CotizacionDetalleLeer:
         numero_proforma=cotizacion.numero_proforma,
         estado=cotizacion.estado,
         enviada_at=cotizacion.enviada_at,
+        cancelada_at=cotizacion.cancelada_at,
         cliente_id=cotizacion.cliente_id,
         cliente_nombre=cotizacion.cliente_nombre,
         cliente_email=cotizacion.cliente_email,
@@ -164,7 +169,7 @@ def crear(
 @router.get("", response_model=CotizacionesPaginaLeer, dependencies=[Depends(puede_ver_historial)])
 def listar(
     buscar: str | None = Query(default=None, description="Texto libre contra el cliente o el número de proforma"),
-    estado: EstadoCotizacion | None = Query(default=None),
+    estado: EstadoCotizacion | Literal["cancelada"] | None = Query(default=None),
     desde: date | None = Query(default=None, description="Emitidas desde esta fecha, inclusive"),
     hasta: date | None = Query(default=None, description="Emitidas hasta esta fecha, inclusive"),
     pagina: int = Query(default=1, ge=1),
@@ -368,6 +373,25 @@ def marcar_enviada(cotizacion_id: int, db: Session = Depends(get_db)) -> Cotizac
         cotizacion = servicio.marcar_enviada(db, cotizacion_id)
     except CotizacionNoEncontrada as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except CotizacionCancelada as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    return _detalle(cotizacion)
+
+
+@router.post("/{cotizacion_id}/cancelar", response_model=CotizacionDetalleLeer)
+def cancelar(
+    cotizacion_id: int, db: Session = Depends(get_db), usuario: Usuario = Depends(puede_cotizar)
+) -> CotizacionDetalleLeer:
+    """
+    Cancela la propuesta: ya no se envía, no se corrige y no se despacha,
+    pero queda en el historial. 404 si no existe, 409 si ya está instalada.
+    """
+    try:
+        cotizacion = servicio.cancelar_cotizacion(db, cotizacion_id, usuario)
+    except CotizacionNoEncontrada as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except CotizacionNoCancelable as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     return _detalle(cotizacion)
 
 
@@ -380,7 +404,7 @@ def enviar_correo(
     """
     Envía la proforma en PDF al correo del cliente y la marca como enviada.
     Sirve también para reenviarla desde el historial. 404 si no existe,
-    422 si no hay a qué correo enviarla, 503 si el correo no está
+    409 si está cancelada, 422 si no hay a qué correo enviarla, 503 si el correo no está
     configurado en el servidor, 502 si el servicio de correo falla.
     """
     datos = datos or EnvioCorreoProforma()
@@ -390,6 +414,8 @@ def enviar_correo(
         )
     except CotizacionNoEncontrada as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except CotizacionCancelada as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except envio_proforma.ClienteSinCorreo as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from error
     except CorreoNoConfigurado as error:
@@ -407,7 +433,7 @@ def enlace_whatsapp(cotizacion_id: int, request: Request, db: Session = Depends(
     Enlace privado de descarga del PDF, el mensaje para el cliente y el
     enlace de wa.me con ese mensaje. Marca la cotización como enviada.
     Sirve también para reenviarla desde el historial. 404 si no existe,
-    409 si la proforma ya venció.
+    409 si la proforma ya venció o está cancelada.
     """
     try:
         envio = enlace_proforma.preparar_envio_whatsapp(
@@ -415,6 +441,6 @@ def enlace_whatsapp(cotizacion_id: int, request: Request, db: Session = Depends(
         )
     except CotizacionNoEncontrada as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    except enlace_proforma.ProformaVencida as error:
+    except (CotizacionCancelada, enlace_proforma.ProformaVencida) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     return EnlaceWhatsappLeer(**{**envio, "cotizacion": _detalle(envio["cotizacion"])})

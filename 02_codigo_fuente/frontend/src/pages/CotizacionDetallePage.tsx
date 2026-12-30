@@ -15,7 +15,8 @@
  *
  * La proforma se descarga en PDF (la que se envía) o en Excel (para
  * editarla), y se envía por correo o WhatsApp desde el sistema (ver
- * EnvioProforma). Al primer envío ya no se puede corregir ni eliminar.
+ * EnvioProforma). Al primer envío ya no se puede corregir ni eliminar: solo cancelar, y
+ * la proforma queda en el historial.
  */
 
 import { useEffect, useState } from "react";
@@ -28,7 +29,7 @@ import { EstadoCotizacionBadge } from "@/components/EstadoCotizacionBadge";
 import { LineaTiempoPropuesta } from "@/components/LineaTiempoPropuesta";
 import { PlantaCotizacion } from "@/components/PlantaCotizacion";
 import { mensajeDeError } from "@/services/api";
-import { obtenerCotizacion, obtenerProformaExcel, obtenerProformaPdf } from "@/services/cotizaciones";
+import { cancelarCotizacion, obtenerCotizacion, obtenerProformaExcel, obtenerProformaPdf } from "@/services/cotizaciones";
 import { eliminarProyecto } from "@/services/proyectos";
 import { useAccionUnica } from "@/hooks/useAccionUnica";
 import { useAuth } from "@/hooks/useAuth";
@@ -36,7 +37,7 @@ import { obtenerValidacion } from "@/services/validacion";
 import { CondicionesCotizacion } from "@/components/CondicionesCotizacion";
 import { EstadoCotizacion, Permiso, type CotizacionDetalle, type EventoEstado } from "@/types/api";
 import { formatoCantidad, formatoMoneda } from "@/utils/dinero";
-import { fechaHora } from "@/utils/fechas";
+import { cerrarFrase, fechaHora } from "@/utils/fechas";
 import { guardarArchivo } from "@/utils/descargas";
 import { nombreArchivoProforma } from "@/utils/proforma";
 
@@ -66,14 +67,18 @@ export function CotizacionDetallePage() {
   const [editando, setEditando] = useState(false);
   const [confirmandoEliminar, setConfirmandoEliminar] = useState(false);
   const [eliminando, setEliminando] = useState(false);
+  const [confirmandoCancelar, setConfirmandoCancelar] = useState(false);
+  const [cancelandoProyecto, setCancelandoProyecto] = useState(false);
   const unaVez = useAccionUnica();
   const [avisoEdicion, setAvisoEdicion] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const enviada = Boolean(cotizacion?.enviada_at);
-  const puedeEditar =
+  const cancelada = Boolean(cotizacion?.cancelada_at);
+  const puedeCancelar =
     cotizacion !== null &&
-    !enviada &&
-    cotizacion.estado === EstadoCotizacion.COTIZADA &&
+    !cancelada &&
+    cotizacion.estado !== EstadoCotizacion.INSTALADA &&
     (tienePermiso(Permiso.GENERAR_LAYOUT) || tienePermiso(Permiso.CARGAR_BOCETO));
+  const puedeEditar = puedeCancelar && !enviada && cotizacion.estado === EstadoCotizacion.COTIZADA;
 
   async function eliminar(proyectoId: number) {
     setConfirmandoEliminar(false);
@@ -85,6 +90,19 @@ export function CotizacionDetallePage() {
     } catch (e) {
       setAvisoEdicion({ tipo: "error", texto: mensajeDeError(e, "No se pudo eliminar el proyecto") });
       setEliminando(false);
+    }
+  }
+
+  async function cancelarProyecto(id: number) {
+    setConfirmandoCancelar(false);
+    setAvisoEdicion(null);
+    setCancelandoProyecto(true);
+    try {
+      setCotizacion(await cancelarCotizacion(id));
+    } catch (e) {
+      setAvisoEdicion({ tipo: "error", texto: mensajeDeError(e, "No se pudo cancelar el proyecto") });
+    } finally {
+      setCancelandoProyecto(false);
     }
   }
 
@@ -183,12 +201,15 @@ export function CotizacionDetallePage() {
               <h1 className="text-lg font-semibold text-acero-900">{cotizacion.cliente_nombre}</h1>
             </div>
             <div className="text-right">
-              <EstadoCotizacionBadge estado={cotizacion.estado} />
+              <EstadoCotizacionBadge estado={cotizacion.estado} cancelada={cancelada} />
               {cotizacion.numero_proforma && (
                 <p className="mt-1 text-xs text-acero-500">Proforma {cotizacion.numero_proforma}</p>
               )}
               {cotizacion.enviada_at && (
                 <p className="mt-1 text-xs text-acero-500">Enviada el {fechaHora(cotizacion.enviada_at)}: ya no se puede corregir.</p>
+              )}
+              {cotizacion.cancelada_at && (
+                <p className="mt-1 text-xs text-acero-500">{cerrarFrase(`Cancelada el ${fechaHora(cotizacion.cancelada_at)}`)}</p>
               )}
               <div className="mt-3 flex justify-end gap-2">
                 <button type="button" onClick={() => void verProforma()} disabled={descargando !== null} className={BOTON_DESCARGA}>
@@ -211,26 +232,40 @@ export function CotizacionDetallePage() {
                   {descargando === "xlsx" ? "Descargando…" : "Descargar Excel"}
                 </button>
               </div>
-              <div className="mt-2">
-                <EnvioProforma
-                  cotizacion={cotizacion}
-                  deshabilitado={editando}
-                  onEnviada={(actualizada, aviso) => {
-                    setCotizacion(actualizada);
-                    setAvisoEdicion({ tipo: "ok", texto: aviso });
-                  }}
-                />
-              </div>
-              {puedeEditar && cotizacion.proyecto_id !== null && (
-                <button
-                  type="button"
-                  onClick={() => setConfirmandoEliminar(true)}
-                  disabled={editando || eliminando}
-                  className="mt-3 text-sm font-medium text-red-600 hover:underline disabled:opacity-50"
-                >
-                  {eliminando ? "Eliminando…" : "Eliminar proyecto"}
-                </button>
+              {!cancelada && (
+                <div className="mt-2">
+                  <EnvioProforma
+                    cotizacion={cotizacion}
+                    deshabilitado={editando || cancelandoProyecto || eliminando}
+                    onEnviada={(actualizada, aviso) => {
+                      setCotizacion(actualizada);
+                      setAvisoEdicion({ tipo: "ok", texto: aviso });
+                    }}
+                  />
+                </div>
               )}
+              <div className="mt-3 flex justify-end gap-4">
+                {puedeCancelar && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmandoCancelar(true)}
+                    disabled={editando || eliminando || cancelandoProyecto}
+                    className="text-sm font-medium text-acero-600 hover:underline disabled:opacity-50"
+                  >
+                    {cancelandoProyecto ? "Cancelando…" : "Cancelar proyecto"}
+                  </button>
+                )}
+                {puedeEditar && cotizacion.proyecto_id !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmandoEliminar(true)}
+                    disabled={editando || eliminando || cancelandoProyecto}
+                    className="text-sm font-medium text-red-600 hover:underline disabled:opacity-50"
+                  >
+                    {eliminando ? "Eliminando…" : "Eliminar proyecto"}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -257,7 +292,7 @@ export function CotizacionDetallePage() {
               {/* Sin el enlace al despacho y la recepción: aquí se consulta la proforma (revisión del 16 de diciembre) */}
               <h2 className="text-sm font-semibold text-acero-900">Estado de la propuesta</h2>
               <div className="mt-4">
-                <LineaTiempoPropuesta eventos={lineaTiempo} />
+                <LineaTiempoPropuesta eventos={lineaTiempo} cancelada={cancelada} />
               </div>
             </section>
           )}
@@ -408,11 +443,23 @@ export function CotizacionDetallePage() {
         </>
       ) : null}
 
+      {confirmandoCancelar && cotizacion && (
+        <DialogoConfirmar
+          titulo={`¿Cancelar ${cotizacion.proyecto_nombre ?? "esta cotización"}?`}
+          mensaje="La proforma queda en el historial como cancelada, pero ya no se podrá enviar, corregir ni despachar. No se puede deshacer."
+          confirmar="Cancelar proyecto"
+          volver="Volver"
+          onConfirmar={() => void unaVez("cancelar", () => cancelarProyecto(cotizacion.id))}
+          onCancelar={() => setConfirmandoCancelar(false)}
+        />
+      )}
+
       {confirmandoEliminar && cotizacion && cotizacion.proyecto_id !== null && (
         <DialogoConfirmar
           titulo={`¿Eliminar ${cotizacion.proyecto_nombre ?? "el proyecto"}?`}
-          mensaje={`Se borra el proyecto con su diseño y la proforma ${cotizacion.numero_proforma ?? ""}. Si ya se la entregaste al cliente por otro medio, no lo elimines. No se puede deshacer.`}
+          mensaje={`Se borra el proyecto con su diseño y la proforma ${cotizacion.numero_proforma ?? ""}. Si ya se la entregaste al cliente por otro medio, vuelve y usa Cancelar proyecto. No se puede deshacer.`}
           confirmar="Eliminar proyecto"
+          volver="Volver"
           onConfirmar={() => void unaVez("eliminar", () => eliminar(cotizacion.proyecto_id as number))}
           onCancelar={() => setConfirmandoEliminar(false)}
         />

@@ -22,7 +22,7 @@ import { useAccionUnica } from "@/hooks/useAccionUnica";
 import { useAuth } from "@/hooks/useAuth";
 import { useAvisos } from "@/hooks/useAvisos";
 import { mensajeDeError } from "@/services/api";
-import { listarCotizaciones } from "@/services/cotizaciones";
+import { listarCotizaciones, type FiltroEstado } from "@/services/cotizaciones";
 import { eliminarProyecto, listarProyectos } from "@/services/proyectos";
 import {
   ETIQUETAS_ESTADO_COTIZACION,
@@ -237,7 +237,8 @@ function ProyectosEnCurso() {
 
 const POR_PAGINA = 20;
 
-function estadoDesdeUrl(valor: string | null): EstadoCotizacion | "" {
+function estadoDesdeUrl(valor: string | null): FiltroEstado {
+  if (valor === "cancelada") return valor;
   return valor && (Object.values(EstadoCotizacion) as string[]).includes(valor) ? (valor as EstadoCotizacion) : "";
 }
 
@@ -254,7 +255,7 @@ function CotizacionesHistorial() {
   // volver del detalle con el botón atrás, ni al recargar la página.
   const [buscar, setBuscar] = useState(() => parametros.get("buscar") ?? "");
   const [buscarDebounced, setBuscarDebounced] = useState(buscar);
-  const [estado, setEstado] = useState<EstadoCotizacion | "">(() => estadoDesdeUrl(parametros.get("estado")));
+  const [estado, setEstado] = useState<FiltroEstado>(() => estadoDesdeUrl(parametros.get("estado")));
   // Sin ningún filtro en la URL, la última semana (revisión del 16 de diciembre).
   // "Ver todas" deja ?todas=1 para que al volver o recargar no se imponga otra vez.
   const [todas, setTodas] = useState(() => parametros.get("todas") === "1");
@@ -313,7 +314,7 @@ function CotizacionesHistorial() {
     setPagina(1);
     setBuscar(valor);
   }
-  function cambiarEstado(valor: EstadoCotizacion | "") {
+  function cambiarEstado(valor: FiltroEstado) {
     setPagina(1);
     setEstado(valor);
   }
@@ -363,7 +364,7 @@ function CotizacionesHistorial() {
           <select
             className="rounded-lg border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500"
             value={estado}
-            onChange={(e) => cambiarEstado(e.target.value as EstadoCotizacion | "")}
+            onChange={(e) => cambiarEstado(e.target.value as FiltroEstado)}
           >
             <option value="">Todos</option>
             {Object.values(EstadoCotizacion).map((e) => (
@@ -371,6 +372,7 @@ function CotizacionesHistorial() {
                 {ETIQUETAS_ESTADO_COTIZACION[e]}
               </option>
             ))}
+            <option value="cancelada">Cancelada</option>
           </select>
         </label>
         <label className="text-sm">
@@ -444,7 +446,7 @@ function CotizacionesHistorial() {
                   </td>
                   <td className="px-4 py-3 text-acero-600">{c.proyecto_nombre ?? "—"}</td>
                   <td className="px-4 py-3">
-                    <EstadoCotizacionBadge estado={c.estado} />
+                    <EstadoCotizacionBadge estado={c.estado} cancelada={Boolean(c.cancelada_at)} />
                   </td>
                   <td className="px-4 py-3 text-right font-medium text-acero-800">
                     {formatoMoneda(c.total)}

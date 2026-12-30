@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.cotizacion import Cotizacion
 from app.services import correo, documentos, documentos_pdf
-from app.services.cotizacion import CotizacionNoEncontrada, marcar_enviada, obtener_cotizacion
+from app.services.cotizacion import CotizacionNoEncontrada, marcar_enviada, obtener_cotizacion, verificar_no_cancelada
 
 
 class ClienteSinCorreo(ValueError):
@@ -51,12 +51,13 @@ def enviar_por_correo(
     """
     Envía la proforma en PDF al correo del cliente, o a `destinatario` si
     se manda otro. `mensaje` reemplaza el texto del correo. Lanza
-    `CotizacionNoEncontrada`, `ClienteSinCorreo` o los errores de
-    `services.correo` (no configurado, no enviado).
+    `CotizacionNoEncontrada`, `CotizacionCancelada`, `ClienteSinCorreo` o los
+    errores de `services.correo` (no configurado, no enviado).
     """
     cotizacion = obtener_cotizacion(db, cotizacion_id)
     if cotizacion is None:
         raise CotizacionNoEncontrada(f"No existe la cotización {cotizacion_id}")
+    verificar_no_cancelada(cotizacion)
     para = destinatario or cotizacion.cliente_email
     if not para:
         raise ClienteSinCorreo("El cliente no tiene correo registrado: agrégalo en Clientes o escribe uno para este envío.")

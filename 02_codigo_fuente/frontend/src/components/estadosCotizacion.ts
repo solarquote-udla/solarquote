@@ -13,6 +13,9 @@ export const ESTILO_ETIQUETA_ESTADO: Record<EstadoCotizacion, string> = {
   [EstadoCotizacion.INSTALADA]: "bg-green-100 text-green-800",
 };
 
+/** Etiqueta de una cotización o un proyecto cancelado, sin importar la etapa */
+export const ESTILO_ETIQUETA_CANCELADO = "bg-red-50 text-red-700";
+
 /**
  * Relleno del mismo color en una barra. Es el tono del texto de la
  * etiqueta, que contrasta con el fondo en los dos temas. Recibida usa
