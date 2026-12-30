@@ -40,7 +40,7 @@ class CuentaBloqueada(Exception):
         self.minutos = minutos
         super().__init__(
             f"Demasiados intentos fallidos. Intenta de nuevo en {minutos} "
-            f"minuto{'s' if minutos != 1 else ''} o pide al administrador que restablezca tu contraseña."
+            f"minuto{'s' if minutos != 1 else ''} o crea una contraseña nueva en «¿Olvidaste tu contraseña?»."
         )
 
 

@@ -103,6 +103,8 @@ Renombra el servicio a `solarquote-backend` en **Settings → General**.
 | `IA_SERVICE_URL` | Se llena en el paso 2B.3 |
 | `IA_SERVICE_SECRET` | Se llena en el paso 2B.3 (DS-05) |
 | `HEXTRUCTURE_RAZON_SOCIAL`, `HEXTRUCTURE_TELEFONO`, `HEXTRUCTURE_CORREO`, `HEXTRUCTURE_DIRECCION`, `HEXTRUCTURE_REPRESENTANTE`, `HEXTRUCTURE_CARGO_REPRESENTANTE` | Datos de la empresa para la proforma (RF-07) — ver `.env.example` para la lista completa |
+| `CORREO_BREVO_API_KEY`, `CORREO_REMITENTE` | Envío de la proforma y del enlace de «¿Olvidaste tu contraseña?», con Brevo; ver `.env.example` |
+| `FRONTEND_URL_PUBLICA` | Opcional: la dirección del frontend para ese enlace. Sin ella se usa la primera de `CORS_ORIGINS` |
 | `HEXTRUCTURE_RUC`, `HEXTRUCTURE_BANCO_*` | **Pendientes a propósito** (ver RF-07): el documento los omite mientras no estén listos para publicarse |
 
 Para la `SECRET_KEY` de producción:

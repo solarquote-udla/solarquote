@@ -14,6 +14,7 @@ el resto del sistema funciona igual, como pasa con la carga de bocetos sin
 
 import base64
 import logging
+import re
 from dataclasses import dataclass
 from html import escape
 
@@ -23,6 +24,8 @@ from app.core.config import settings
 
 URL_BREVO = "https://api.brevo.com/v3/smtp/email"
 TIMEOUT_SEGUNDOS = 20.0
+URL_EN_TEXTO = r"https?://[^\s<]*[^\s<.,;:)]"
+ENLACE_HTML = r'<a href="\g<0>">\g<0></a>'
 # Lo que ve el usuario cuando Brevo falla. El detalle de Brevo va al log:
 # puede traer datos de la cuenta y no le sirve a quien envía.
 MENSAJE_NO_ENVIADO = "No se pudo enviar el correo. Inténtalo de nuevo en unos minutos."
@@ -49,9 +52,9 @@ def correo_configurado() -> bool:
 
 
 def _html(texto: str) -> str:
-    """El mismo texto en HTML: cada párrafo en su <p>, sin estilos."""
-    parrafos = [p.strip() for p in texto.split("\n\n") if p.strip()]
-    return "".join(f"<p>{escape(p).replace(chr(10), '<br>')}</p>" for p in parrafos)
+    """El mismo texto en HTML: cada párrafo en su <p>, sin estilos y con los enlaces activos."""
+    parrafos = [escape(p.strip()).replace("\n", "<br>") for p in texto.split("\n\n") if p.strip()]
+    return "".join(f"<p>{re.sub(URL_EN_TEXTO, ENLACE_HTML, p)}</p>" for p in parrafos)
 
 
 def enviar_correo(
@@ -60,7 +63,7 @@ def enviar_correo(
     nombre_destinatario: str,
     asunto: str,
     texto: str,
-    adjuntos: list[Adjunto],
+    adjuntos: list[Adjunto] | None = None,
 ) -> str:
     """Envía el correo y devuelve el id que le dio Brevo."""
     if not correo_configurado():
@@ -74,11 +77,12 @@ def enviar_correo(
         "subject": asunto,
         "textContent": texto,
         "htmlContent": _html(texto),
-        "attachment": [
+    }
+    if adjuntos:
+        cuerpo["attachment"] = [
             {"name": adjunto.nombre, "content": base64.b64encode(adjunto.contenido).decode("ascii")}
             for adjunto in adjuntos
-        ],
-    }
+        ]
     responder_a = settings.CORREO_RESPONDER_A or settings.HEXTRUCTURE_CORREO
     if responder_a:
         cuerpo["replyTo"] = {"email": responder_a}
