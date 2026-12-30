@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.boceto import Boceto
 from app.models.cliente import Cliente
-from app.models.cotizacion import Cotizacion
+from app.models.cotizacion import Cotizacion, EstadoCotizacion
 from app.models.proyecto import EstadoProyecto, Proyecto
 from app.models.equipo import ConfiguracionEquipo
 from app.models.layout import Layout
@@ -23,6 +23,10 @@ from app.schemas.proyecto import ProyectoActualizar, ProyectoCrear
 
 class ClienteNoDisponible(ValueError):
     """El cliente indicado no existe o fue dado de baja."""
+
+
+class ProyectoNoEliminable(ValueError):
+    """Su proforma ya se envió al cliente o ya tiene material despachado."""
 
 
 def obtener_proyecto(db: Session, proyecto_id: int) -> Proyecto | None:
@@ -189,3 +193,44 @@ def actualizar_proyecto(db: Session, proyecto: Proyecto, datos: ProyectoActualiz
 
     db.commit()
     return obtener_proyecto(db, proyecto.id)
+
+
+def eliminar_proyecto(db: Session, proyecto_id: int) -> bool:
+    """
+    Borra el proyecto con su terreno, equipo, layout, boceto y cotización.
+    Devuelve False si no existe.
+
+    Solo si la proforma no se ha enviado al cliente ni se ha despachado
+    material. El proyecto y sus cotizaciones se bloquean antes de revisar:
+    si otra persona la está enviando o despachando, se espera a que termine.
+
+    Lo que cuelga del proyecto se borra en cascada en la base; las
+    cotizaciones no, por eso se borran aquí con sus materiales y pagos.
+    """
+    proyecto = db.scalar(select(Proyecto).where(Proyecto.id == proyecto_id).with_for_update())
+    if proyecto is None:
+        return False
+
+    cotizaciones = db.scalars(
+        select(Cotizacion)
+        .where(Cotizacion.proyecto_id == proyecto_id)
+        .with_for_update(of=Cotizacion)
+        .execution_options(populate_existing=True)
+    ).all()
+    for cotizacion in cotizaciones:
+        proforma = cotizacion.numero_proforma or cotizacion.id
+        if cotizacion.estado != EstadoCotizacion.COTIZADA:
+            raise ProyectoNoEliminable(
+                f"No se puede eliminar {proyecto.nombre}: la propuesta {proforma} ya está {cotizacion.estado.value}."
+            )
+        if cotizacion.enviada_at is not None:
+            raise ProyectoNoEliminable(
+                f"No se puede eliminar {proyecto.nombre}: la proforma {proforma} ya se envió al cliente."
+            )
+
+    for cotizacion in cotizaciones:
+        db.delete(cotizacion)
+    db.flush()
+    db.delete(proyecto)
+    db.commit()
+    return True

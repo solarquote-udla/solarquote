@@ -5,7 +5,7 @@
  *     con filtros, paginación y detalle (RF-10). Sin elegir fechas, muestra
  *     la última semana.
  *   - "Proyectos en curso" (/consultas/proyectos): proyectos sin cotizar,
- *     para retomarlos en el paso en que quedaron.
+ *     para retomarlos en el paso en que quedaron o eliminarlos.
  *
  * /historial, la ruta de antes, lleva a la que corresponde con los mismos
  * filtros: así siguen sirviendo los enlaces de las demás pantallas.
@@ -15,12 +15,15 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 
 import { RUTA_PROYECTO_NUEVO, rutaPaso } from "@/components/asistente";
+import { DialogoConfirmar } from "@/components/DialogoConfirmar";
 import { EstadoCotizacionBadge } from "@/components/EstadoCotizacionBadge";
 import { EstadoProyectoBadge } from "@/components/EstadoProyectoBadge";
+import { useAccionUnica } from "@/hooks/useAccionUnica";
 import { useAuth } from "@/hooks/useAuth";
+import { useAvisos } from "@/hooks/useAvisos";
 import { mensajeDeError } from "@/services/api";
 import { listarCotizaciones } from "@/services/cotizaciones";
-import { listarProyectos } from "@/services/proyectos";
+import { eliminarProyecto, listarProyectos } from "@/services/proyectos";
 import {
   ETIQUETAS_ESTADO_COTIZACION,
   EstadoCotizacion,
@@ -75,6 +78,10 @@ function ProyectosEnCurso() {
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [buscar, setBuscar] = useState("");
+  const [porEliminar, setPorEliminar] = useState<Proyecto | null>(null);
+  const [eliminando, setEliminando] = useState<number | null>(null);
+  const avisos = useAvisos();
+  const unaVez = useAccionUnica();
 
   useEffect(() => {
     let cancelado = false;
@@ -92,6 +99,20 @@ function ProyectosEnCurso() {
       cancelado = true;
     };
   }, []);
+
+  async function eliminar(p: Proyecto) {
+    setPorEliminar(null);
+    setEliminando(p.id);
+    try {
+      await eliminarProyecto(p.id);
+      setProyectos((lista) => lista.filter((otro) => otro.id !== p.id));
+      avisos.exito(`Se eliminó el proyecto ${p.nombre}.`);
+    } catch (e) {
+      avisos.error(mensajeDeError(e, "No se pudo eliminar el proyecto"));
+    } finally {
+      setEliminando(null);
+    }
+  }
 
   const texto = buscar.trim().toLowerCase();
   const sinCotizar = proyectos.filter((p) => p.estado !== EstadoProyecto.COTIZADO);
@@ -181,6 +202,17 @@ function ProyectosEnCurso() {
                           </Link>
                         )
                       )}
+                      {(puedeEditar || puedeBoceto) && (
+                        <button
+                          type="button"
+                          onClick={() => setPorEliminar(p)}
+                          disabled={eliminando === p.id}
+                          aria-label={`Eliminar el proyecto ${p.nombre}`}
+                          className="ml-4 text-sm font-medium text-red-600 hover:underline disabled:opacity-50"
+                        >
+                          {eliminando === p.id ? "Eliminando…" : "Eliminar"}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
@@ -189,6 +221,16 @@ function ProyectosEnCurso() {
           </table>
         )}
       </div>
+
+      {porEliminar && (
+        <DialogoConfirmar
+          titulo={`¿Eliminar ${porEliminar.nombre}?`}
+          mensaje="Se borra el proyecto con su terreno, su layout y su boceto. No se puede deshacer."
+          confirmar="Eliminar proyecto"
+          onConfirmar={() => void unaVez(`eliminar-${porEliminar.id}`, () => eliminar(porEliminar))}
+          onCancelar={() => setPorEliminar(null)}
+        />
+      )}
     </div>
   );
 }

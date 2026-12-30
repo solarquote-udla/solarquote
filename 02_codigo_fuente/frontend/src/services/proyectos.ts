@@ -27,3 +27,8 @@ export async function actualizarProyecto(
   const { data } = await api.patch<Proyecto>(`/api/proyectos/${proyectoId}`, datos);
   return data;
 }
+
+/** Borra el proyecto con su diseño y su cotización. 409 si la proforma ya se envió o se despachó. */
+export async function eliminarProyecto(proyectoId: number): Promise<void> {
+  await api.delete(`/api/proyectos/${proyectoId}`);
+}
