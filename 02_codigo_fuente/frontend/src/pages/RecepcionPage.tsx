@@ -340,7 +340,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                 type="button"
                 onClick={() => void unaVez("reporte", descargarReporte)}
                 disabled={descargando}
-                className="min-h-12 w-full rounded-md bg-solar-500 px-4 py-2 text-sm font-semibold text-acero-50 hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
+                className="control-tactil w-full rounded-md bg-solar-500 px-4 py-2 text-sm font-semibold texto-sobre-solar hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 {descargando ? "Descargando…" : "Descargar reporte (PDF)"}
               </button>
@@ -450,7 +450,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
                             className={[
                               "min-h-12 rounded-md border px-3 py-1.5 text-sm font-medium transition sm:min-h-0 sm:text-xs",
                               fila.estado === estado
-                                ? "border-solar-500 bg-solar-500 text-acero-50"
+                                ? "border-solar-500 bg-solar-500 texto-sobre-solar"
                                 : "border-acero-300 text-acero-700 hover:bg-acero-100",
                             ].join(" ")}
                           >
@@ -577,7 +577,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
               onClick={() => void unaVez("recibir", confirmar)}
               disabled={impedimento !== null || enviando}
               title={impedimento ?? undefined}
-              className="min-h-12 flex-1 rounded-md bg-solar-500 px-5 py-2.5 text-sm font-semibold text-acero-50 transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:flex-none"
+              className="control-tactil flex-1 rounded-md bg-solar-500 px-5 py-2.5 text-sm font-semibold texto-sobre-solar transition hover:bg-solar-600 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
             >
               {enviando ? "Registrando…" : "Generar reporte de recepción"}
             </button>

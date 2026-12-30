@@ -26,7 +26,7 @@ from app.schemas.cotizacion import (
     CalcularCotizacionSalida,
     ItemCalculado,
 )
-from app.services.calculo_materiales import calcular_materiales
+from app.services.calculo_materiales import ajuste_escalonado, calcular_materiales
 
 CENTAVOS = Decimal("0.01")
 
@@ -60,6 +60,15 @@ def armar_cotizacion(entrada: CalcularCotizacionEntrada) -> CalcularCotizacionSa
         for codigo, cantidad in cantidades.items():
             cantidades_totales[codigo] = cantidades_totales.get(codigo, 0) + cantidad
 
+    ajustes: dict[str, int] = {}
+    for escalonado in entrada.escalonados:
+        for codigo, cantidad in ajuste_escalonado(escalonado.lineas, escalonado.columnas, escalonado.partes).items():
+            if codigo in entrada.precios and cantidad:
+                ajustes[codigo] = ajustes.get(codigo, 0) + cantidad
+    for codigo, cantidad in ajustes.items():
+        # Nunca por debajo de cero, aunque un plano raro lo pidiera
+        cantidades_totales[codigo] = max(cantidades_totales.get(codigo, 0) + cantidad, 0)
+
     for codigo, cantidad in entrada.cargos_fijos.items():
         if codigo in entrada.precios:
             cantidades_totales[codigo] = cantidades_totales.get(codigo, 0) + cantidad
@@ -75,6 +84,7 @@ def armar_cotizacion(entrada: CalcularCotizacionEntrada) -> CalcularCotizacionSa
     return CalcularCotizacionSalida(
         items=items_calculados,
         cantidades_totales=cantidades_totales,
+        ajuste_escalonados=ajustes,
         subtotal=_redondear(subtotal),
         iva_porcentaje=entrada.iva_porcentaje,
         iva_monto=_redondear(iva_monto),

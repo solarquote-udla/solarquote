@@ -30,7 +30,7 @@ import {
 } from "@/services/validacion";
 import { EstadoCotizacion, type Validacion } from "@/types/api";
 import { formatoCantidad } from "@/utils/dinero";
-import { fechaHora } from "@/utils/fechas";
+import { cerrarFrase, fechaHora } from "@/utils/fechas";
 
 const CAMPO =
   "w-full rounded-md border border-acero-300 bg-acero-50 px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 focus:border-solar-500 focus:outline-none focus:ring-1 focus:ring-solar-500 disabled:opacity-60";
@@ -69,7 +69,8 @@ export function DespachoPage() {
       <p className="mt-1 text-sm text-acero-500">Valida el lote antes de enviarlo al cliente.</p>
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
-        <aside>
+        {/* min-w-0: sin esto, la tabla de materiales estira la grilla y en el celular la página se sale por el costado */}
+        <aside className="min-w-0">
           <ListaCotizacionesValidacion
             titulo="COTIZACIÓN A DESPACHAR"
             cargar={listarPorDespachar}
@@ -79,7 +80,7 @@ export function DespachoPage() {
             conFechas
           />
         </aside>
-        <section className="divide-y divide-acero-200 rounded-md border border-acero-200 bg-superficie">
+        <section className="min-w-0 divide-y divide-acero-200 rounded-md border border-acero-200 bg-superficie">
           {cotizacionId === null ? (
             <div className={`${TARJETA} text-sm text-acero-500`}>Selecciona una cotización para validar su lote.</div>
           ) : (
@@ -295,8 +296,9 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
       {!porDespachar ? (
         <div className={TARJETA}>
           <p className="text-sm text-acero-700">
-            Este lote ya se despachó
-            {validacion.despacho ? ` el ${fechaHora(validacion.despacho.created_at)}` : ""}.
+            {cerrarFrase(
+              `Este lote ya se despachó${validacion.despacho ? ` el ${fechaHora(validacion.despacho.created_at)}` : ""}`,
+            )}
           </p>
           <Link
             to={`/validacion/seguimiento/${validacion.cotizacion_id}`}

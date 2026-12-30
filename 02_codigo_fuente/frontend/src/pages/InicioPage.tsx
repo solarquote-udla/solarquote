@@ -86,7 +86,8 @@ function ProyectosRecientes() {
       ) : proyectos.length === 0 ? (
         <p className="mt-2 text-sm text-acero-500">Todavía no hay proyectos. Empieza con Nuevo proyecto.</p>
       ) : (
-        <div className="mt-2 overflow-x-auto rounded-md border border-acero-200 bg-superficie">
+        <div className="relative mt-2 overflow-x-auto rounded-md border border-acero-200 bg-superficie">
+          {/* relative: el "Acción" oculto es absoluto y sin esto se sale del scroll de la tabla y corre la página a la derecha en el celular */}
           <table className="w-full text-left text-sm">
             <thead className="border-b border-acero-200 text-xs text-acero-500">
               <tr>

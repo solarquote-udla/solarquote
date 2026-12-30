@@ -185,5 +185,6 @@ def cotizar_boceto(
         usuario,
         potencia_kwp=leido.potencia_kwp,
         total_paneles=leido.total_paneles,
+        escalonados=boceto.escalonados,
     )
     return cotizacion

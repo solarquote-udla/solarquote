@@ -54,7 +54,7 @@ def secreto(monkeypatch):
 @pytest.fixture
 def ia(monkeypatch, calc):  # noqa: F811 (calc simula calc-service; ia se monta encima)
     """ia-service simulado. `ia["respuesta"]` cambia lo que devuelve."""
-    estado: dict = {"respuesta": httpx.Response(200, json=LECTURA), "llamadas": []}
+    estado: dict = {"respuesta": httpx.Response(200, json=LECTURA), "llamadas": [], "calc": calc}
     siguiente = httpx.post
 
     def post_falso(url, **kwargs):
@@ -548,3 +548,68 @@ def test_dos_cargas_simultaneas_se_ordenan_y_gana_la_ultima(_engine, monkeypatch
             limpiar.execute(delete(Usuario).where(Usuario.id == ids["usuario"]))
             limpiar.execute(delete(Perfil).where(Perfil.id == ids["perfil"]))
             limpiar.commit()
+
+
+# Bloques escalonados como una sola estructura (sesión con Santi del 24 de diciembre)
+
+ESCALONADO = {"lineas": [4] * 8 + [2] * 3, "columnas": [10, 10, 7, 7], "partes": [[2, 10], [2, 7]]}
+LECTURA_ESCALONADA = {
+    **LECTURA,
+    "formato": "dxf",
+    "metodo": "dxf",
+    "bloques": [
+        {"etiqueta": "A", "paneles_largo": 2, "paneles_ancho": 10, "repeticiones": 1, "orientacion": "vertical"},
+        {"etiqueta": "B", "paneles_largo": 2, "paneles_ancho": 7, "repeticiones": 1, "orientacion": "vertical"},
+    ],
+    "escalonados": [ESCALONADO],
+}
+
+
+def test_los_escalonados_se_guardan_y_van_a_calc_service_al_cotizar(api, db, h, pid, ia):
+    _sembrar_precios(db)
+    ia["respuesta"] = httpx.Response(200, json=LECTURA_ESCALONADA)
+    r = subir(api, h, pid, b"0\\nSECTION", "Planta.dxf")
+    assert r.status_code == 201, r.text
+    assert r.json()["bloques_escalonados"] == 1
+
+    assert cotizar(api, h, pid, acepta_fuera_de_proporcion=True).status_code == 201
+    assert ia["calc"]["json"]["escalonados"] == [ESCALONADO]
+
+
+def test_corregir_otro_bloque_o_renombrar_conserva_los_escalonados(api, h, pid, ia):
+    """Revisión de Esteban del #231: corregir cualquier bloque no debe perder el ajuste."""
+    ia["respuesta"] = httpx.Response(200, json=LECTURA_ESCALONADA)
+    subir(api, h, pid, b"0\nSECTION", "Planta.dxf")
+
+    renombrado = editar(api, h, pid, tipo(2, 10, 1, etiqueta="Norte"), tipo(2, 7, 1, etiqueta="Sur"))
+    assert renombrado.json()["bloques_escalonados"] == 1
+    # Agregar otro tipo o más bloques del mismo tamaño deja las partes en su lugar
+    otro = editar(api, h, pid, tipo(2, 10, 2), tipo(2, 7, 1), tipo(4, 12, 5))
+    assert otro.json()["bloques_escalonados"] == 1
+
+
+def test_quitar_o_cambiar_una_parte_del_escalonado_lo_cotiza_por_rectangulos(api, h, pid, ia):
+    ia["respuesta"] = httpx.Response(200, json=LECTURA_ESCALONADA)
+    subir(api, h, pid, b"0\nSECTION", "Planta.dxf")
+    cambiado = editar(api, h, pid, tipo(2, 10, 1), tipo(2, 8, 1))
+    assert cambiado.json()["bloques_escalonados"] == 0
+
+
+def test_dos_escalonados_no_comparten_la_misma_parte():
+    from collections import Counter
+
+    from app.services.boceto import escalonados_vigentes
+
+    uno = {"lineas": [2], "columnas": [1], "partes": [[2, 10], [2, 7]]}
+    dos = {"lineas": [2], "columnas": [1], "partes": [[2, 10], [2, 5]]}
+    # Hay un solo 2 × 10: solo el primero sigue
+    assert escalonados_vigentes([uno, dos], Counter({(2, 10): 1, (2, 7): 1, (2, 5): 1})) == [uno]
+    assert escalonados_vigentes([uno, dos], Counter({(2, 10): 2, (2, 7): 1, (2, 5): 1})) == [uno, dos]
+
+
+def test_sin_escalonados_no_se_manda_el_campo(api, db, h, pid, ia):
+    _sembrar_precios(db)
+    ia["respuesta"] = httpx.Response(200, json={**LECTURA, "bloques": [tipo(4, 12, 30, confianza=0.9)]})
+    subir(api, h, pid)
+    assert cotizar(api, h, pid).status_code == 201
+    assert "escalonados" not in ia["calc"]["json"]
