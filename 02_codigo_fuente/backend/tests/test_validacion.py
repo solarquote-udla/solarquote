@@ -122,7 +122,12 @@ def _despachar(api, h, db, cotizacion, cambios=None, justificacion=None):
 
 
 def _checklist_ok(cotizacion) -> list[dict]:
-    return [{"material_id": m.material_id, "estado": "ok"} for m in cotizacion.materiales if m.material.codigo != "LOG"]
+    """Llegó todo lo cotizado."""
+    return [
+        {"material_id": m.material_id, "cantidad_recibida": m.cantidad}
+        for m in cotizacion.materiales
+        if m.material.codigo != "LOG"
+    ]
 
 
 # RF-14: despacho
@@ -508,34 +513,77 @@ def test_recepcion_antes_del_despacho(api, db, h):
     assert r.status_code == 409 and "cotizada" in r.json()["detail"]
 
 
-def test_checklist_con_ok_diferencia_y_pendiente(api, db, h):
+def _recibir(api, h, c, cantidades: dict[str, int | None], numero=1, observaciones=None):
+    """Registra lo que llegó de cada material, con su observación si la hay."""
+    ids = {m.material.codigo: m.material_id for m in c.materiales}
+    notas = observaciones or {}
+    items = [
+        {"material_id": ids[codigo], "cantidad_recibida": cantidad, "observacion": notas.get(codigo)}
+        for codigo, cantidad in cantidades.items()
+    ]
+    return _recepcion(api, h, c.id, {"numero": numero, "recibido_por": "Ing. Pérez", "items": items})
+
+
+def test_el_sistema_pone_ok_solo_si_llego_todo_lo_cotizado(api, db, h):
+    """Santiago (30/12): que Producción no pueda poner OK si en el despacho no se envió completo."""
     c = _cotizacion(db)
     _despachar(api, h, db, c, {"VAR1650": 350}, "Dos varillas con fallas")
-    ids = _ids(db, c)
-    datos = {
-        "recibido_por": "Ing. Pérez",
-        "observaciones": "Se acuerda reposición en el próximo despacho.",
-        "items": [
-            {"material_id": ids["VAR1650"], "estado": "diferencia", "cantidad_recibida": 342, "observacion": "8 varillas dobladas en el transporte"},
-            {"material_id": ids["VAR1350"], "estado": "ok"},
-            {"material_id": ids["CLAMP_F"], "estado": "pendiente"},
-        ],
+    r = _recibir(
+        api, h, c, {"VAR1650": 350, "VAR1350": 374, "CLAMP_F": 100}, observaciones={"CLAMP_F": "Una caja no llegó"}
+    )
+    assert r.status_code == 201, r.text
+    cuerpo = r.json()
+    [rec] = cuerpo["recepciones"]
+    estados = {i["codigo"]: (i["cantidad_esperada"], i["cantidad_recibida"], i["estado"]) for i in rec["items"]}
+    # De VAR1650 llegó todo lo que salió, pero todavía faltan 2 por despachar
+    assert estados == {"VAR1650": (350, 350, "pendiente"), "VAR1350": (374, 374, "ok"), "CLAMP_F": (120, 100, "pendiente")}
+    assert "LOG" not in estados, "la logística no se revisa en la recepción"
+    resumen = {
+        m["codigo"]: (m["falta_despachar"], m["por_recibir"], m["completo"])
+        for m in cuerpo["materiales"] if m["se_recibe"]
     }
-    r = _recepcion(api, h, c.id, datos, [("descarga.jpg", JPG)])
+    assert resumen == {"VAR1650": (2, 0, False), "VAR1350": (0, 0, True), "CLAMP_F": (0, 20, False)}
+    assert cuerpo["estado"] == "despachada", "con materiales pendientes la propuesta no se cierra"
+    assert not next(e for e in cuerpo["linea_tiempo"] if e["estado"] == "recibida")["alcanzado"]
+
+
+def test_lo_pendiente_se_completa_con_otro_despacho_y_otra_recepcion(api, db, h):
+    c = _cotizacion(db)
+    ids = _ids(db, c)
+    _despachar(api, h, db, c, {"CLAMP_F": 0}, "Los clamps llegan después")
+    assert _recibir(api, h, c, {"VAR1650": 352, "VAR1350": 374}).json()["estado"] == "despachada"
+
+    r = _recibir(api, h, c, {"CLAMP_F": 120}, numero=2)
+    assert r.status_code == 409 and "Falta registrar otro despacho" in r.json()["detail"]
+
+    clamps = {"destino": "Cayambe", "numero": 2, "items": [{"material_id": ids["CLAMP_F"], "cantidad_despachada": 120}]}
+    assert _despacho(api, h, c.id, clamps).status_code == 201
+    r = _recibir(api, h, c, {"CLAMP_F": 120}, numero=2)
     assert r.status_code == 201, r.text
     cuerpo = r.json()
     assert cuerpo["estado"] == "recibida"
-    rec = cuerpo["recepcion"]
-    assert (rec["revisados"], rec["diferencias"], rec["pendientes"]) == (2, 1, 1)
-    por_codigo = {i["codigo"]: i for i in rec["items"]}
-    # Se compara contra lo despachado (350), no contra lo cotizado (352)
-    assert por_codigo["VAR1650"]["cantidad_esperada"] == 350 and por_codigo["VAR1650"]["diferencia"] == -8
-    assert por_codigo["VAR1350"]["cantidad_recibida"] == 374 and por_codigo["VAR1350"]["diferencia"] == 0
-    assert por_codigo["CLAMP_F"]["cantidad_esperada"] == 120
-    assert por_codigo["CLAMP_F"]["cantidad_recibida"] is None and por_codigo["CLAMP_F"]["diferencia"] is None
-    assert "LOG" not in por_codigo, "la logística no se revisa en la recepción"
-    assert [f["nombre_archivo"] for f in rec["fotos"]] == ["descarga.jpg"]
-    assert next(e for e in cuerpo["linea_tiempo"] if e["estado"] == "recibida")["responsable"] == "Ing. Pérez"
+    assert [x["numero"] for x in cuerpo["recepciones"]] == [1, 2]
+    assert all(x["guia"] for x in cuerpo["recepciones"]), "cada entrega trae su guía firmada"
+    recibida = next(e for e in cuerpo["linea_tiempo"] if e["estado"] == "recibida")
+    assert recibida["fecha"] == cuerpo["recepciones"][1]["created_at"] and recibida["responsable"] == "Ing. Pérez"
+
+
+def test_lo_que_no_llego_se_registra_cuando_llega(api, db, h):
+    c = _cotizacion(db)
+    _despachar(api, h, db, c)
+    todo = {"VAR1650": 344, "VAR1350": 374, "CLAMP_F": None}
+    assert _recibir(api, h, c, todo, observaciones={"VAR1650": "8 dobladas"}).json()["estado"] == "despachada"
+    cuerpo = _recibir(api, h, c, {"VAR1650": 8, "CLAMP_F": 120}, numero=2).json()
+    assert cuerpo["estado"] == "recibida"
+    assert {i["codigo"]: i["cantidad_esperada"] for i in cuerpo["recepciones"][1]["items"]} == {"VAR1650": 8, "CLAMP_F": 120}
+
+
+def test_lo_enviado_de_mas_tambien_tiene_que_llegar(api, db, h):
+    c = _cotizacion(db, {"VAR1650": 868, "LOG": 1})
+    _despachar(api, h, db, c, {"VAR1650": 870}, "Se redondea al atado")
+    r = _recibir(api, h, c, {"VAR1650": 868}, observaciones={"VAR1650": "Faltan 2"})
+    assert r.json()["estado"] == "despachada" and not r.json()["materiales"][1]["completo"]
+    assert _recibir(api, h, c, {"VAR1650": 2}, numero=2).json()["estado"] == "recibida"
 
 
 def test_la_recepcion_exige_la_guia_de_remision(api, db, h):
@@ -555,7 +603,7 @@ def test_la_guia_va_aparte_de_las_fotos_y_se_puede_ver(api, db, h):
     guia = ("guia-firmada.jpg", JPG + b"guia-unica")
     r = _recepcion(api, h, c.id, {"recibido_por": "Ing. Pérez", "items": _checklist_ok(c)}, [("descarga.png", PNG)], guia)
     assert r.status_code == 201, r.text
-    rec = r.json()["recepcion"]
+    [rec] = r.json()["recepciones"]
     assert rec["guia"]["nombre_archivo"] == "guia-firmada.jpg"
     assert [f["nombre_archivo"] for f in rec["fotos"]] == ["descarga.png"]
     foto = api.get(f"/api/validacion/cotizaciones/{c.id}/fotos/{rec['guia']['id']}", headers=h)
@@ -578,31 +626,51 @@ def test_la_misma_foto_como_guia_y_como_evidencia(api, db, h):
 def test_la_recepcion_no_lleva_la_logistica(api, db, h):
     c = _cotizacion(db)
     _despachar(api, h, db, c)
-    con_log = _checklist_ok(c) + [{"material_id": _ids(db, c)["LOG"], "estado": "ok"}]
+    con_log = _checklist_ok(c) + [{"material_id": _ids(db, c)["LOG"], "cantidad_recibida": 1}]
     r = _recepcion(api, h, c.id, {"recibido_por": "Ing. Pérez", "items": con_log})
     assert r.status_code == 422 and "sobran 1" in r.json()["detail"]
 
 
 @pytest.mark.parametrize(
-    "item, motivo",
+    "item, mensaje",
     [
-        ({"estado": "diferencia", "cantidad_recibida": 300}, "diferencia sin observación"),
-        ({"estado": "diferencia", "observacion": "faltan"}, "diferencia sin cantidad"),
-        ({"estado": "diferencia", "cantidad_recibida": 352, "observacion": "igual"}, "diferencia que no lo es"),
-        ({"estado": "ok", "cantidad_recibida": 300}, "OK con otra cantidad"),
-        ({"estado": "pendiente", "cantidad_recibida": 10}, "pendiente con cantidad"),
-        ({"estado": "perdido"}, "estado desconocido"),
+        ({"cantidad_recibida": 300}, "llegaron menos de las despachadas"),
+        ({"cantidad_recibida": 300, "observacion": "  "}, "llegaron menos de las despachadas"),
+        ({"cantidad_recibida": 360, "observacion": "sobran"}, "solo había 352 por recibir"),
     ],
 )
-def test_checklist_incoherente_se_rechaza(api, db, h, item, motivo):
+def test_recepcion_incoherente_se_rechaza(api, db, h, item, mensaje):
     c = _cotizacion(db)
     _despachar(api, h, db, c)
-    ids = _ids(db, c)
-    items = [{"material_id": i, "estado": "ok"} for i in ids.values() if i != ids["VAR1650"]]
-    items.append({"material_id": ids["VAR1650"], **item})
+    items = [{**i, **item} if i["material_id"] == _ids(db, c)["VAR1650"] else i for i in _checklist_ok(c)]
     r = _recepcion(api, h, c.id, {"recibido_por": "Ing. Pérez", "items": items})
-    assert r.status_code == 422, motivo
+    assert r.status_code == 422 and mensaje in r.json()["detail"]
     assert db.get(Cotizacion, c.id).estado == EstadoCotizacion.DESPACHADA
+
+
+def test_el_estado_que_mande_la_pantalla_no_cuenta(api, db, h):
+    c = _cotizacion(db)
+    _despachar(api, h, db, c, {"CLAMP_F": 100}, "Falta una caja")
+    items = [{"material_id": m, "cantidad_recibida": n, "estado": "ok"} for m, n in
+             ((_ids(db, c)["VAR1650"], 352), (_ids(db, c)["VAR1350"], 374), (_ids(db, c)["CLAMP_F"], 100))]
+    cuerpo = _recepcion(api, h, c.id, {"recibido_por": "Ing. Pérez", "items": items}).json()
+    assert {i["codigo"]: i["estado"] for i in cuerpo["recepciones"][0]["items"]}["CLAMP_F"] == "pendiente"
+
+
+def test_una_recepcion_sin_nada_no_se_registra(api, db, h):
+    c = _cotizacion(db)
+    _despachar(api, h, db, c)
+    r = _recibir(api, h, c, {"VAR1650": None, "VAR1350": None, "CLAMP_F": None})
+    assert r.status_code == 422 and r.json()["detail"] == "Escribe cuánto llegó de al menos un material."
+
+
+def test_la_misma_recepcion_repetida_no_se_guarda_dos_veces(api, db, h):
+    c = _cotizacion(db, {"VAR1650": 100, "LOG": 1})
+    _despachar(api, h, db, c)
+    parte = {"VAR1650": 40}
+    assert _recibir(api, h, c, parte, observaciones={"VAR1650": "Llegó un atado"}).status_code == 201
+    r = _recibir(api, h, c, parte, observaciones={"VAR1650": "Llegó un atado"})
+    assert r.status_code == 409 and "ya tiene 1 recepción registrada" in r.json()["detail"]
 
 
 def test_la_recepcion_confirmada_no_se_modifica(api, db, h):
@@ -661,7 +729,7 @@ def test_consultar_seguimiento(api, db, h):
     r = api.get(f"/api/validacion/cotizaciones/{c.id}", headers=h)
     assert r.status_code == 200
     cuerpo = r.json()
-    assert cuerpo["numero_proforma"] == "CT-901-2026" and cuerpo["despachos"] == [] and cuerpo["recepcion"] is None
+    assert cuerpo["numero_proforma"] == "CT-901-2026" and cuerpo["despachos"] == [] and cuerpo["recepciones"] == []
     assert [(m["codigo"], m["cantidad"]) for m in cuerpo["materiales"]] == [("CLAMP_F", 120), ("LOG", 1), ("VAR1350", 374), ("VAR1650", 352)]
     assert api.get("/api/validacion/cotizaciones/999999", headers=h).status_code == 404
 

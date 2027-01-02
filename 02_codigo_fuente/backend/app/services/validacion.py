@@ -13,8 +13,10 @@ saltar el estado. El segundo recibe 409.
 
 Se despachan y se reciben todos los materiales de la cotización menos la
 logística. Si el lote no sale completo, la propuesta queda despachada y
-lo que falta se envía en otro despacho, hasta completar lo cotizado. La
-IA solo cuenta las varillas (VARILLAS_CODIGOS); la cantidad de los demás
+lo que falta se envía en otro despacho, hasta completar lo cotizado. Con
+la recepción pasa igual: el operario escribe cuánto llegó y el sistema
+pone OK o pendiente. La propuesta queda recibida cuando todos sus
+materiales están completos. La IA solo cuenta las varillas (VARILLAS_CODIGOS); la cantidad de los demás
 se escribe a mano. Nunca se compara contra el catálogo actual: lo que se
 valida es la propuesta tal como se emitió.
 """
@@ -153,9 +155,9 @@ def _consulta_con_detalle():
         selectinload(Cotizacion.despachos).selectinload(Despacho.items),
         selectinload(Cotizacion.despachos).selectinload(Despacho.fotos),
         selectinload(Cotizacion.despachos).selectinload(Despacho.usuario),
-        selectinload(Cotizacion.recepcion).selectinload(Recepcion.items),
-        selectinload(Cotizacion.recepcion).selectinload(Recepcion.fotos),
-        selectinload(Cotizacion.recepcion).selectinload(Recepcion.usuario),
+        selectinload(Cotizacion.recepciones).selectinload(Recepcion.items),
+        selectinload(Cotizacion.recepciones).selectinload(Recepcion.fotos),
+        selectinload(Cotizacion.recepciones).selectinload(Recepcion.usuario),
         selectinload(Cotizacion.usuario),
         selectinload(Cotizacion.instalada_por),
         selectinload(Cotizacion.proyecto).selectinload(Proyecto.cliente),
@@ -213,6 +215,22 @@ def _ya_despachado(db: Session, cotizacion_id: int) -> dict[int, int]:
         .group_by(ItemDespacho.material_id)
     ).all()
     return {material_id: int(total) for material_id, total in filas}
+
+
+def _ya_recibido(db: Session, cotizacion_id: int) -> dict[int, int]:
+    """Cuánto llegó de cada material, sumando todas las recepciones de la cotización."""
+    filas = db.execute(
+        select(ItemRecepcion.material_id, func.sum(func.coalesce(ItemRecepcion.cantidad_recibida, 0)))
+        .join(Recepcion, Recepcion.id == ItemRecepcion.recepcion_id)
+        .where(Recepcion.cotizacion_id == cotizacion_id)
+        .group_by(ItemRecepcion.material_id)
+    ).all()
+    return {material_id: int(total) for material_id, total in filas}
+
+
+def esta_completo(cotizada: int, despachada: int, recibida: int) -> bool:
+    """OK solo si llegó todo lo cotizado y nada de lo despachado quedó por el camino."""
+    return recibida >= max(cotizada, despachada)
 
 
 def _mismos_materiales(esperados: set[int], recibidos: list[int], que: str) -> None:
@@ -329,6 +347,10 @@ def listar(
 
 def se_despacha(codigo: str) -> bool:
     """Todo sale de planta menos la logística, que es un servicio (Santiago, 30/12)."""
+    return codigo != CODIGO_LOGISTICA
+
+
+def se_recibe(codigo: str) -> bool:
     return codigo != CODIGO_LOGISTICA
 
 
@@ -467,6 +489,10 @@ def registrar_recepcion(
     """
     La guía de remisión firmada por el comprador es obligatoria: es la
     prueba de que el material llegó (CC-17, HEXtructure no va a la obra).
+
+    Se recibe lo que venía en camino. Un material queda OK cuando ya llegó
+    todo lo cotizado; si falta despacharlo o recibirlo queda pendiente y se
+    completa con otra recepción.
     """
     if guia is None:
         raise DatosNoValidos("Sube la foto de la guía de remisión firmada.")
@@ -477,28 +503,43 @@ def registrar_recepcion(
 
     cotizacion = _bloquear(db, cotizacion_id, (EstadoCotizacion.DESPACHADA,), "registrar la recepción")
     _revisar_fotos_repetidas(db, [guia, *fotos])
+    anteriores = db.scalar(select(func.count()).select_from(Recepcion).where(Recepcion.cotizacion_id == cotizacion_id))
+    if datos.numero != anteriores + 1:
+        raise EstadoNoPermitido(
+            f"Esta propuesta ya tiene {anteriores} "
+            f"{'recepción registrada' if anteriores == 1 else 'recepciones registradas'}. "
+            "Vuelve a cargarla para ver lo que falta."
+        )
     despachados = _ya_despachado(db, cotizacion_id)
-    if not despachados:  # una despachada siempre tiene su despacho; se cubre igual
-        raise EstadoNoPermitido("La propuesta no tiene un despacho registrado.")
-    esperados = {
-        material_id: (material, despachados.get(material_id, cotizado.cantidad))
+    recibidos = _ya_recibido(db, cotizacion_id)
+    materiales = {
+        material_id: (cotizado, material)
         for material_id, (cotizado, material) in _materiales_cotizados(db, cotizacion_id).items()
-        if material.codigo != CODIGO_LOGISTICA
+        if se_recibe(material.codigo)
     }
-    _mismos_materiales(set(esperados), [i.material_id for i in datos.items], "la recepción")
+    en_camino = {
+        material_id: despachados.get(material_id, 0) - recibidos.get(material_id, 0)
+        for material_id in materiales
+        if despachados.get(material_id, 0) > recibidos.get(material_id, 0)
+    }
+    if not en_camino:
+        raise EstadoNoPermitido("Ya se recibió todo lo despachado. Falta registrar otro despacho.")
+    _mismos_materiales(set(en_camino), [i.material_id for i in datos.items], "la recepción")
+    if not any(i.cantidad_recibida for i in datos.items):
+        raise DatosNoValidos("Escribe cuánto llegó de al menos un material.")
 
     items = []
     for entrada in datos.items:
-        material, esperada = esperados[entrada.material_id]
-        recibida = entrada.cantidad_recibida
-        if entrada.estado == "ok":
-            if recibida is not None and recibida != esperada:
-                raise DatosNoValidos(
-                    f"{material.codigo}: marcaste OK pero la cantidad recibida no coincide. Márcalo como diferencia."
-                )
-            recibida = esperada
-        elif entrada.estado == "diferencia" and recibida == esperada:
-            raise DatosNoValidos(f"{material.codigo}: la cantidad recibida coincide con la esperada. Márcalo como OK.")
+        cotizado, material = materiales[entrada.material_id]
+        esperada, recibida = en_camino[entrada.material_id], entrada.cantidad_recibida
+        if recibida is not None and recibida > esperada:
+            raise DatosNoValidos(
+                f"{material.codigo}: escribiste {recibida} y solo había {esperada} por recibir. Revisa la cantidad."
+            )
+        if recibida is not None and recibida < esperada and not entrada.observacion:
+            raise DatosNoValidos(f"{material.codigo}: llegaron menos de las despachadas. Escribe qué pasó.")
+        total = recibidos.get(entrada.material_id, 0) + (recibida or 0)
+        recibidos[entrada.material_id] = total
         items.append(
             ItemRecepcion(
                 material_id=entrada.material_id,
@@ -506,13 +547,18 @@ def registrar_recepcion(
                 nombre=material.nombre,
                 cantidad_esperada=esperada,
                 cantidad_recibida=recibida,
-                estado=entrada.estado,
+                estado="ok" if esta_completo(cotizado.cantidad, despachados[entrada.material_id], total) else "pendiente",
                 observacion=entrada.observacion,
             )
         )
+    lote_completo = all(
+        esta_completo(cotizado.cantidad, despachados.get(material_id, 0), recibidos.get(material_id, 0))
+        for material_id, (cotizado, _) in materiales.items()
+    )
 
     recepcion = Recepcion(
         cotizacion_id=cotizacion.id,
+        numero=datos.numero,
         usuario_id=usuario.id,
         recibido_por=datos.recibido_por,
         observaciones=datos.observaciones,
@@ -530,7 +576,8 @@ def registrar_recepcion(
         ],
     )
     db.add(recepcion)
-    cotizacion.estado = EstadoCotizacion.RECIBIDA
+    if lote_completo:
+        cotizacion.estado = EstadoCotizacion.RECIBIDA
     _guardar(db)
     return obtener(db, cotizacion_id)
 
@@ -593,14 +640,26 @@ def _despacho(d: Despacho, previas: dict[int, int]) -> DespachoLeer:
     )
 
 
-def _despachos(c: Cotizacion) -> tuple[list[DespachoLeer], dict[int, int]]:
-    """Los despachos en orden y el total que salió de cada material."""
+def _sumar(c: Cotizacion) -> tuple[dict[int, int], dict[int, int]]:
+    """Total despachado y total recibido de cada material."""
+    despachadas, recibidas = {}, {}
+    for despacho in c.despachos:
+        for item in despacho.items:
+            despachadas[item.material_id] = despachadas.get(item.material_id, 0) + item.cantidad_despachada
+    for recepcion in c.recepciones:
+        for item in recepcion.items:
+            recibidas[item.material_id] = recibidas.get(item.material_id, 0) + (item.cantidad_recibida or 0)
+    return despachadas, recibidas
+
+
+def _despachos(c: Cotizacion) -> list[DespachoLeer]:
+    """Los despachos en orden, cada uno con lo que ya había salido antes."""
     leidos, acumulado = [], {}
     for despacho in c.despachos:
         leidos.append(_despacho(despacho, dict(acumulado)))
         for item in despacho.items:
             acumulado[item.material_id] = acumulado.get(item.material_id, 0) + item.cantidad_despachada
-    return leidos, acumulado
+    return leidos
 
 
 def _recepcion(r: Recepcion) -> RecepcionLeer:
@@ -618,6 +677,7 @@ def _recepcion(r: Recepcion) -> RecepcionLeer:
         for i in r.items
     ]
     return RecepcionLeer(
+        numero=r.numero,
         recibido_por=r.recibido_por,
         observaciones=r.observaciones,
         registrado_por=r.usuario.nombre,
@@ -625,7 +685,7 @@ def _recepcion(r: Recepcion) -> RecepcionLeer:
         items=items,
         guia=next(iter(_fotos([f for f in r.fotos if f.tipo == "guia"])), None),
         fotos=_fotos([f for f in r.fotos if f.tipo != "guia"]),
-        revisados=sum(1 for i in items if i.estado != "pendiente"),
+        revisados=sum(1 for i in items if i.cantidad_recibida is not None),
         diferencias=sum(1 for i in items if i.estado == "diferencia"),
         pendientes=sum(1 for i in items if i.estado == "pendiente"),
     )
@@ -634,11 +694,12 @@ def _recepcion(r: Recepcion) -> RecepcionLeer:
 def linea_de_tiempo(c: Cotizacion) -> list[EventoEstadoLeer]:
     """Las cuatro etapas, en orden, con la fecha y el responsable de las alcanzadas."""
     primero = c.despachos[0] if c.despachos else None
+    completa = c.estado in (EstadoCotizacion.RECIBIDA, EstadoCotizacion.INSTALADA)
+    ultima = c.recepciones[-1] if completa and c.recepciones else None
     etapas = [
         (EstadoCotizacion.COTIZADA, c.created_at, c.usuario.nombre if c.usuario else None),
         (EstadoCotizacion.DESPACHADA, primero.created_at if primero else None, primero.encargado if primero else None),
-        (EstadoCotizacion.RECIBIDA, c.recepcion.created_at if c.recepcion else None,
-         c.recepcion.recibido_por if c.recepcion else None),
+        (EstadoCotizacion.RECIBIDA, ultima.created_at if ultima else None, ultima.recibido_por if ultima else None),
         (EstadoCotizacion.INSTALADA, c.instalada_at, c.instalada_por.nombre if c.instalada_por else None),
     ]
     return [
@@ -647,28 +708,35 @@ def linea_de_tiempo(c: Cotizacion) -> list[EventoEstadoLeer]:
     ]
 
 
-def a_respuesta(c: Cotizacion) -> ValidacionLeer:
-    despachos, despachadas = _despachos(c)
-    materiales = sorted(
-        (
-            MaterialAValidarLeer(
-                material_id=m.material_id,
-                codigo=m.material.codigo,
-                nombre=m.material.nombre,
-                unidad=m.material.unidad,
-                cantidad=m.cantidad,
-                se_despacha=se_despacha(m.material.codigo),
-                se_cuenta=se_cuenta(m.material.codigo),
-                se_recibe=m.material.codigo != CODIGO_LOGISTICA,
-                despachada=despachadas.get(m.material_id, 0),
-                falta_despachar=(
-                    max(0, m.cantidad - despachadas.get(m.material_id, 0)) if se_despacha(m.material.codigo) else 0
-                ),
-            )
-            for m in c.materiales
-        ),
+def _material(m: MaterialCotizado, despachada: int, recibida: int) -> MaterialAValidarLeer:
+    codigo = m.material.codigo
+    return MaterialAValidarLeer(
+        material_id=m.material_id,
+        codigo=codigo,
+        nombre=m.material.nombre,
+        unidad=m.material.unidad,
+        cantidad=m.cantidad,
+        se_despacha=se_despacha(codigo),
+        se_cuenta=se_cuenta(codigo),
+        se_recibe=se_recibe(codigo),
+        despachada=despachada,
+        falta_despachar=max(0, m.cantidad - despachada) if se_despacha(codigo) else 0,
+        recibida=recibida,
+        por_recibir=max(0, despachada - recibida) if se_recibe(codigo) else 0,
+        completo=esta_completo(m.cantidad, despachada, recibida),
+    )
+
+
+def materiales_validados(c: Cotizacion) -> list[MaterialAValidarLeer]:
+    """Cotizada, despachada y recibida de cada material, sumando todos los envíos."""
+    despachadas, recibidas = _sumar(c)
+    return sorted(
+        (_material(m, despachadas.get(m.material_id, 0), recibidas.get(m.material_id, 0)) for m in c.materiales),
         key=lambda m: m.codigo,
     )
+
+
+def a_respuesta(c: Cotizacion) -> ValidacionLeer:
     return ValidacionLeer(
         cotizacion_id=c.id,
         numero_proforma=c.numero_proforma,
@@ -677,9 +745,9 @@ def a_respuesta(c: Cotizacion) -> ValidacionLeer:
         estado=c.estado,
         cancelada_at=c.cancelada_at,
         created_at=c.created_at,
-        materiales=materiales,
-        despachos=despachos,
-        recepcion=_recepcion(c.recepcion) if c.recepcion else None,
+        materiales=materiales_validados(c),
+        despachos=_despachos(c),
+        recepciones=[_recepcion(r) for r in c.recepciones],
         linea_tiempo=linea_de_tiempo(c),
         destino_sugerido=destino_sugerido(c),
     )

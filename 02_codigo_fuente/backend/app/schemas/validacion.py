@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
 from app.models.cotizacion import EstadoCotizacion
 
@@ -63,26 +63,21 @@ class DespachoCrear(BaseModel):
 
 
 class ItemRecepcionEntrada(BaseModel):
+    """Solo la cantidad: si el material queda OK o pendiente lo decide el sistema (Santiago, 30/12)."""
+
     material_id: int
-    estado: EstadoItemRecepcion
+    # Nula: no se revisó o no llegó en esta entrega
     cantidad_recibida: int | None = Field(default=None, ge=0, le=MAXIMO_CANTIDAD)
     observacion: str | None = Field(default=None, max_length=500)
 
     _opcional = field_validator("observacion")(_texto_opcional)
 
-    @model_validator(mode="after")
-    def _coherencia(self) -> "ItemRecepcionEntrada":
-        if self.estado == "diferencia":
-            if self.cantidad_recibida is None:
-                raise ValueError("Indica la cantidad recibida del material con diferencia.")
-            if not self.observacion:
-                raise ValueError("Toda diferencia debe quedar registrada con una observación.")
-        if self.estado == "pendiente" and self.cantidad_recibida is not None:
-            raise ValueError("Un material pendiente todavía no tiene cantidad recibida.")
-        return self
-
 
 class RecepcionCrear(BaseModel):
+    """Los ítems son los materiales que venían en camino: despachados y todavía sin recibir."""
+
+    # La que sigue según la pantalla: si ya se registró, la confirmación está repetida
+    numero: int = Field(default=1, ge=1)
     recibido_por: str = Field(max_length=120)
     observaciones: str | None = Field(default=None, max_length=2000)
     items: list[ItemRecepcionEntrada] = Field(min_length=1, max_length=100)
@@ -107,6 +102,9 @@ class MaterialAValidarLeer(BaseModel):
     se_recibe: bool = Field(description="Se revisa en la recepción (todo menos la logística)")
     despachada: int = Field(description="Suma de todos los despachos")
     falta_despachar: int = Field(description="Cotizada − despachada, sin bajar de cero")
+    recibida: int = Field(description="Suma de todas las recepciones")
+    por_recibir: int = Field(description="Despachada − recibida, sin bajar de cero")
+    completo: bool = Field(description="Se recibió todo: ni falta despachar ni falta recibir")
 
 
 class FotoLeer(BaseModel):
@@ -147,10 +145,11 @@ class ItemRecepcionLeer(BaseModel):
     cantidad_recibida: int | None
     estado: EstadoItemRecepcion
     observacion: str | None
-    diferencia: int | None = Field(description="Recibida − esperada; nula si está pendiente")
+    diferencia: int | None = Field(description="Recibida − esperada; nula si no se revisó")
 
 
 class RecepcionLeer(BaseModel):
+    numero: int
     recibido_por: str
     observaciones: str | None
     registrado_por: str
@@ -184,7 +183,7 @@ class ValidacionLeer(BaseModel):
     created_at: datetime
     materiales: list[MaterialAValidarLeer]
     despachos: list[DespachoLeer]
-    recepcion: RecepcionLeer | None
+    recepciones: list[RecepcionLeer]
     linea_tiempo: list[EventoEstadoLeer]
     destino_sugerido: str | None = Field(description="Dirección del proyecto, para el destino del despacho")
 

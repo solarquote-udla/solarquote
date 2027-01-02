@@ -175,9 +175,12 @@ def recibir(
 ) -> ValidacionLeer:
     """
     Registra el checklist de recepción con la foto de la guía de remisión
-    firmada y pasa la propuesta a recibida (RF-15 → RF-16). Una vez
-    confirmada no se modifica. 409 si no está despachada; 422 si falta la
-    guía, faltan materiales o hay una diferencia sin observación.
+    firmada (RF-15). El sistema pone cada material OK o pendiente, y la
+    propuesta pasa a recibida cuando todos están completos (RF-16). Una
+    recepción confirmada no se modifica: lo que falte se registra en otra,
+    con el número siguiente. 409 si no está despachada, si no hay nada por
+    recibir o si ese número ya se registró; 422 si falta la guía, faltan
+    materiales o llegaron menos sin explicar por qué.
     """
     entrada = _leer_datos(RecepcionCrear, datos)
     foto_guia = _leer_fotos([guia])[0] if guia is not None else None
@@ -216,7 +219,7 @@ def reporte_de_recepcion(cotizacion_id: int, db: Session = Depends(get_db)) -> R
     """El reporte de recepción para guardar o enviar. 409 si todavía no se registra la recepción."""
     try:
         cotizacion = servicio.obtener(db, cotizacion_id)
-        if cotizacion.recepcion is None:
+        if not cotizacion.recepciones:
             raise servicio.EstadoNoPermitido("Todavía no se registra la recepción de esta propuesta.")
     except Exception as error:  # noqa: BLE001
         raise _errores(error) from error

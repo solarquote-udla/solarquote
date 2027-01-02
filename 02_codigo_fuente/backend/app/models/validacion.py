@@ -5,14 +5,15 @@ Cinco tablas:
 
   despachos          cada despacho en planta de una cotización (RF-14)
   items_despacho     cuánto se cotizó y cuánto salió de cada material
-  recepciones        la recepción en terreno de ese despacho (RF-15)
-  items_recepcion    el checklist: esperado, recibido y estado por material
+  recepciones        cada recepción en terreno de lo despachado (RF-15)
+  items_recepcion    lo que venía en camino, lo que llegó y el estado
   fotos_validacion   las fotos del lote o de la recepción, como evidencia
 
 El lote es la cotización completa, pero puede salir en varios despachos:
 si falta un material, se envía en el siguiente (pedido de Santiago del 30
-de diciembre). Los despachos se numeran 1, 2, 3... dentro de la
-cotización. La recepción es una sola (`cotizacion_id` único).
+de diciembre). Pasa lo mismo con las recepciones: cada envío trae su guía
+de remisión firmada. Unos y otras se numeran 1, 2, 3... dentro de la
+cotización, y la propuesta queda recibida cuando llegó todo lo cotizado.
 
 Los ítems copian el código y el nombre del material: el reporte de un
 despacho no debe cambiar si después se renombra el material en el
@@ -20,8 +21,8 @@ catálogo, igual que la cotización conserva sus precios.
 
 El estado de la propuesta (RF-16) vive en `cotizaciones.estado` y su
 línea de tiempo se arma con las fechas de estas tablas: cotizada (la
-cotización), despachada (el despacho), recibida (la recepción) e
-instalada (`cotizaciones.instalada_at`).
+cotización), despachada (el primer despacho), recibida (la recepción que
+completó el lote) e instalada (`cotizaciones.instalada_at`).
 """
 
 from datetime import datetime
@@ -94,11 +95,14 @@ class ItemDespacho(Base):
 
 class Recepcion(Base):
     __tablename__ = "recepciones"
+    __table_args__ = (UniqueConstraint("cotizacion_id", "numero", name="uq_recepciones_cotizacion_numero"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     cotizacion_id: Mapped[int] = mapped_column(
-        ForeignKey("cotizaciones.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+        ForeignKey("cotizaciones.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    # 1 para la primera de la cotización, 2 para la que trae lo que faltó...
+    numero: Mapped[int] = mapped_column(nullable=False, default=1, server_default="1")
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
     # Quién recibió en terreno: el instalador o el operario, con o sin usuario
     recibido_por: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -115,7 +119,7 @@ class Recepcion(Base):
     usuario: Mapped["Usuario"] = relationship()  # noqa: F821
 
     def __repr__(self) -> str:
-        return f"<Recepcion cotizacion={self.cotizacion_id}>"
+        return f"<Recepcion {self.numero} cotizacion={self.cotizacion_id}>"
 
 
 class ItemRecepcion(Base):
@@ -124,13 +128,16 @@ class ItemRecepcion(Base):
         UniqueConstraint("recepcion_id", "material_id", name="uq_items_recepcion_material"),
         CheckConstraint("cantidad_esperada >= 0", name="ck_items_recepcion_esperada"),
         CheckConstraint("estado IN ('ok', 'diferencia', 'pendiente')", name="ck_items_recepcion_estado"),
-        # OK: llegó lo esperado. Diferencia: llegó otra cantidad y se explica.
-        # Pendiente: todavía no se verifica, sin cantidad.
+        # El estado lo pone el sistema. OK: con esta entrega el material quedó
+        # completo. Pendiente: falta despachar o recibir una parte; lleva lo que
+        # llegó, o nada si no se revisó. Diferencia: recepciones de 2026, cuando
+        # el estado se elegía a mano.
         CheckConstraint(
             "(estado = 'ok' AND cantidad_recibida = cantidad_esperada)"
             " OR (estado = 'diferencia' AND cantidad_recibida IS NOT NULL AND cantidad_recibida >= 0"
             " AND cantidad_recibida <> cantidad_esperada AND length(trim(observacion)) > 0)"
-            " OR (estado = 'pendiente' AND cantidad_recibida IS NULL)",
+            " OR (estado = 'pendiente' AND (cantidad_recibida IS NULL"
+            " OR (cantidad_recibida >= 0 AND cantidad_recibida <= cantidad_esperada)))",
             name="ck_items_recepcion_coherencia",
         ),
     )

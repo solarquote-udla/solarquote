@@ -116,7 +116,7 @@ def recolectar(db: Session, desde: date | None = None, hasta: date | None = None
     con_diferencias = db.scalar(
         select(func.count(func.distinct(ItemRecepcion.recepcion_id)))
         .join(Recepcion, Recepcion.id == ItemRecepcion.recepcion_id)
-        .where(ItemRecepcion.estado == "diferencia", Recepcion.created_at.between(inicio, fin))
+        .where(ItemRecepcion.cantidad_recibida != ItemRecepcion.cantidad_esperada, Recepcion.created_at.between(inicio, fin))
     )
 
     return Datos(

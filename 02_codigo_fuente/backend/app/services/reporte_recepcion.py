@@ -1,11 +1,11 @@
 """
 Reporte de recepción en PDF (RF-15).
 
-Lo que se esperaba recibir, lo que llegó, las diferencias con su
-observación, lo pendiente (como los clamps que llegan después), las
-fotos de evidencia y la foto de la guía de remisión firmada por el
-comprador, que es la firma de la recepción (CC-17: HEXtructure no va a
-la obra). Se genera con lo que ya está guardado; no cambia nada.
+Lo cotizado, lo despachado y lo recibido de cada material, con OK o
+pendiente, las observaciones, las fotos de evidencia y la foto de la
+guía de remisión firmada por el comprador, que es la firma de la
+recepción (CC-17: HEXtructure no va a la obra). Si el material llegó en
+varias entregas, el reporte las junta y lleva la guía de cada una. Se genera con lo que ya está guardado; no cambia nada.
 
 fpdf2 con las fuentes estándar solo escribe latin-1: los caracteres de
 fuera (rayas largas, comillas tipográficas) se cambian antes de escribir.
@@ -21,7 +21,9 @@ from app.core.config import settings
 from app.core.fechas import ZONA_ECUADOR
 from app.models.cotizacion import Cotizacion
 from app.models.validacion import FotoValidacion
+from app.schemas.validacion import MaterialAValidarLeer
 from app.services.documentos import LOGO
+from app.services.validacion import materiales_validados
 
 NARANJA = (245, 126, 0)
 DURAZNO = (255, 242, 231)
@@ -29,17 +31,16 @@ GRIS_TEXTO = (89, 89, 89)
 GRIS_LINEA = (191, 191, 191)
 LADO_MAXIMO_PX = 2000
 
-ESTADOS = {"ok": "Recibido", "diferencia": "Con diferencia", "pendiente": "Pendiente"}
-
 REEMPLAZOS = str.maketrans({"–": "-", "—": "-", "“": '"', "”": '"', "‘": "'", "’": "'", "…": "...", "•": "-"})
 
 # Columnas de la tabla: título, ancho en mm, alineación
 COLUMNAS = (
     ("Código", 22, "C"),
-    ("Material", 54, "L"),
-    ("Esperado", 22, "R"),
-    ("Recibido", 20, "R"),
-    ("Estado", 24, "C"),
+    ("Material", 40, "L"),
+    ("Cotizado", 19, "R"),
+    ("Despachado", 21, "R"),
+    ("Recibido", 19, "R"),
+    ("Estado", 21, "C"),
     ("Observación", 38, "L"),
 )
 
@@ -55,8 +56,8 @@ def _fecha(fecha: datetime | None) -> str:
     return fecha.astimezone(ZONA_ECUADOR).strftime("%d/%m/%Y %H:%M")
 
 
-def _cantidad(valor: int | None) -> str:
-    return "-" if valor is None else f"{valor:,}".replace(",", ".")
+def _cantidad(valor: int) -> str:
+    return f"{valor:,}".replace(",", ".")
 
 
 def nombre_archivo(cotizacion: Cotizacion) -> str:
@@ -113,7 +114,19 @@ def _imagen(pdf: FPDF, contenido: bytes, x: float, y: float, ancho_max: float, a
     return ancho, alto
 
 
-def _tabla(pdf: FPDF, cotizacion: Cotizacion) -> None:
+def _observaciones_por_material(cotizacion: Cotizacion) -> dict[int, str]:
+    """Lo que se anotó de cada material; si hubo varias entregas, dice en cuál."""
+    varias = len(cotizacion.recepciones) > 1
+    notas: dict[int, list[str]] = {}
+    for recepcion in cotizacion.recepciones:
+        for item in recepcion.items:
+            if item.observacion:
+                nota = f"Recepción {recepcion.numero}: {item.observacion}" if varias else item.observacion
+                notas.setdefault(item.material_id, []).append(nota)
+    return {material_id: " ".join(textos) for material_id, textos in notas.items()}
+
+
+def _tabla(pdf: FPDF, materiales: list[MaterialAValidarLeer], observaciones: dict[int, str]) -> None:
     pdf.set_font("Helvetica", "B", 8)
     pdf.set_fill_color(*NARANJA)
     pdf.set_text_color(255, 255, 255)
@@ -122,17 +135,18 @@ def _tabla(pdf: FPDF, cotizacion: Cotizacion) -> None:
     pdf.ln()
     pdf.set_text_color(0, 0, 0)
     pdf.set_draw_color(*GRIS_LINEA)
-    for item in cotizacion.recepcion.items:
+    for material in materiales:
         valores = (
-            item.codigo,
-            item.nombre,
-            _cantidad(item.cantidad_esperada),
-            _cantidad(item.cantidad_recibida),
-            ESTADOS.get(item.estado, item.estado),
-            item.observacion or "",
+            material.codigo,
+            material.nombre,
+            _cantidad(material.cantidad),
+            _cantidad(material.despachada),
+            _cantidad(material.recibida),
+            "OK" if material.completo else "Pendiente",
+            observaciones.get(material.material_id, ""),
         )
-        pdf.set_font("Helvetica", "B" if item.estado == "diferencia" else "", 7.5)
-        if item.estado == "diferencia":
+        pdf.set_font("Helvetica", "" if material.completo else "B", 7.5)
+        if not material.completo:
             pdf.set_fill_color(*DURAZNO)
         filas = max(
             len(pdf.multi_cell(ancho, 4.5, _texto(valor), dry_run=True, output="LINES"))
@@ -144,7 +158,7 @@ def _tabla(pdf: FPDF, cotizacion: Cotizacion) -> None:
         x, y = pdf.get_x(), pdf.get_y()
         for (_, ancho, alineacion), valor in zip(COLUMNAS, valores):
             pdf.set_xy(x, y)
-            pdf.multi_cell(ancho, 4.5, _texto(valor), align=alineacion, fill=item.estado == "diferencia", max_line_height=4.5)
+            pdf.multi_cell(ancho, 4.5, _texto(valor), align=alineacion, fill=not material.completo, max_line_height=4.5)
             x += ancho
         pdf.set_xy(pdf.l_margin, y + alto)
         pdf.line(pdf.l_margin, y + alto, pdf.w - pdf.r_margin, y + alto)
@@ -190,10 +204,10 @@ def _guia(pdf: FPDF, guia: FotoValidacion | None) -> None:
 
 
 def generar_pdf(cotizacion: Cotizacion) -> bytes:
-    """`cotizacion` debe venir con la recepción y el despacho cargados (validacion.obtener)."""
-    recepcion = cotizacion.recepcion
-    fotos = [f for f in recepcion.fotos if not _es_guia(f)]
-    guia = next((f for f in recepcion.fotos if _es_guia(f)), None)
+    """`cotizacion` debe venir con las recepciones y los despachos cargados (validacion.obtener)."""
+    recepciones = cotizacion.recepciones
+    fotos = [f for r in recepciones for f in r.fotos if not _es_guia(f)]
+    materiales = [m for m in materiales_validados(cotizacion) if m.se_recibe]
 
     pdf = _Reporte(format="A4")
     pdf.set_margins(15, 15, 15)
@@ -214,7 +228,7 @@ def generar_pdf(cotizacion: Cotizacion) -> bytes:
     pdf.cell(80, 7, _texto(cotizacion.numero_proforma or f"Cotización {cotizacion.id}"), align="R", new_x="LEFT", new_y="NEXT")
     pdf.set_font("Helvetica", size=9)
     pdf.set_text_color(*GRIS_TEXTO)
-    pdf.cell(80, 5, _texto(_fecha(recepcion.created_at)), align="R")
+    pdf.cell(80, 5, _texto(_fecha(recepciones[-1].created_at)), align="R")
     pdf.set_text_color(0, 0, 0)
     pdf.set_y(34)
 
@@ -226,30 +240,30 @@ def generar_pdf(cotizacion: Cotizacion) -> bytes:
         _dato(pdf, "Destino", despacho.destino)
         _dato(pdf, "Despachado", _fecha(despacho.created_at))
         _dato(pdf, "Empaque y calidad", despacho.encargado)
-    _dato(pdf, "Recibido", f"{_fecha(recepcion.created_at)} por {recepcion.recibido_por}")
-    _dato(pdf, "Registró", recepcion.usuario.nombre)
+    for recepcion in recepciones:
+        _dato(pdf, "Recibido", f"{_fecha(recepcion.created_at)} por {recepcion.recibido_por}")
+        _dato(pdf, "Registró", recepcion.usuario.nombre)
 
-    revisados = sum(1 for i in recepcion.items if i.estado != "pendiente")
-    diferencias = sum(1 for i in recepcion.items if i.estado == "diferencia")
-    pendientes = sum(1 for i in recepcion.items if i.estado == "pendiente")
+    pendientes = sum(1 for m in materiales if not m.completo)
     _titulo(pdf, "MATERIALES")
     pdf.set_font("Helvetica", size=8.5)
-    resumen = f"{revisados} de {len(recepcion.items)} materiales revisados"
-    if diferencias:
-        resumen += f", {diferencias} con diferencia"
+    resumen = f"{len(materiales) - pendientes} de {len(materiales)} materiales completos"
     if pendientes:
         resumen += f", {pendientes} {'pendiente' if pendientes == 1 else 'pendientes'}"
     pdf.cell(0, 5, _texto(resumen + "."), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(1)
-    _tabla(pdf, cotizacion)
+    _tabla(pdf, materiales, _observaciones_por_material(cotizacion))
 
-    if recepcion.observaciones:
+    generales = [r.observaciones for r in recepciones if r.observaciones]
+    if generales:
         _titulo(pdf, "OBSERVACIONES")
         pdf.set_font("Helvetica", size=8.5)
-        pdf.multi_cell(0, 5, _texto(recepcion.observaciones), new_x="LMARGIN", new_y="NEXT")
+        for texto in generales:
+            pdf.multi_cell(0, 5, _texto(texto), new_x="LMARGIN", new_y="NEXT")
 
     if fotos:
         _fotos(pdf, fotos)
 
-    _guia(pdf, guia)
+    for recepcion in recepciones:
+        _guia(pdf, next((f for f in recepcion.fotos if _es_guia(f)), None))
     return bytes(pdf.output())

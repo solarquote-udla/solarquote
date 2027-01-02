@@ -183,9 +183,18 @@ def _resumen(db: Session, desde_dt: datetime, hasta_dt: datetime) -> ResumenTabl
         .filter(Despacho.created_at >= desde_dt, Despacho.created_at <= hasta_dt)
         .scalar()
     )
+    # Un lote puede llegar en varias entregas: cuenta una vez, cuando se completa
+    completados = (
+        db.query(func.max(Recepcion.created_at).label("fecha"))
+        .join(Cotizacion, Cotizacion.id == Recepcion.cotizacion_id)
+        .filter(Cotizacion.estado.in_([EstadoCotizacion.RECIBIDA, EstadoCotizacion.INSTALADA]))
+        .group_by(Recepcion.cotizacion_id)
+        .subquery()
+    )
     lotes_recibidos = (
-        db.query(func.count(Recepcion.id))
-        .filter(Recepcion.created_at >= desde_dt, Recepcion.created_at <= hasta_dt)
+        db.query(func.count())
+        .select_from(completados)
+        .filter(completados.c.fecha >= desde_dt, completados.c.fecha <= hasta_dt)
         .scalar()
     )
     return ResumenTableroLeer(
