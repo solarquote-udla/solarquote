@@ -171,7 +171,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
   }, [cotizacionId]);
 
   const items = useMemo(() => materialesPorRecibir(validacion), [validacion]);
-  const porRecibir = validacion?.estado === EstadoCotizacion.DESPACHADA;
+  const porRecibir = !validacion?.cancelada_at && validacion?.estado === EstadoCotizacion.DESPACHADA;
 
   const conteo = {
     esperadas: items.reduce((s, i) => s + i.esperada, 0),
@@ -323,16 +323,18 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
         </div>
         <div className="text-right">
           <p className="text-xs text-acero-500">Estado actual</p>
-          <EstadoCotizacionBadge estado={validacion.estado} />
+          <EstadoCotizacionBadge estado={validacion.estado} cancelada={Boolean(validacion.cancelada_at)} />
         </div>
       </div>
 
       {!porRecibir ? (
         <div className={TARJETA}>
           <p className="text-sm text-acero-700">
-            {validacion.estado === EstadoCotizacion.COTIZADA
-              ? "Este lote todavía no se despacha."
-              : cerrarFrase(`La recepción ya se registró${validacion.recepcion ? ` el ${fechaHora(validacion.recepcion.created_at)}` : ""}`)}
+            {validacion.cancelada_at && !validacion.recepcion
+              ? "Esta propuesta está cancelada: el lote no se recibe."
+              : validacion.estado === EstadoCotizacion.COTIZADA
+                ? "Este lote todavía no se despacha."
+                : cerrarFrase(`La recepción ya se registró${validacion.recepcion ? ` el ${fechaHora(validacion.recepcion.created_at)}` : ""}`)}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             {validacion.recepcion && (

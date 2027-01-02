@@ -279,6 +279,7 @@ class CotizacionResumenLeer(BaseModel):
     id: int
     numero_proforma: str | None
     estado: EstadoCotizacion
+    cancelada_at: datetime | None
     cliente_nombre: str
     proyecto_id: int | None
     proyecto_nombre: str | None
@@ -324,6 +325,7 @@ class CotizacionDetalleLeer(BaseModel):
     estado: EstadoCotizacion
     # null: todavía se puede editar (condiciones, materiales). Ver enviar_cotizacion().
     enviada_at: datetime | None
+    cancelada_at: datetime | None
 
     cliente_id: int | None
     cliente_nombre: str

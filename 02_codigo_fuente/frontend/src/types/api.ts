@@ -280,6 +280,8 @@ export interface Proyecto {
   /** Cotización emitida al confirmar el layout (RF-05); null si aún no se cotizó */
   cotizacion_id: number | null;
   numero_proforma: string | null;
+  /** Su cotización se canceló */
+  cancelado?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -678,6 +680,8 @@ export interface CotizacionResumen {
   id: number;
   numero_proforma: string | null;
   estado: EstadoCotizacion;
+  /** Fecha en que se canceló; `estado` conserva la etapa a la que llegó */
+  cancelada_at?: string | null;
   cliente_nombre: string;
   proyecto_id: number | null;
   proyecto_nombre: string | null;
@@ -720,6 +724,8 @@ export interface CotizacionDetalle {
   estado: EstadoCotizacion;
   /** null mientras no se haya enviado al cliente: hasta entonces se puede corregir */
   enviada_at?: string | null;
+  /** Cancelada: queda en el historial, pero ya no se envía, corrige ni despacha */
+  cancelada_at?: string | null;
 
   cliente_id: number | null;
   cliente_nombre: string;
@@ -976,6 +982,7 @@ export interface Validacion {
   cliente_nombre: string;
   proyecto_nombre: string | null;
   estado: EstadoCotizacion;
+  cancelada_at?: string | null;
   created_at: string;
   materiales: MaterialAValidar[];
   despacho: Despacho | null;

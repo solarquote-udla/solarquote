@@ -142,7 +142,8 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
     };
   }, [cotizacionId]);
 
-  const porDespachar = validacion?.estado === EstadoCotizacion.COTIZADA;
+  const cancelada = Boolean(validacion?.cancelada_at);
+  const porDespachar = !cancelada && validacion?.estado === EstadoCotizacion.COTIZADA;
   /** En planta solo se despachan las varillas; lo demás se revisa en la recepción */
   const materiales = useMemo(() => (validacion?.materiales ?? []).filter((m) => m.se_despacha), [validacion]);
 
@@ -299,22 +300,26 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
           <p className="text-lg font-semibold text-acero-900">{validacion.cliente_nombre}</p>
           {validacion.proyecto_nombre && <p className="text-sm text-acero-500">{validacion.proyecto_nombre}</p>}
         </div>
-        <EstadoCotizacionBadge estado={validacion.estado} />
+        <EstadoCotizacionBadge estado={validacion.estado} cancelada={Boolean(validacion.cancelada_at)} />
       </div>
 
       {!porDespachar ? (
         <div className={TARJETA}>
           <p className="text-sm text-acero-700">
-            {cerrarFrase(
-              `Este lote ya se despachó${validacion.despacho ? ` el ${fechaHora(validacion.despacho.created_at)}` : ""}`,
-            )}
+            {cancelada && !validacion.despacho
+              ? "Esta propuesta está cancelada: el lote no se despacha."
+              : cerrarFrase(
+                  `Este lote ya se despachó${validacion.despacho ? ` el ${fechaHora(validacion.despacho.created_at)}` : ""}`,
+                )}
           </p>
-          <Link
-            to={`/validacion/seguimiento/${validacion.cotizacion_id}`}
-            className="mt-3 inline-block text-sm font-semibold text-solar-700 hover:underline"
-          >
-            Ver el reporte de despacho
-          </Link>
+          {(!cancelada || validacion.despacho) && (
+            <Link
+              to={`/validacion/seguimiento/${validacion.cotizacion_id}`}
+              className="mt-3 inline-block text-sm font-semibold text-solar-700 hover:underline"
+            >
+              Ver el reporte de despacho
+            </Link>
+          )}
         </div>
       ) : (
         <>

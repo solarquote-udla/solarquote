@@ -49,6 +49,7 @@ def _respuesta(proyecto: Proyecto, avance: servicio.Avance | None = None) -> Pro
         tiene_boceto=avance is not None and proyecto.id in avance.boceto,
         cotizacion_id=avance.cotizacion[proyecto.id][0] if avance and proyecto.id in avance.cotizacion else None,
         numero_proforma=avance.cotizacion[proyecto.id][1] if avance and proyecto.id in avance.cotizacion else None,
+        cancelado=avance is not None and proyecto.id in avance.cancelado,
         created_at=proyecto.created_at,
         updated_at=proyecto.updated_at,
     )

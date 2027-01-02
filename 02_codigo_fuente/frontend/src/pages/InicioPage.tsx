@@ -120,7 +120,7 @@ function ProyectosRecientes() {
                     <td className={`${celda} text-acero-700`}>{p.cliente.nombre}</td>
                     <td className={`${celda} text-acero-600`}>{p.ubicacion ?? ""}</td>
                     <td className={`${celda} whitespace-nowrap`}>
-                      <EstadoProyectoBadge estado={p.estado} />
+                      <EstadoProyectoBadge estado={p.estado} cancelado={p.cancelado} />
                     </td>
                     <td className={`${celda} whitespace-nowrap text-acero-600`}>{fechaHora(p.updated_at)}</td>
                     <td className={`${celda} whitespace-nowrap text-right`}>

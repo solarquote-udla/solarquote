@@ -44,6 +44,10 @@ class Cotizacion(Base):
             "(estado = 'instalada') = (instalada_at IS NOT NULL)",
             name="ck_cotizaciones_instalacion",
         ),
+        CheckConstraint(
+            "cancelada_at IS NULL OR estado <> 'instalada'",
+            name="ck_cotizaciones_cancelacion",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -143,6 +147,11 @@ class Cotizacion(Base):
     instalada_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     instalada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"), nullable=True)
 
+    # Cancelada: el trabajo no sigue, pero la proforma queda en el historial.
+    # `estado` conserva la etapa a la que llegó.
+    cancelada_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -178,6 +187,7 @@ class Cotizacion(Base):
     proyecto: Mapped["Proyecto | None"] = relationship()  # noqa: F821
     usuario: Mapped["Usuario"] = relationship(foreign_keys=[usuario_id])  # noqa: F821
     instalada_por: Mapped["Usuario | None"] = relationship(foreign_keys=[instalada_por_id])  # noqa: F821
+    cancelada_por: Mapped["Usuario | None"] = relationship(foreign_keys=[cancelada_por_id])  # noqa: F821
 
     # Validación de materiales (RF-14 y RF-15): a lo sumo uno de cada uno
     despacho: Mapped["Despacho | None"] = relationship(cascade="all, delete-orphan", uselist=False)  # noqa: F821

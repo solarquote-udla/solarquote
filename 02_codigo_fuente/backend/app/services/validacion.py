@@ -179,6 +179,10 @@ def _bloquear(db: Session, cotizacion_id: int, estado_esperado: EstadoCotizacion
     )
     if cotizacion is None:
         raise CotizacionNoEncontrada(f"No existe la cotización {cotizacion_id}")
+    if cotizacion.cancelada_at is not None:
+        raise EstadoNoPermitido(
+            f"No se puede {accion}: la propuesta {cotizacion.numero_proforma or cotizacion.id} está cancelada."
+        )
     if cotizacion.estado != estado_esperado:
         raise EstadoNoPermitido(
             f"No se puede {accion}: la propuesta {cotizacion.numero_proforma or cotizacion.id} "
@@ -245,7 +249,7 @@ def listar(
     consulta = (
         select(Cotizacion, Despacho.created_at)
         .outerjoin(Despacho, Despacho.cotizacion_id == Cotizacion.id)
-        .where(Cotizacion.estado.in_(estados))
+        .where(Cotizacion.estado.in_(estados), Cotizacion.cancelada_at.is_(None))
         .order_by(Cotizacion.created_at.desc())
         .limit(LIMITE_LISTA)
     )
@@ -303,6 +307,8 @@ def contar_varillas(db: Session, cotizacion_id: int, foto: Foto) -> dict:
     cotizacion = db.get(Cotizacion, cotizacion_id)
     if cotizacion is None:
         raise CotizacionNoEncontrada(f"No existe la cotización {cotizacion_id}")
+    if cotizacion.cancelada_at is not None:
+        raise EstadoNoPermitido("La propuesta está cancelada: no hay lote por contar.")
     if cotizacion.estado != EstadoCotizacion.COTIZADA:
         raise EstadoNoPermitido(f"La propuesta ya está {cotizacion.estado.value}: no hay lote por contar.")
     validar_foto(foto)
@@ -580,6 +586,7 @@ def a_respuesta(c: Cotizacion) -> ValidacionLeer:
         cliente_nombre=c.cliente_nombre,
         proyecto_nombre=c.proyecto_nombre,
         estado=c.estado,
+        cancelada_at=c.cancelada_at,
         created_at=c.created_at,
         materiales=materiales,
         despacho=_despacho(c.despacho) if c.despacho else None,

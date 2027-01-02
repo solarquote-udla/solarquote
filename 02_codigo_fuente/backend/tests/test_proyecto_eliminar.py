@@ -132,6 +132,7 @@ def test_elimina_la_cotizacion_sin_enviar_y_deja_el_material(api, db, h, proyect
             {"estado": EstadoCotizacion.INSTALADA, "instalada_at": datetime(2026, 12, 20, tzinfo=timezone.utc)},
             "ya está instalada",
         ),
+        ({"cancelada_at": datetime(2026, 12, 20, tzinfo=timezone.utc)}, "está cancelada"),
     ],
 )
 def test_no_elimina_si_ya_se_envio_o_se_despacho(api, db, h, proyecto, usuario, campos, motivo):

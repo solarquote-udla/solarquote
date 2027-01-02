@@ -10,6 +10,7 @@ ese momento: es una copia fija y no se recalcula después.
 
 from datetime import date, datetime, time
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Literal
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
@@ -56,6 +57,14 @@ class CotizacionNoEncontrada(ValueError):
 
 class CotizacionNoEditable(ValueError):
     """Ya se despachó o ya se envió al cliente: no se puede corregir."""
+
+
+class CotizacionCancelada(ValueError):
+    """Está cancelada: no se envía, no se corrige y no avanza de etapa."""
+
+
+class CotizacionNoCancelable(ValueError):
+    """Ya está instalada: el trabajo terminó."""
 
 
 class MaterialNoEncontrado(ValueError):
@@ -284,8 +293,15 @@ def _bloquear_cotizacion(db: Session, cotizacion_id: int) -> Cotizacion:
     return cotizacion
 
 
+def verificar_no_cancelada(cotizacion: Cotizacion) -> None:
+    if cotizacion.cancelada_at is not None:
+        raise CotizacionCancelada(f"La propuesta {cotizacion.numero_proforma or cotizacion.id} está cancelada.")
+
+
 def _verificar_editable(cotizacion: Cotizacion) -> None:
     proforma = cotizacion.numero_proforma or cotizacion.id
+    if cotizacion.cancelada_at is not None:
+        raise CotizacionNoEditable(f"La propuesta {proforma} está cancelada: no se puede corregir.")
     if cotizacion.enviada_at is not None:
         raise CotizacionNoEditable(f"La propuesta {proforma} ya se envió al cliente: no se puede corregir.")
     if cotizacion.estado != EstadoCotizacion.COTIZADA:
@@ -460,8 +476,28 @@ def marcar_enviada(db: Session, cotizacion_id: int) -> Cotizacion:
     tiene sentido marcarla aunque ya se haya despachado.
     """
     cotizacion = _bloquear_cotizacion(db, cotizacion_id)
+    verificar_no_cancelada(cotizacion)
     if cotizacion.enviada_at is None:
         cotizacion.enviada_at = datetime.now(ZONA_ECUADOR)
+        db.commit()
+        db.refresh(cotizacion)
+    return cotizacion
+
+
+def cancelar_cotizacion(db: Session, cotizacion_id: int, usuario: Usuario) -> Cotizacion:
+    """
+    Cancela el trabajo sin borrar nada: la proforma, el despacho y la
+    recepción siguen en el historial. Se puede en cualquier etapa antes de
+    la instalación. Idempotente: no pisa la fecha ni quién la canceló.
+    """
+    cotizacion = _bloquear_cotizacion(db, cotizacion_id)
+    if cotizacion.estado == EstadoCotizacion.INSTALADA:
+        raise CotizacionNoCancelable(
+            f"La propuesta {cotizacion.numero_proforma or cotizacion.id} ya está instalada: no se puede cancelar."
+        )
+    if cotizacion.cancelada_at is None:
+        cotizacion.cancelada_at = datetime.now(ZONA_ECUADOR)
+        cotizacion.cancelada_por_id = usuario.id
         db.commit()
         db.refresh(cotizacion)
     return cotizacion
@@ -474,7 +510,7 @@ def listar_cotizaciones(
     db: Session,
     *,
     buscar: str | None = None,
-    estado: EstadoCotizacion | None = None,
+    estado: EstadoCotizacion | Literal["cancelada"] | None = None,
     desde: date | None = None,
     hasta: date | None = None,
     pagina: int = 1,
@@ -488,7 +524,8 @@ def listar_cotizaciones(
     hechas al vuelo, sin `cliente_id`. También busca en `numero_proforma`,
     ya que RF-10 pide poder encontrar una cotización por su proforma.
     `desde`/`hasta` filtran por la fecha de emisión (`created_at`),
-    inclusive en los dos extremos.
+    inclusive en los dos extremos. Una cancelada solo sale con el filtro
+    "cancelada" o sin filtro de estado, no en la etapa a la que llegó.
     """
     query = db.query(Cotizacion)
     if buscar:
@@ -499,8 +536,10 @@ def listar_cotizaciones(
                 Cotizacion.numero_proforma.ilike(patron, escape="\\"),
             )
         )
-    if estado is not None:
-        query = query.filter(Cotizacion.estado == estado)
+    if estado == "cancelada":
+        query = query.filter(Cotizacion.cancelada_at.is_not(None))
+    elif estado is not None:
+        query = query.filter(Cotizacion.estado == estado, Cotizacion.cancelada_at.is_(None))
     if desde is not None:
         query = query.filter(Cotizacion.created_at >= datetime.combine(desde, time.min, tzinfo=ZONA_ECUADOR))
     if hasta is not None:

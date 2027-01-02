@@ -87,7 +87,9 @@ El `PATCH` corrige nombre, ubicación, coordenadas y notas. **No** cambia
 
 El `DELETE` borra el proyecto con su terreno, equipo, layout, boceto y
 cotización. Responde `409` si la proforma ya se envió al cliente o si ya se
-despachó material: ese proyecto se queda por el historial.
+despachó material: ese proyecto se cancela desde su cotización
+(`cotizaciones.cancelada_at`) y se queda en el historial. `Proyecto` no
+guarda la cancelación; el listado la informa en `cancelado`.
 
 Un detalle de diseño: el listado indica si cada proyecto ya tiene terreno
 (`tiene_terreno`). Se resuelve con una consulta aparte en el servicio y no

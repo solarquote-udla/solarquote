@@ -172,6 +172,7 @@ class ValidacionLeer(BaseModel):
     cliente_nombre: str
     proyecto_nombre: str | None
     estado: EstadoCotizacion
+    cancelada_at: datetime | None
     created_at: datetime
     materiales: list[MaterialAValidarLeer]
     despacho: DespachoLeer | None

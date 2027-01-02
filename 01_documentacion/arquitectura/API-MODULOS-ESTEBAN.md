@@ -193,6 +193,12 @@ quedó persistido, no vuelve a calcular nada.
 | `POST` | `/api/cotizaciones` | `generar_layout` o `cargar_boceto` | `201` `CotizacionLeer` | Crear y calcular |
 | `GET` | `/api/cotizaciones` | `historial` o `generar_layout` | `200` `CotizacionesPaginaLeer` | Historial, con filtros y paginación |
 | `GET` | `/api/cotizaciones/{id}` | igual | `200` `CotizacionDetalleLeer` | Detalle completo |
+| `POST` | `/api/cotizaciones/{id}/cancelar` | `generar_layout` o `cargar_boceto` | `200` `CotizacionDetalleLeer` | Cancelar sin borrar del historial |
+
+Una cotización cancelada conserva su `estado` (la etapa a la que llegó) y
+lleva la fecha en `cancelada_at`. Ya no se envía, no se corrige, no se
+despacha y no cuenta en los indicadores de cotizaciones del tablero. No se
+puede cancelar una instalada (`409`).
 
 El permiso para crear es el mismo que para generar un layout o cargar un
 boceto: cotizar no es un permiso aparte, es parte del flujo de cálculo. El
@@ -270,7 +276,7 @@ Parámetros de consulta, todos opcionales:
 | Parámetro | Tipo | Efecto |
 |---|---|---|
 | `buscar` | texto | Coincidencia parcial contra cliente o número de proforma |
-| `estado` | enum | `cotizada`, `despachada`, `recibida`, `instalada` |
+| `estado` | texto | `cotizada`, `despachada`, `recibida`, `instalada` o `cancelada`; las canceladas no salen en las otras etapas |
 | `desde` / `hasta` | fecha | Emitidas en ese rango, inclusive |
 | `pagina` | int (≥ 1) | Por defecto 1 |
 | `por_pagina` | int (1 a 100) | Por defecto 20 |

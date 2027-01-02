@@ -1,3 +1,4 @@
+import { ESTILO_ETIQUETA_CANCELADO } from "@/components/estadosCotizacion";
 import { ETIQUETAS_ESTADO_PROYECTO, EstadoProyecto } from "@/types/api";
 
 const ESTILOS: Record<EstadoProyecto, string> = {
@@ -7,12 +8,12 @@ const ESTILOS: Record<EstadoProyecto, string> = {
   [EstadoProyecto.COTIZADO]: "bg-green-100 text-green-800",
 };
 
-export function EstadoProyectoBadge({ estado }: { estado: EstadoProyecto }) {
+export function EstadoProyectoBadge({ estado, cancelado = false }: { estado: EstadoProyecto; cancelado?: boolean }) {
   return (
     <span
-      className={`inline-block rounded-sm px-1.5 py-px text-xs font-medium ${ESTILOS[estado]}`}
+      className={`inline-block rounded-sm px-1.5 py-px text-xs font-medium ${cancelado ? ESTILO_ETIQUETA_CANCELADO : ESTILOS[estado]}`}
     >
-      {ETIQUETAS_ESTADO_PROYECTO[estado]}
+      {cancelado ? "Cancelado" : ETIQUETAS_ESTADO_PROYECTO[estado]}
     </span>
   );
 }
