@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { FormularioCliente } from "@/components/FormularioCliente";
 import { useAccionUnica } from "@/hooks/useAccionUnica";
 import { useCambiosSinGuardar } from "@/hooks/useCambiosSinGuardar";
 import { useAvisos } from "@/hooks/useAvisos";
@@ -96,7 +97,15 @@ export function CargarBocetoPage() {
   );
   const cancelador = useRef<AbortController | null>(null);
 
-  const hayCambios = paso !== null || archivo !== null || (proyecto === null && (nombre.trim() !== "" || clienteId !== ""));
+  // Registrar el cliente aquí mismo, como en el Paso 1 (sesión con Santi del 24 de diciembre: con la base vacía no podía seguir)
+  const [nuevoCliente, setNuevoCliente] = useState(false);
+  const [clienteSinGuardar, setClienteSinGuardar] = useState(false);
+
+  const hayCambios =
+    paso !== null ||
+    archivo !== null ||
+    (proyecto === null && (nombre.trim() !== "" || clienteId !== "")) ||
+    (nuevoCliente && clienteSinGuardar);
   const permitirSalida = useCambiosSinGuardar(hayCambios);
 
   useEffect(() => {
@@ -395,11 +404,19 @@ export function CargarBocetoPage() {
                   </select>
                 )}
                 {!proyecto && clientes.length === 0 && (
-                  <span className="mt-1 block font-normal text-acero-500">
-                    No hay clientes activos. Regístralo primero en Operaciones, Clientes.
-                  </span>
+                  <span className="mt-1 block font-normal text-acero-500">Todavía no hay clientes: regístralo con «Nuevo cliente».</span>
                 )}
               </label>
+              {!proyecto && (
+                <button
+                  type="button"
+                  className="text-xs font-medium text-solar-700 hover:underline disabled:opacity-50"
+                  disabled={paso !== null}
+                  onClick={() => setNuevoCliente(true)}
+                >
+                  + Nuevo cliente
+                </button>
+              )}
               <div className="flex justify-between text-sm">
                 <span className="text-acero-500">Proforma</span>
                 <span className="text-acero-700">{proyecto?.numero_proforma ?? "Se asigna al confirmar"}</span>
@@ -428,6 +445,36 @@ export function CargarBocetoPage() {
           {impedimento && !paso && <p className="text-xs text-acero-500">{impedimento}</p>}
         </aside>
       </div>
+
+      {nuevoCliente && (
+        <div
+          className="fixed inset-0 z-[1000] flex items-start justify-center overflow-y-auto bg-acero-900/50 p-4 sm:p-10"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Nuevo cliente"
+        >
+          <div className="w-full max-w-2xl">
+            <FormularioCliente
+              cliente={null}
+              onCambiosSinGuardar={setClienteSinGuardar}
+              onCancelar={() => {
+                setNuevoCliente(false);
+                setClienteSinGuardar(false);
+              }}
+              onGuardado={(c) => {
+                setClientes((lista) =>
+                  [...lista.filter((x) => x.id !== c.id), { id: c.id, nombre: c.nombre, identificacion: c.identificacion, activo: c.activo }].sort((a, b) =>
+                    a.nombre.localeCompare(b.nombre),
+                  ),
+                );
+                setClienteId(String(c.id));
+                setNuevoCliente(false);
+                setClienteSinGuardar(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

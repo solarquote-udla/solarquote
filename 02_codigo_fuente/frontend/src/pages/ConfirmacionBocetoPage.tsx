@@ -176,11 +176,6 @@ function EsquemaTipos({ tipos }: { tipos: TipoEsquema[] }) {
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-acero-500">
-        Cada tipo de bloque dibujado a la misma escala y orientado como en el plano. L son los paneles en el largo (la pendiente) y A los
-        paneles a lo ancho. Compacto (verde) es A = 3 × L, la proporción que HEXtructure recomienda por resistencia a sismos; no compacto
-        (ámbar) se puede cotizar igual, bajo responsabilidad.
-      </p>
     </div>
   );
 }
@@ -460,6 +455,13 @@ export function ConfirmacionBocetoPage() {
                 </div>
               ))}
             </div>
+            {(boceto.bloques_escalonados ?? 0) > 0 && (
+              <p className="mt-2 text-xs text-acero-500">
+                {boceto.bloques_escalonados === 1
+                  ? "1 bloque escalonado se cotiza como una sola estructura, por línea de soporte."
+                  : `${boceto.bloques_escalonados} bloques escalonados se cotizan como una sola estructura, por línea de soporte.`}
+              </p>
+            )}
             <p className="mt-2 text-xs text-acero-500">
               {numero(totalBloques, 0)} {totalBloques === 1 ? "bloque" : "bloques"} en total.
               {potencia !== null && ` kWp = ${numero(totalPaneles, 0)} paneles × ${numero(boceto.panel.potencia_wp!, 0)} Wp ÷ 1.000.`}

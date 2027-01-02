@@ -97,6 +97,11 @@ describe("Menú en el celular", () => {
     expect(boton.closest("[inert]")).toBeNull();
   });
 
+  it("el contenido es el ancestro posicionado de lo absoluto, para que la página no se alargue en blanco", () => {
+    abrirPantalla();
+    expect(document.querySelector("main")?.className).toContain("relative");
+  });
+
   it("sin abrirlo no mueve el foco", () => {
     abrirPantalla();
     expect(document.activeElement).toBe(document.body);

@@ -72,3 +72,27 @@ def test_rechaza_a_no_positivo(A):
 def test_rechaza_b_no_positivo(B):
     with pytest.raises(ValueError):
         calcular_materiales(L=4, A=2, B=B)
+
+
+# Bloques escalonados por línea de soporte (sesión con Santi del 24 de diciembre)
+
+from app.services.calculo_materiales import ajuste_escalonado, materiales_por_lineas  # noqa: E402
+
+
+@pytest.mark.parametrize(("L", "A"), [(4, 3), (6, 2), (18, 14), (2, 1)])
+def test_por_lineas_un_rectangulo_da_lo_mismo_que_la_formula(L, A):
+    assert materiales_por_lineas([L] * (A + 1), [A] * L) == calcular_materiales(L, A, 1)
+
+
+def test_un_escalonado_resta_las_puntas_de_mas_de_sus_partes():
+    """
+    Un bloque de 4 columnas: dos de 10 filas y dos de 7, partido en 2 × 10 y
+    2 × 7. Por partes hay 11 + 8 = 19 líneas de soporte; como una sola
+    estructura, 11. Cada línea de menos es una punta: -8 VAR1350 y -16 SOP_V_E.
+    """
+    ajuste = ajuste_escalonado([4] * 8 + [2] * 3, [10, 10, 7, 7], [(2, 10), (2, 7)])
+    assert ajuste["SOP_V_E"] == -16
+    assert ajuste["VAR1350"] == -8
+    assert ajuste["SOP_V"] == 8
+    # Las varillas de 1650 y las columnas no cambian
+    assert ajuste["VAR1650"] == 0 and ajuste["CLAMP_F"] == 0 and ajuste["CLAMP_I"] == 0
