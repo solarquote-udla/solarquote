@@ -30,9 +30,6 @@ const MATERIALES: Record<string, string> = {
   CLAMP_I: "3240",
 };
 
-/** En planta solo se cuentan y despachan las varillas (DESPACHO_CODIGOS) */
-const VARILLAS = ["VAR1650", "VAR1350", "ANT_VAR"];
-
 const PNG_DE_PRUEBA = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
@@ -56,6 +53,15 @@ function conMiles(cantidad: string) {
 function rucDePrueba() {
   const aleatorio = String(Math.floor(Math.random() * 1e7)).padStart(7, "0");
   return `179${aleatorio}001`;
+}
+
+/** Marca cada material del lote con todo lo cotizado; la logística no se despacha. */
+async function marcarTodo(page: Page) {
+  for (const [codigo, cantidad] of Object.entries(MATERIALES)) {
+    await page.getByRole("button", { name: `Enviar todo ${codigo}`, exact: true }).click();
+    await expect(page.getByLabel(`Despachada ${codigo}`, { exact: true })).toHaveValue(cantidad);
+  }
+  await expect(page.getByLabel("Despachada LOG", { exact: true })).toHaveCount(0);
 }
 
 test.describe.configure({ mode: "serial" });
@@ -196,10 +202,7 @@ test("Caso de referencia: despacho en planta y recepción en terreno", async ({ 
     await page.getByRole("searchbox", { name: "Buscar cotización" }).fill(proforma);
     await page.getByRole("link", { name: new RegExp(proforma) }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/despacho/${cotizacionId}$`));
-    for (const codigo of VARILLAS) {
-      await expect(page.getByLabel(`Despachada ${codigo}`, { exact: true })).toHaveValue(MATERIALES[codigo]);
-    }
-    await expect(page.getByLabel("Despachada CLAMP_F", { exact: true })).toHaveCount(0);
+    await marcarTodo(page);
     await page.getByLabel("Despachada VAR1350", { exact: true }).fill("1043");
     await page.getByLabel(/^Destino/).fill("Planta de referencia");
     await page.getByLabel(/^Justificación de diferencias/).fill("Una varilla de 1350 salió torcida y se repone en el siguiente envío.");
@@ -275,15 +278,12 @@ test("Personal de Producción: despacho completo y recepción con faltantes", as
     }
   });
 
-  await test.step("Despacho: salen todas las varillas cotizadas", async () => {
+  await test.step("Despacho: salen todos los materiales cotizados", async () => {
     await page.goto("/validacion/despacho");
     await page.getByRole("searchbox", { name: "Buscar cotización" }).fill(numero);
     await page.getByRole("link", { name: new RegExp(numero) }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/despacho/${id}$`));
-    for (const codigo of VARILLAS) {
-      await expect(page.getByLabel(`Despachada ${codigo}`, { exact: true })).toHaveValue(MATERIALES[codigo]);
-    }
-    await expect(page.getByLabel("Despachada CLAMP_F", { exact: true })).toHaveCount(0);
+    await marcarTodo(page);
     await page.getByLabel(/^Destino/).fill("Planta de referencia");
     await page.getByRole("button", { name: "Confirmar despacho" }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/seguimiento/${id}$`));

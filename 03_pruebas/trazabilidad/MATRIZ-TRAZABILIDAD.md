@@ -294,7 +294,9 @@ Evidencia: PR #40 y #43.
 | Trazabilidad: fabricó, soldó, contó, despachó, destino, fecha | `test_validacion`: `test_despacho_sin_diferencias_pasa_a_despachada`, `test_trazabilidad_obligatoria_y_cantidades_no_negativas` |
 | Conteo con IA de los extremos de varilla | `ia: test_conteo` (14 pruebas, API de Claude simulada); `test_validacion`: `test_conteo_de_varillas_reenvia_la_foto_a_ia_service`, `test_conteo_errores`; `validacion.test.tsx`: "el conteo de la IA llena la cantidad despachada", "si la IA no está disponible la foto queda como evidencia" |
 | Fotos JPG o PNG hasta 10 MB, guardadas como evidencia | `test_validacion`: `test_fotos_del_despacho_se_guardan_y_se_pueden_ver`, `test_fotos_invalidas_se_rechazan_sin_despachar`, `test_foto_de_mas_de_10_mb` |
-| Un solo despacho por propuesta, también con dos confirmaciones a la vez | `test_validacion`: `test_no_se_despacha_dos_veces`, `test_dos_despachos_simultaneos_solo_uno_gana`; `validacion.test.tsx`: "confirma una sola vez" |
+| Salen todos los materiales menos la logística; la IA solo cuenta varillas | `test_validacion`: `test_todo_se_despacha_menos_la_logistica_y_la_ia_solo_cuenta_varillas`; `validacion.test.tsx`: "el lote trae todos los materiales menos la logística, sin nada marcado" |
+| El sistema avisa cuánto falta por enviar y se completa con otro despacho | `test_validacion`: `test_lo_que_no_salio_queda_por_enviar_y_va_en_otro_despacho`, `test_la_lista_dice_a_cual_le_falta_material_por_enviar`; `validacion.test.tsx`: "avisa cuánto falta de lo que se deja vacío y cuánto va de más", "un lote incompleto muestra solo lo que falta y registra el despacho 2" |
+| La misma confirmación no despacha dos veces, tampoco con dos a la vez | `test_validacion`: `test_no_se_despacha_dos_veces`, `test_la_misma_confirmacion_repetida_no_despacha_dos_veces`, `test_dos_despachos_simultaneos_solo_uno_gana`; `validacion.test.tsx`: "confirma una sola vez" |
 | Reporte de despacho | `validacion.test.tsx`: "muestra la línea de tiempo y los reportes de despacho y recepción" |
 | Solo con permiso (Personal de Producción por defecto) | `test_validacion`: `test_permisos_de_cada_opcion` |
 
