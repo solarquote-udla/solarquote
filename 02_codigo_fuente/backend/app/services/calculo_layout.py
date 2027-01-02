@@ -783,6 +783,39 @@ def electrica_inversor(
 # Asignación de bloques a inversores
 
 
+# Bloques cuya esquina está a menos de esto a lo ancho son de la misma
+# columna: en terrenos girados la misma columna puede diferir en milímetros
+TOLERANCIA_COLUMNA_M = 0.05
+
+
+def columnas_de_bloques(vertices: Sequence[list[list[float]]], angulo_norte: float = 0.0) -> list[list[int]]:
+    """
+    Índices de los bloques agrupados por columna, de oeste a este, y cada
+    columna de sur a norte. Dos bloques son de la misma columna si sus
+    esquinas suroeste están a menos de TOLERANCIA_COLUMNA_M a lo ancho.
+    """
+    theta = math.radians(angulo_norte)
+    cos_t, sin_t = math.cos(theta), math.sin(theta)
+
+    def posicion_local(i: int) -> tuple[float, float]:
+        # Esquina suroeste llevada al marco con el norte hacia +Y
+        x, y = vertices[i][3]
+        return (x * cos_t - y * sin_t, y * cos_t + x * sin_t)
+
+    columnas: list[list[int]] = []
+    inicio_columna = 0.0
+    for i in sorted(range(len(vertices)), key=lambda k: posicion_local(k)[0]):
+        x = posicion_local(i)[0]
+        if columnas and x - inicio_columna <= TOLERANCIA_COLUMNA_M:
+            columnas[-1].append(i)
+        else:
+            columnas.append([i])
+            inicio_columna = x
+    for columna in columnas:
+        columna.sort(key=lambda k: posicion_local(k)[1])
+    return columnas
+
+
 def asignar_inversores(
     bloques: Sequence[tuple[list[list[float]], int]],
     potencias_kw: Sequence[float],
@@ -792,7 +825,7 @@ def asignar_inversores(
     A qué inversor va cada bloque: el número del inversor (0 = el primero).
 
     `bloques` son pares (vértices, paneles). Los bloques se recorren de
-    oeste a este por franja y, dentro de cada franja, de sur a norte (el
+    oeste a este por columna y, dentro de cada columna, de sur a norte (el
     mismo orden en que el algoritmo los ubica), y se cortan en tramos
     seguidos. Así cada inversor recibe un sector compacto de la planta,
     que es lo que acorta el cableado.
@@ -800,7 +833,9 @@ def asignar_inversores(
     Cada inversor recibe paneles en proporción a su potencia: con dos
     iguales, mitad y mitad. Un bloque no se parte, así que el reparto
     exacto se aproxima: el bloque va al inversor en cuyo tramo cae su
-    punto medio.
+    punto medio. Si el corte cae en una columna, esa columna se parte:
+    Lenin (29 de diciembre) prefiere inversores parejos a columnas enteras,
+    porque el que lleva más carga se calienta y se deteriora antes.
 
     Si hay más inversores que bloques, alguno queda sin bloques; la
     pantalla lo avisa.
@@ -811,15 +846,9 @@ def asignar_inversores(
     if len(potencias_kw) <= 1:
         return [0] * n
 
-    theta = math.radians(angulo_norte)
-    cos_t, sin_t = math.cos(theta), math.sin(theta)
-
-    def posicion_local(i: int) -> tuple[float, float]:
-        # Esquina suroeste llevada al marco con el norte hacia +Y
-        x, y = bloques[i][0][3]
-        return (round(x * cos_t - y * sin_t, 1), y * cos_t + x * sin_t)
-
-    orden = sorted(range(n), key=posicion_local)
+    # Columnas agrupadas por cercanía: redondeando la x, una misma columna
+    # en 10,049 y 10,051 m se partía y sus bloques se intercalaban
+    orden = [i for columna in columnas_de_bloques([v for v, _ in bloques], angulo_norte) for i in columna]
 
     total = sum(paneles for _, paneles in bloques)
     suma = sum(potencias_kw)

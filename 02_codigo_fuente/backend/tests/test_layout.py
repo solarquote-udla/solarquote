@@ -27,6 +27,7 @@ from app.services.calculo_layout import (
     ParametrosLayout as _ParametrosLayout,
     asignar_inversores,
     aviso_reparto,
+    columnas_de_bloques,
     cumple_proporcion,
     medida_fila,
     electrica_inversor,
@@ -640,3 +641,43 @@ def test_el_aviso_no_sugiere_otro_ancho():
     """10 × 21 no entra en el caso de referencia y no es compacto: el aviso solo dice la causa."""
     aviso = aviso_reparto([560, 280, 560, 280], [300] * 4, 720)
     assert "×" not in aviso and "Prueba" not in aviso
+
+
+def _bloque_en(x: float, y: float, paneles: int = 48):
+    """Bloque de 9 × 12 m con la esquina suroeste en (x, y), en el orden SE, NE, NO, SO."""
+    return ([[x + 9, y], [x + 9, y + 12], [x, y + 12], [x, y]], paneles)
+
+
+def _paneles_por_inversor(bloques, asignacion, cantidad):
+    return [sum(p for (_, p), k in zip(bloques, asignacion) if k == i) for i in range(cantidad)]
+
+
+def test_con_dos_inversores_iguales_se_parte_la_columna_del_medio():
+    """
+    El ejemplo que se le consultó a Lenin: tres columnas de 4 bloques de 48
+    paneles y dos inversores iguales. Quedan parejos (288 y 288): la columna
+    del medio se parte, la mitad sur para el primero y la norte para el segundo.
+    """
+    bloques = [_bloque_en(x, 13 * k) for x in (0, 10, 20) for k in range(4)]
+    asignacion = asignar_inversores(bloques, [150, 150])
+    assert _paneles_por_inversor(bloques, asignacion, 2) == [288, 288]
+    assert asignacion[:4] == [0, 0, 0, 0]
+    assert asignacion[4:8] == [0, 0, 1, 1]
+    assert asignacion[8:] == [1, 1, 1, 1]
+
+
+def test_una_columna_que_difiere_en_milimetros_no_intercala_inversores():
+    """En terrenos girados la misma columna puede quedar en 10,049 y 10,051 m."""
+    bloques = (
+        [_bloque_en(0, 13 * k) for k in range(4)]
+        + [_bloque_en(10.049 if k % 2 == 0 else 10.051, 13 * k) for k in range(4)]
+        + [_bloque_en(20, 13 * k) for k in range(4)]
+    )
+    asignacion = asignar_inversores(bloques, [150, 150])
+    assert asignacion[4:8] == [0, 0, 1, 1]
+    assert _paneles_por_inversor(bloques, asignacion, 2) == [288, 288]
+
+
+def test_columnas_de_bloques_agrupa_de_oeste_a_este_y_de_sur_a_norte():
+    vertices = [v for v, _ in [_bloque_en(10.051, 13), _bloque_en(0, 0), _bloque_en(10.049, 0)]]
+    assert columnas_de_bloques(vertices) == [[1], [2, 0]]
