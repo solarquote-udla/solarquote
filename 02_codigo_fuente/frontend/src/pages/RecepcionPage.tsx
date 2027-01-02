@@ -67,21 +67,20 @@ interface MaterialPorRecibir {
   material_id: number;
   codigo: string;
   nombre: string;
-  /** Las varillas, lo despachado; lo demás (soportes, clamps), lo cotizado */
+  /** Lo que salió de planta, sumando todos los despachos */
   esperada: number;
 }
 
-/** Todo lo cotizado menos la logística, aunque en planta solo se despachen las varillas */
+/** Todo lo cotizado menos la logística */
 function materialesPorRecibir(v: Validacion | null): MaterialPorRecibir[] {
   if (!v) return [];
-  const despachadas = new Map((v.despacho?.items ?? []).map((i) => [i.material_id, i.cantidad_despachada]));
   return v.materiales
     .filter((m) => m.se_recibe)
     .map((m) => ({
       material_id: m.material_id,
       codigo: m.codigo,
       nombre: m.nombre,
-      esperada: despachadas.get(m.material_id) ?? m.cantidad,
+      esperada: m.despachada,
     }));
 }
 
@@ -171,6 +170,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
   }, [cotizacionId]);
 
   const items = useMemo(() => materialesPorRecibir(validacion), [validacion]);
+  const ultimoDespacho = validacion?.despachos.at(-1);
   const porRecibir = !validacion?.cancelada_at && validacion?.estado === EstadoCotizacion.DESPACHADA;
 
   const conteo = {
@@ -315,9 +315,9 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
         <div>
           <p className="font-mono text-sm text-solar-700">{validacion.numero_proforma}</p>
           <p className="text-lg font-semibold text-acero-900">{validacion.cliente_nombre}</p>
-          {validacion.despacho && (
+          {ultimoDespacho && (
             <p className="text-sm text-acero-500">
-              Despachado {fechaHora(validacion.despacho.created_at)} a {validacion.despacho.destino}
+              Despachado {fechaHora(ultimoDespacho.created_at)} a {ultimoDespacho.destino}
             </p>
           )}
         </div>

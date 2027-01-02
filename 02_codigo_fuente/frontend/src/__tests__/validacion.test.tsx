@@ -10,7 +10,7 @@ import { DespachoPage } from "@/pages/DespachoPage";
 import { RecepcionPage } from "@/pages/RecepcionPage";
 import { SeguimientoPage } from "@/pages/SeguimientoPage";
 import * as servicio from "@/services/validacion";
-import type { Validacion } from "@/types/api";
+import type { MaterialAValidar, Validacion } from "@/types/api";
 
 import { montar } from "./utilidades";
 
@@ -33,6 +33,7 @@ vi.mock("@/services/validacion", async (original) => ({
       estado: "cotizada",
       created_at: "2026-10-20T10:00:00Z",
       fecha_despacho: null,
+      falta_despachar: false,
     },
   ]),
   listarPorRecibir: vi.fn(async () => [
@@ -44,6 +45,7 @@ vi.mock("@/services/validacion", async (original) => ({
       estado: "despachada",
       created_at: "2026-10-20T10:00:00Z",
       fecha_despacho: "2026-10-22T10:00:00Z",
+      falta_despachar: true,
     },
   ]),
   obtenerValidacion: vi.fn(),
@@ -55,12 +57,28 @@ vi.mock("@/services/validacion", async (original) => ({
   obtenerReporteRecepcion: vi.fn(),
 }));
 
-const MATERIALES = [
-  { material_id: 10, codigo: "VAR1650", nombre: "Varilla 1650 mm", unidad: "u", cantidad: 352, se_despacha: true, se_recibe: true },
-  { material_id: 11, codigo: "VAR1350", nombre: "Varilla 1350 mm", unidad: "u", cantidad: 374, se_despacha: true, se_recibe: true },
-  { material_id: 12, codigo: "CLAMP_F", nombre: "Clamp final", unidad: "u", cantidad: 120, se_despacha: false, se_recibe: true },
-  { material_id: 13, codigo: "LOG", nombre: "Logística", unidad: "servicio", cantidad: 1, se_despacha: false, se_recibe: false },
-];
+const MATERIALES: MaterialAValidar[] = [
+  { material_id: 10, codigo: "VAR1650", nombre: "Varilla 1650 mm", cantidad: 352, se_cuenta: true },
+  { material_id: 11, codigo: "VAR1350", nombre: "Varilla 1350 mm", cantidad: 374, se_cuenta: true },
+  { material_id: 12, codigo: "CLAMP_F", nombre: "Clamp final", cantidad: 120, se_cuenta: false },
+  { material_id: 13, codigo: "LOG", nombre: "Logística", cantidad: 1, se_cuenta: false },
+].map((m) => ({
+  ...m,
+  unidad: "u",
+  se_despacha: m.codigo !== "LOG",
+  se_recibe: m.codigo !== "LOG",
+  despachada: 0,
+  falta_despachar: m.codigo === "LOG" ? 0 : m.cantidad,
+}));
+
+/** Los materiales después de despachar estas cantidades */
+const conDespachadas = (enviadas: Record<string, number>): MaterialAValidar[] =>
+  MATERIALES.map((m) => ({
+    ...m,
+    despachada: enviadas[m.codigo] ?? 0,
+    falta_despachar: m.se_despacha ? Math.max(0, m.cantidad - (enviadas[m.codigo] ?? 0)) : 0,
+  }));
+const DESPACHADOS = conDespachadas({ VAR1650: 350, VAR1350: 374, CLAMP_F: 120 });
 
 const etapas = (alcanzadas: number) =>
   (["cotizada", "despachada", "recibida", "instalada"] as const).map((estado, i) => ({
@@ -71,6 +89,7 @@ const etapas = (alcanzadas: number) =>
   }));
 
 const DESPACHO = {
+  numero: 1,
   encargado: "Jorge Vela",
   destino: "San Pablo",
   justificacion: "Dos varillas con fallas",
@@ -82,6 +101,7 @@ const DESPACHO = {
       codigo: "VAR1650",
       nombre: "Varilla 1650 mm",
       cantidad_cotizada: 352,
+      cantidad_previa: 0,
       cantidad_despachada: 350,
       conteo_ia: 348,
       diferencia: -2,
@@ -91,7 +111,18 @@ const DESPACHO = {
       codigo: "VAR1350",
       nombre: "Varilla 1350 mm",
       cantidad_cotizada: 374,
+      cantidad_previa: 0,
       cantidad_despachada: 374,
+      conteo_ia: null,
+      diferencia: 0,
+    },
+    {
+      material_id: 12,
+      codigo: "CLAMP_F",
+      nombre: "Clamp final",
+      cantidad_cotizada: 120,
+      cantidad_previa: 0,
+      cantidad_despachada: 120,
       conteo_ia: null,
       diferencia: 0,
     },
@@ -153,7 +184,7 @@ const VALIDACION = (cambios: Partial<Validacion> = {}): Validacion => ({
   created_at: "2026-10-20T10:00:00Z",
   materiales: MATERIALES,
   destino_sugerido: null,
-  despacho: null,
+  despachos: [],
   recepcion: null,
   linea_tiempo: etapas(1),
   ...cambios,
@@ -174,6 +205,8 @@ afterEach(() => {
   permisos.lista = ["despacho", "recepcion", "historial"];
 });
 
+const fila = (codigo: string) => screen.getByTestId(`fila-${codigo}`);
+
 // Despacho (RF-14)
 
 async function abrirDespacho(v = VALIDACION()) {
@@ -187,17 +220,27 @@ async function abrirDespacho(v = VALIDACION()) {
 }
 
 const despachada = (codigo: string) => screen.getByLabelText(`Despachada ${codigo}`) as HTMLInputElement;
+const enviarTodo = (...codigos: string[]) => {
+  for (const codigo of codigos.length ? codigos : ["VAR1650", "VAR1350", "CLAMP_F"]) {
+    fireEvent.click(screen.getByLabelText(`Enviar todo ${codigo}`));
+  }
+};
 const botonDespachar = () => screen.getByText("Confirmar despacho") as HTMLButtonElement;
 
 
 describe("Despacho en planta", () => {
-  it("lista las cotizaciones por despachar y carga el lote con lo cotizado", async () => {
+  it("el lote trae todos los materiales menos la logística, sin nada marcado", async () => {
     await abrirDespacho();
     expect(screen.getAllByText("Hacienda San Pablo").length).toBeGreaterThan(0);
-    expect(despachada("VAR1650").value).toBe("352");
-    // En planta solo salen las varillas (plan del 19/12 con Santi)
-    expect(screen.queryByLabelText("Despachada CLAMP_F")).toBeNull();
+    // Santiago (30/12): salen todos los materiales, y cada uno se confirma a mano
+    for (const codigo of ["VAR1650", "VAR1350", "CLAMP_F"]) expect(despachada(codigo).value).toBe("");
     expect(screen.queryByLabelText("Despachada LOG")).toBeNull();
+    expect(within(fila("CLAMP_F")).getByText("Falta enviar 120")).toBeTruthy();
+    // La IA solo cuenta varillas
+    const opciones = within(screen.getByLabelText("Material de la foto")).getAllByRole("option");
+    expect(opciones.map((o) => o.textContent)).toEqual(["VAR1650 · Varilla 1650 mm", "VAR1350 · Varilla 1350 mm"]);
+    expect(botonDespachar().title).toBe("Escribe cuánto se envía de al menos un material.");
+    enviarTodo();
     expect(screen.getByText("Encargado de empaque y calidad")).toBeTruthy();
     expect(screen.queryByPlaceholderText("Nombre y apellido")).toBeNull();
     // El destino se propone con el proyecto
@@ -229,14 +272,17 @@ describe("Despacho en planta", () => {
 
   it("una cantidad distinta a la cotizada exige justificación", async () => {
     await abrirDespacho();
+    enviarTodo();
     fireEvent.change(despachada("VAR1650"), { target: { value: "350" } });
     expect(botonDespachar().disabled).toBe(true);
     expect(screen.getByText(/escribe la justificación/)).toBeTruthy();
-    expect(screen.getByText(/1 material difiere de lo cotizado: VAR1650/)).toBeTruthy();
+    expect(within(fila("VAR1650")).getByText("Falta enviar 2")).toBeTruthy();
+    expect(within(fila("VAR1350")).getByText("✓ Completo")).toBeTruthy();
+    expect(screen.getByText(/Falta enviar: 2 VAR1650\./)).toBeTruthy();
     const justificacion = screen.getByPlaceholderText(/Por qué sale una cantidad distinta/);
     expect(justificacion.getAttribute("aria-invalid")).toBe("true");
     expect(document.getElementById(justificacion.getAttribute("aria-describedby") ?? "")?.textContent).toMatch(
-      /1 material difiere/,
+      /Falta enviar: 2 VAR1650/,
     );
 
     fireEvent.change(justificacion, {
@@ -251,7 +297,46 @@ describe("Despacho en planta", () => {
     expect(despachada("VAR1650").getAttribute("aria-invalid")).toBe("true");
     expect(
       document.getElementById(despachada("VAR1650").getAttribute("aria-describedby") ?? "")?.textContent,
-    ).toMatch(/número entero/);
+    ).toMatch(/números enteros/);
+  });
+
+  it("avisa cuánto falta de lo que se deja vacío y cuánto va de más", async () => {
+    await abrirDespacho();
+    enviarTodo("VAR1650");
+    fireEvent.change(despachada("VAR1350"), { target: { value: "380" } });
+    expect(screen.getByText(/Falta enviar: 120 CLAMP_F\. Queda pendiente para otro despacho/)).toBeTruthy();
+    expect(screen.getByText(/Va de más: 6 VAR1350\./)).toBeTruthy();
+    expect(within(fila("VAR1350")).getByText("6 de más")).toBeTruthy();
+  });
+
+  it("un lote incompleto muestra solo lo que falta y registra el despacho 2", async () => {
+    vi.mocked(servicio.confirmarDespacho).mockResolvedValue(VALIDACION({ estado: "despachada" }));
+    await abrirDespacho(
+      VALIDACION({
+        estado: "despachada",
+        materiales: conDespachadas({ VAR1650: 352, VAR1350: 354 }),
+        despachos: [DESPACHO],
+        destino_sugerido: "Cayambe",
+      }),
+    );
+    expect(screen.getByText("Este lote no salió completo")).toBeTruthy();
+    expect(screen.queryByTestId("fila-VAR1650")).toBeNull();
+    expect(within(fila("VAR1350")).getByText("354")).toBeTruthy();
+    expect(within(fila("VAR1350")).getByText("Falta enviar 20")).toBeTruthy();
+
+    enviarTodo("VAR1350", "CLAMP_F");
+    await act(async () => fireEvent.click(botonDespachar()));
+    const [, datos] = vi.mocked(servicio.confirmarDespacho).mock.calls[0];
+    expect(datos.numero).toBe(2);
+    expect(datos.items.map((i) => [i.material_id, i.cantidad_despachada])).toEqual([[11, 20], [12, 120]]);
+  });
+
+  it("si no quedan varillas por enviar no pide fotos", async () => {
+    await abrirDespacho(
+      VALIDACION({ estado: "despachada", materiales: conDespachadas({ VAR1650: 352, VAR1350: 374 }), despachos: [DESPACHO] }),
+    );
+    expect(screen.queryByText("FOTOS DEL LOTE")).toBeNull();
+    expect(despachada("CLAMP_F").value).toBe("");
   });
 
   it("el conteo de la IA llena la cantidad despachada del material de la foto", async () => {
@@ -286,7 +371,7 @@ describe("Despacho en planta", () => {
       }),
     );
     expect(await screen.findByText(/no está configurado\. La foto queda como evidencia/)).toBeTruthy();
-    expect(despachada("VAR1650").value).toBe("352");
+    expect(despachada("VAR1650").value).toBe("");
   });
 
   it("rechaza archivos que no son fotos sin llamar a la IA", async () => {
@@ -303,6 +388,7 @@ describe("Despacho en planta", () => {
     const archivo = new File([new Uint8Array(10)], "lote.jpg");
     await act(async () => fireEvent.change(screen.getByTestId("foto-lote"), { target: { files: [archivo] } }));
     await waitFor(() => expect(screen.getByText(/IA: 352 varillas/)).toBeTruthy());
+    enviarTodo("VAR1350", "CLAMP_F");
 
     await act(async () => {
       fireEvent.click(botonDespachar());
@@ -312,11 +398,12 @@ describe("Despacho en planta", () => {
     expect(servicio.confirmarDespacho).toHaveBeenCalledOnce();
     const [id, datos, fotos] = vi.mocked(servicio.confirmarDespacho).mock.calls[0];
     expect(id).toBe(1);
-    expect(datos).toEqual(expect.objectContaining({ destino: "San Pablo", justificacion: null }));
+    expect(datos).toEqual(expect.objectContaining({ numero: 1, destino: "San Pablo", justificacion: null }));
     expect(datos).not.toHaveProperty("fabricado_por");
     expect(datos.items).toEqual([
       { material_id: 10, cantidad_despachada: 352, conteo_ia: 352 },
       { material_id: 11, cantidad_despachada: 374, conteo_ia: null },
+      { material_id: 12, cantidad_despachada: 120, conteo_ia: null },
     ]);
     expect(datos.fotos).toEqual([{ material_id: 10, conteo_ia: 352 }]);
     expect(fotos).toEqual([archivo]);
@@ -326,13 +413,20 @@ describe("Despacho en planta", () => {
   it("muestra el error del servidor y permite reintentar", async () => {
     vi.mocked(servicio.confirmarDespacho).mockRejectedValue(errorApi(409, "La propuesta ya está despachada."));
     await abrirDespacho();
+    enviarTodo();
     await act(async () => fireEvent.click(botonDespachar()));
     expect(screen.getByRole("alert").textContent).toContain("ya está despachada");
     expect(botonDespachar().disabled).toBe(false);
   });
 
   it("un lote ya despachado enlaza a su reporte en lugar del formulario", async () => {
-    vi.mocked(servicio.obtenerValidacion).mockResolvedValue(VALIDACION({ estado: "despachada", despacho: DESPACHO }));
+    vi.mocked(servicio.obtenerValidacion).mockResolvedValue(
+      VALIDACION({
+        estado: "despachada",
+        materiales: conDespachadas({ VAR1650: 352, VAR1350: 374, CLAMP_F: 120 }),
+        despachos: [DESPACHO],
+      }),
+    );
     montar(<DespachoPage />, "/validacion/despacho/1", ["/validacion/despacho/:cotizacionId"]);
     expect((await screen.findByText("Ver el reporte de despacho")).closest("a")?.getAttribute("href")).toBe(
       "/validacion/seguimiento/1",
@@ -347,13 +441,12 @@ describe("Despacho en planta", () => {
 
 async function abrirRecepcion() {
   vi.mocked(servicio.obtenerValidacion).mockResolvedValue(
-    VALIDACION({ estado: "despachada", despacho: DESPACHO, linea_tiempo: etapas(2) }),
+    VALIDACION({ estado: "despachada", materiales: DESPACHADOS, despachos: [DESPACHO], linea_tiempo: etapas(2) }),
   );
   montar(<RecepcionPage />, "/validacion/recepcion/1", ["/validacion/recepcion/:cotizacionId"]);
   await screen.findByText("Checklist de materiales");
 }
 
-const fila = (codigo: string) => screen.getByTestId(`fila-${codigo}`);
 const botonRecibir = () => screen.getByText("Generar reporte de recepción") as HTMLButtonElement;
 
 function subirGuia() {
@@ -376,9 +469,13 @@ describe("Recepción en terreno", () => {
   });
 
   it("las cantidades llevan punto de miles (corrida 3 de la E2E)", async () => {
-    const grande = { ...DESPACHO.items[1], cantidad_cotizada: 1044, cantidad_despachada: 1043 };
     vi.mocked(servicio.obtenerValidacion).mockResolvedValue(
-      VALIDACION({ estado: "despachada", despacho: { ...DESPACHO, items: [grande] }, linea_tiempo: etapas(2) }),
+      VALIDACION({
+        estado: "despachada",
+        materiales: conDespachadas({ VAR1650: 352, VAR1350: 1043, CLAMP_F: 120 }),
+        despachos: [DESPACHO],
+        linea_tiempo: etapas(2),
+      }),
     );
     montar(<RecepcionPage />, "/validacion/recepcion/1", ["/validacion/recepcion/:cotizacionId"]);
     await screen.findByText("Checklist de materiales");
@@ -479,7 +576,7 @@ async function abrirSeguimiento(v: Validacion) {
 describe("Reporte de recepción", () => {
   async function abrirRecibida() {
     vi.mocked(servicio.obtenerValidacion).mockResolvedValue(
-      VALIDACION({ estado: "recibida", despacho: DESPACHO, recepcion: RECEPCION, linea_tiempo: etapas(3) }),
+      VALIDACION({ estado: "recibida", materiales: DESPACHADOS, despachos: [DESPACHO], recepcion: RECEPCION, linea_tiempo: etapas(3) }),
     );
     montar(<RecepcionPage />, "/validacion/recepcion/1", ["/validacion/recepcion/:cotizacionId"]);
     await screen.findByText(/La recepción ya se registró/);
@@ -533,7 +630,7 @@ describe("Reporte de recepción", () => {
 describe("Seguimiento de la propuesta", () => {
   it("muestra la línea de tiempo y los reportes de despacho y recepción", async () => {
     await abrirSeguimiento(
-      VALIDACION({ estado: "recibida", despacho: DESPACHO, recepcion: RECEPCION, linea_tiempo: etapas(3) }),
+      VALIDACION({ estado: "recibida", materiales: DESPACHADOS, despachos: [DESPACHO], recepcion: RECEPCION, linea_tiempo: etapas(3) }),
     );
     const linea = screen.getByRole("list", { name: "Estado de la propuesta" });
     expect(within(linea).getByText("Ing. Pérez")).toBeTruthy();
@@ -547,13 +644,38 @@ describe("Seguimiento de la propuesta", () => {
     await waitFor(() => expect(servicio.obtenerFoto).toHaveBeenCalledWith(1, 5));
   });
 
+  it("avisa lo que falta por enviar y muestra cada despacho con lo que ya había salido", async () => {
+    const segundo = {
+      ...DESPACHO,
+      numero: 2,
+      justificacion: null,
+      fotos: [],
+      items: [{ ...DESPACHO.items[1], cantidad_previa: 300, cantidad_despachada: 54, diferencia: -20 }],
+    };
+    await abrirSeguimiento(
+      VALIDACION({
+        estado: "despachada",
+        materiales: conDespachadas({ VAR1650: 352, VAR1350: 354 }),
+        despachos: [DESPACHO, segundo],
+        linea_tiempo: etapas(2),
+      }),
+    );
+    const aviso = screen.getByText("Falta material por enviar").parentElement as HTMLElement;
+    expect(aviso.textContent).toContain("20 VAR1350, 120 CLAMP_F.");
+    expect(within(aviso).getByText("Registrar otro despacho").getAttribute("href")).toBe("/validacion/despacho/1");
+    expect(screen.getByText("Reporte de despacho 1")).toBeTruthy();
+    const reporte = screen.getByText("Reporte de despacho 2").closest("section") as HTMLElement;
+    expect(within(reporte).getByText("Ya enviada")).toBeTruthy();
+    expect(within(reporte).getByText("300")).toBeTruthy();
+  });
+
   it("las cantidades de los reportes llevan punto de miles (corrida 3 de la E2E)", async () => {
     const grande = { ...DESPACHO.items[1], cantidad_cotizada: 1044, cantidad_despachada: 1043, diferencia: -1 };
     const recibida = { ...RECEPCION.items[0], cantidad_esperada: 1043, cantidad_recibida: 1040, diferencia: -3 };
     await abrirSeguimiento(
       VALIDACION({
         estado: "recibida",
-        despacho: { ...DESPACHO, items: [grande] },
+        despachos: [{ ...DESPACHO, items: [grande] }],
         recepcion: { ...RECEPCION, items: [recibida] },
         linea_tiempo: etapas(3),
       }),
@@ -568,10 +690,10 @@ describe("Seguimiento de la propuesta", () => {
   it("marca la propuesta recibida como instalada tras confirmar", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.mocked(servicio.marcarInstalada).mockResolvedValue(
-      VALIDACION({ estado: "instalada", despacho: DESPACHO, recepcion: RECEPCION, linea_tiempo: etapas(4) }),
+      VALIDACION({ estado: "instalada", materiales: DESPACHADOS, despachos: [DESPACHO], recepcion: RECEPCION, linea_tiempo: etapas(4) }),
     );
     await abrirSeguimiento(
-      VALIDACION({ estado: "recibida", despacho: DESPACHO, recepcion: RECEPCION, linea_tiempo: etapas(3) }),
+      VALIDACION({ estado: "recibida", materiales: DESPACHADOS, despachos: [DESPACHO], recepcion: RECEPCION, linea_tiempo: etapas(3) }),
     );
 
     await act(async () => {
@@ -587,7 +709,7 @@ describe("Seguimiento de la propuesta", () => {
   it("sin el permiso no ofrece marcarla como instalada", async () => {
     permisos.lista = ["despacho"];
     await abrirSeguimiento(
-      VALIDACION({ estado: "recibida", despacho: DESPACHO, recepcion: RECEPCION, linea_tiempo: etapas(3) }),
+      VALIDACION({ estado: "recibida", materiales: DESPACHADOS, despachos: [DESPACHO], recepcion: RECEPCION, linea_tiempo: etapas(3) }),
     );
     expect(screen.queryByText("Marcar como instalada")).toBeNull();
   });

@@ -70,7 +70,7 @@ const VALIDACION = {
   cancelada_at: CANCELADA_AT,
   created_at: "2026-12-28T10:00:00Z",
   materiales: [],
-  despacho: null,
+  despachos: [],
   recepcion: null,
   linea_tiempo: [
     { estado: "cotizada", alcanzado: true, fecha: "2026-12-28T10:00:00Z", responsable: "Gerente" },

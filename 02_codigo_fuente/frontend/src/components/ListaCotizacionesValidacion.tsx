@@ -136,6 +136,7 @@ export function ListaCotizacionesValidacion({
                   {f.proyecto_nombre ? `${f.proyecto_nombre} · ` : ""}
                   {f.fecha_despacho ? `Despachada ${fechaHora(f.fecha_despacho)}` : fechaHora(f.created_at)}
                 </p>
+                {f.falta_despachar && <p className="text-xs font-medium text-amber-800">Falta material por enviar</p>}
               </Link>
             </li>
           ))}

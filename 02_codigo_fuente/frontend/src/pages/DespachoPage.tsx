@@ -2,12 +2,16 @@
  * Despacho en planta (RF-14).
  *
  * Como en el prototipo (Pantalla 7): a la izquierda las cotizaciones por
- * despachar; a la derecha el lote de la seleccionada. El operario
- * fotografía los extremos de las varillas, la IA cuenta los círculos
- * visibles y el conteo llena la cantidad despachada de ese material, que
- * él revisa y corrige. Si alguna cantidad difiere de la cotizada, la
- * justificación es obligatoria. Al confirmar, la propuesta pasa a
- * despachada (RF-16) y se abre el reporte de despacho.
+ * despachar; a la derecha el lote de la seleccionada, con todos sus
+ * materiales menos la logística. El encargado escribe cuánto sale de cada
+ * uno y el sistema dice si va completo o cuánto falta (Santiago, 30/12).
+ * En las varillas puede ayudarse con una foto: la IA cuenta los círculos
+ * visibles y el conteo llena la cantidad, que él revisa y corrige.
+ *
+ * Si alguna cantidad difiere de la cotizada, la justificación es
+ * obligatoria. Al confirmar, la propuesta pasa a despachada (RF-16) y se
+ * abre el reporte. Lo que no salió se envía después en otro despacho,
+ * desde esta misma pantalla.
  */
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -28,7 +32,7 @@ import {
   obtenerValidacion,
   problemaDeLaFoto,
 } from "@/services/validacion";
-import { EstadoCotizacion, type Validacion } from "@/types/api";
+import { EstadoCotizacion, type MaterialAValidar, type Validacion } from "@/types/api";
 import { formatoCantidad } from "@/utils/dinero";
 import { cerrarFrase, fechaHora } from "@/utils/fechas";
 
@@ -52,6 +56,28 @@ interface FotoLote {
 }
 
 const esCantidad = (texto: string) => /^\d+$/.test(texto.trim());
+
+function Dato({ titulo, valor }: { titulo: string; valor: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-acero-500">{titulo}</dt>
+      <dd className="font-medium text-acero-800">{valor}</dd>
+    </div>
+  );
+}
+
+/** Lo que dice el sistema de cada material: completo, cuánto falta o cuánto va de más */
+function EstadoEnvio({ diferencia }: { diferencia: number | null }) {
+  if (diferencia === null) return <span className="text-sm text-acero-400">—</span>;
+  if (diferencia === 0) {
+    return <span className="rounded-sm bg-green-100 px-1.5 py-px text-xs font-medium text-green-800">✓ Completo</span>;
+  }
+  return (
+    <span className="rounded-sm bg-amber-100 px-1.5 py-px text-xs font-medium tabular-nums text-amber-900">
+      {diferencia < 0 ? `Falta enviar ${formatoCantidad(-diferencia)}` : `${formatoCantidad(diferencia)} de más`}
+    </span>
+  );
+}
 
 export function DespachoPage() {
   const { cotizacionId: parametro } = useParams();
@@ -109,7 +135,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
-  /** Cantidades que el operario escribió a mano; las demás salen del conteo o de lo cotizado */
+  /** Cantidades que el encargado escribió a mano; las de las varillas también pueden salir del conteo */
   const [editadas, setEditadas] = useState<Record<number, string>>({});
   const [destino, setDestino] = useState("");
   const [justificacion, setJustificacion] = useState("");
@@ -128,7 +154,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
         if (cancelado) return;
         setValidacion(v);
         setDestino(v.destino_sugerido ?? v.proyecto_nombre ?? "");
-        const varilla = v.materiales.find((m) => m.se_despacha);
+        const varilla = v.materiales.find((m) => m.se_cuenta && m.falta_despachar > 0);
         setMaterialFoto(varilla?.material_id ?? null);
       })
       .catch((e) => {
@@ -143,9 +169,17 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
   }, [cotizacionId]);
 
   const cancelada = Boolean(validacion?.cancelada_at);
-  const porDespachar = !cancelada && validacion?.estado === EstadoCotizacion.COTIZADA;
-  /** En planta solo se despachan las varillas; lo demás se revisa en la recepción */
-  const materiales = useMemo(() => (validacion?.materiales ?? []).filter((m) => m.se_despacha), [validacion]);
+  const despachos = validacion?.despachos ?? [];
+  /** Lo que todavía falta por enviar: en el primer despacho, todo lo cotizado menos la logística */
+  const materiales = useMemo(
+    () => (validacion?.materiales ?? []).filter((m) => m.se_despacha && m.falta_despachar > 0),
+    [validacion],
+  );
+  const varillas = materiales.filter((m) => m.se_cuenta);
+  const porDespachar =
+    !cancelada &&
+    (validacion?.estado === EstadoCotizacion.COTIZADA ||
+      (validacion?.estado === EstadoCotizacion.DESPACHADA && materiales.length > 0));
 
   /** Suma de lo que contó la IA en las fotos de cada material */
   const conteoPorMaterial = useMemo(() => {
@@ -156,10 +190,10 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
     return suma;
   }, [fotos]);
 
-  /** Lo que se despacha de cada material: lo escrito a mano, si no lo contado, si no lo cotizado */
-  const valorDe = (materialId: number, cotizada: number): string =>
-    editadas[materialId] ??
-    (conteoPorMaterial[materialId] !== undefined ? String(conteoPorMaterial[materialId]) : String(cotizada));
+  /** Lo que se envía de cada material: lo escrito a mano o, si no, lo que contó la IA. Vacío: no sale en este despacho */
+  const valorDe = (materialId: number): string =>
+    editadas[materialId] ?? (conteoPorMaterial[materialId] !== undefined ? String(conteoPorMaterial[materialId]) : "");
+  const enviadas = (m: MaterialAValidar) => Number(valorDe(m.material_id).trim() || 0);
 
   /** Un conteo nuevo o una foto quitada vuelven a mandar sobre lo escrito a mano */
   function soltarEdicion(materialId: number) {
@@ -170,10 +204,12 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
     });
   }
 
-  const diferencias = materiales.filter((m) => {
-    const valor = valorDe(m.material_id, m.cantidad);
-    return esCantidad(valor) && Number(valor) !== m.cantidad;
-  });
+  const mal = materiales.some((m) => valorDe(m.material_id).trim() !== "" && !esCantidad(valorDe(m.material_id)));
+  const nadaPorEnviar = mal || materiales.every((m) => enviadas(m) === 0);
+  /** Con todo vacío no hay despacho que justificar todavía */
+  const diferencias = nadaPorEnviar ? [] : materiales.filter((m) => enviadas(m) !== m.falta_despachar);
+  const faltantes = diferencias.filter((m) => enviadas(m) < m.falta_despachar);
+  const sobrantes = diferencias.filter((m) => enviadas(m) > m.falta_despachar);
 
   const hayCambios =
     porDespachar &&
@@ -186,16 +222,18 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
   const impedimento = !validacion
     ? "Selecciona una cotización."
     : materiales.length === 0
-      ? "Esta cotización no tiene varillas para despachar."
-      : materiales.some((m) => !esCantidad(valorDe(m.material_id, m.cantidad)))
-        ? "Cada varilla necesita una cantidad despachada (número entero, cero o más)."
-        : !destino.trim()
-          ? "Indica el destino del lote."
-          : diferencias.length > 0 && !justificacion.trim()
-            ? "Hay cantidades distintas a las cotizadas: escribe la justificación."
-            : fotos.some((f) => f.estado === "contando")
-              ? "Espera a que termine el conteo de las fotos."
-              : null;
+      ? "Esta cotización no tiene materiales para despachar."
+      : mal
+        ? "Las cantidades deben ser números enteros, sin puntos ni letras."
+        : fotos.some((f) => f.estado === "contando")
+          ? "Espera a que termine el conteo de las fotos."
+          : nadaPorEnviar
+            ? "Escribe cuánto se envía de al menos un material."
+            : !destino.trim()
+              ? "Indica el destino del lote."
+              : diferencias.length > 0 && !justificacion.trim()
+                ? "Hay cantidades distintas a las cotizadas: escribe la justificación."
+                : null;
 
   async function agregarFoto(lista: FileList | null) {
     const archivo = lista?.[0];
@@ -257,11 +295,12 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
       await confirmarDespacho(
         validacion.cotizacion_id,
         {
+          numero: despachos.length + 1,
           destino: destino.trim(),
           justificacion: justificacion.trim() || null,
           items: materiales.map((m) => ({
             material_id: m.material_id,
-            cantidad_despachada: Number(valorDe(m.material_id, m.cantidad)),
+            cantidad_despachada: enviadas(m),
             conteo_ia: conteoPorMaterial[m.material_id] ?? null,
           })),
           fotos: fotos.map((f) => ({ material_id: f.materialId, conteo_ia: f.conteo })),
@@ -276,6 +315,7 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
     }
   }
 
+  const ultimoDespacho = despachos.at(-1);
   const codigoDe = (materialId: number) =>
     validacion?.materiales.find((m) => m.material_id === materialId)?.codigo ?? "";
 
@@ -306,13 +346,13 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
       {!porDespachar ? (
         <div className={TARJETA}>
           <p className="text-sm text-acero-700">
-            {cancelada && !validacion.despacho
+            {cancelada
               ? "Esta propuesta está cancelada: el lote no se despacha."
               : cerrarFrase(
-                  `Este lote ya se despachó${validacion.despacho ? ` el ${fechaHora(validacion.despacho.created_at)}` : ""}`,
+                  `Este lote ya se despachó${ultimoDespacho ? ` el ${fechaHora(ultimoDespacho.created_at)}` : ""}`,
                 )}
           </p>
-          {(!cancelada || validacion.despacho) && (
+          {(!cancelada || ultimoDespacho) && (
             <Link
               to={`/validacion/seguimiento/${validacion.cotizacion_id}`}
               className="mt-3 inline-block text-sm font-semibold text-solar-700 hover:underline"
@@ -333,140 +373,165 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
             </div>
           )}
 
-          <div className="border-l-4 border-l-sky-800 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-            <p className="font-semibold">Cómo fotografiar el lote</p>
-            <p className="mt-1">
-              Fotografía de frente los extremos de las varillas, con buena luz. La IA cuenta los círculos visibles y el
-              resultado llena la cantidad despachada de ese material; revísala antes de confirmar. Si el atado no entra
-              en una foto, sube varias: los conteos se suman.
-            </p>
-          </div>
-
-          <div className={TARJETA}>
-            <h2 className={TITULO_TARJETA}>FOTOS DEL LOTE</h2>
-            <div className="mt-3 flex flex-wrap items-end gap-3">
-              <label className={`${ETIQUETA} min-w-48 flex-1`}>
-                Material de la foto
-                <select
-                  className={`mt-1 ${CAMPO} ${BORDE_CONTROL}`}
-                  value={materialFoto ?? ""}
-                  onChange={(e) => setMaterialFoto(Number(e.target.value))}
+          {despachos.length > 0 && (
+            <div className="border-l-4 border-l-amber-600 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <p className="font-semibold">Este lote no salió completo</p>
+              <p className="mt-1">
+                Ya tiene {despachos.length === 1 ? "1 despacho registrado" : `${despachos.length} despachos registrados`}.
+                Abajo está lo que falta por enviar.{" "}
+                <Link
+                  to={`/validacion/seguimiento/${validacion.cotizacion_id}`}
+                  className="font-semibold underline hover:no-underline"
                 >
-                  {materiales.map((m) => (
-                    <option key={m.material_id} value={m.material_id}>
-                      {m.codigo} · {m.nombre}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <input
-                ref={entrada}
-                type="file"
-                className="hidden"
-                data-testid="foto-lote"
-                accept={EXTENSIONES_FOTO.join(",")}
-                onChange={(e) => {
-                  void agregarFoto(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => entrada.current?.click()}
-                disabled={fotos.length >= MAXIMO_FOTOS}
-                className={`w-full sm:w-auto ${BOTON_SECUNDARIO}`}
-              >
-                Agregar foto
-              </button>
+                  Ver lo que ya salió
+                </Link>
+              </p>
             </div>
-            <p className="mt-2 text-xs text-acero-500">JPG o PNG de hasta 10 MB · hasta {MAXIMO_FOTOS} fotos.</p>
+          )}
 
-            {fotos.length > 0 && (
-              <ul className="mt-3 divide-y divide-acero-100 rounded-md border border-acero-200">
-                {fotos.map((f) => (
-                  <li key={f.clave} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                    <div>
-                      <p className="text-acero-800">
-                        {f.archivo.name} <span className="text-acero-500">· {codigoDe(f.materialId)}</span>
-                      </p>
-                      {f.estado === "contando" && <p className="text-xs text-solar-700">Contando con IA…</p>}
-                      {f.estado === "contada" && (
-                        <p className="text-xs text-acero-600">
-                          IA: {f.conteo} varillas
-                          {f.confianza !== null && ` · confianza ${Math.round(f.confianza * 100)} %`}
-                        </p>
-                      )}
-                      {f.mensaje && <p className="text-xs text-amber-800">{f.mensaje}</p>}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => quitarFoto(f)}
-                      disabled={f.estado === "contando"}
-                      className="control-tactil px-2 text-sm text-red-700 hover:underline disabled:opacity-50 sm:text-xs"
+          {varillas.length > 0 && (
+            <>
+              <div className="border-l-4 border-l-sky-800 bg-sky-50 px-4 py-3 text-sm text-sky-800">
+                <p className="font-semibold">Cómo fotografiar el lote</p>
+                <p className="mt-1">
+                  Fotografía de frente los extremos de las varillas, con buena luz. La IA cuenta los círculos visibles y el
+                  resultado llena la cantidad despachada de ese material; revísala antes de confirmar. Si el atado no entra
+                  en una foto, sube varias: los conteos se suman.
+                </p>
+              </div>
+
+              <div className={TARJETA}>
+                <h2 className={TITULO_TARJETA}>FOTOS DEL LOTE</h2>
+                <div className="mt-3 flex flex-wrap items-end gap-3">
+                  <label className={`${ETIQUETA} min-w-48 flex-1`}>
+                    Material de la foto
+                    <select
+                      className={`mt-1 ${CAMPO} ${BORDE_CONTROL}`}
+                      value={materialFoto ?? ""}
+                      onChange={(e) => setMaterialFoto(Number(e.target.value))}
                     >
-                      Quitar
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+                      {varillas.map((m) => (
+                        <option key={m.material_id} value={m.material_id}>
+                          {m.codigo} · {m.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <input
+                    ref={entrada}
+                    type="file"
+                    className="hidden"
+                    data-testid="foto-lote"
+                    accept={EXTENSIONES_FOTO.join(",")}
+                    onChange={(e) => {
+                      void agregarFoto(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => entrada.current?.click()}
+                    disabled={fotos.length >= MAXIMO_FOTOS}
+                    className={`w-full sm:w-auto ${BOTON_SECUNDARIO}`}
+                  >
+                    Agregar foto
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-acero-500">JPG o PNG de hasta 10 MB · hasta {MAXIMO_FOTOS} fotos.</p>
 
-          <div className="overflow-x-auto">
-            <h2 className={`border-b border-acero-200 px-4 py-3 ${TITULO_TARJETA}`}>MATERIALES DEL LOTE</h2>
-            <table className="w-full text-base sm:text-sm">
-              <thead className="bg-acero-100 text-left text-xs uppercase tracking-wide text-acero-600">
-                <tr>
-                  <th className="px-3 py-2.5 font-medium sm:px-4">Material</th>
-                  <th className="px-2 py-2.5 text-right font-medium sm:px-3">Cotizada</th>
-                  <th className="px-2 py-2.5 text-right font-medium sm:px-3">Conteo IA</th>
-                  <th className="px-2 py-2.5 text-right font-medium sm:px-3">Despachada</th>
-                  <th className="px-3 py-2.5 text-right font-medium sm:px-4">Diferencia</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-acero-100">
-                {materiales.map((m) => {
-                  const valor = valorDe(m.material_id, m.cantidad);
-                  const diferencia = esCantidad(valor) ? Number(valor) - m.cantidad : null;
-                  return (
-                    <tr key={m.material_id}>
-                      <td className="px-3 py-2 sm:px-4">
-                        <span className="font-mono text-xs text-acero-500">{m.codigo}</span>
-                        <span className="block text-acero-700 sm:ml-2 sm:inline">{m.nombre}</span>
-                      </td>
-                      <td className="px-2 py-2 text-right tabular-nums sm:px-3 text-acero-700">{formatoCantidad(m.cantidad)}</td>
-                      <td className="px-2 py-2 text-right tabular-nums sm:px-3 text-acero-500">{conteoPorMaterial[m.material_id] ?? "—"}</td>
-                      <td className="px-2 py-2 text-right sm:px-3">
-                        <input
-                          aria-label={`Despachada ${m.codigo}`}
-                          inputMode="numeric"
-                          aria-invalid={esCantidad(valor) ? undefined : true}
-                          aria-describedby={esCantidad(valor) ? undefined : "impedimento-despacho"}
-                          value={valor}
-                          onChange={(e) => setEditadas((c) => ({ ...c, [m.material_id]: e.target.value }))}
-                          className={`control-tactil texto-control w-20 rounded-md sm:w-24 border px-2 py-1 text-right tabular-nums text-acero-900 ${
-                            esCantidad(valor) ? `bg-acero-50 ${BORDE_CONTROL}` : "border-red-400 bg-red-50 ring-1 ring-red-400"
-                          }`}
-                        />
-                      </td>
-                      <td
-                        className={`px-3 py-2 text-right font-medium tabular-nums sm:px-4 ${
-                          diferencia ? "text-amber-700" : "text-acero-400"
-                        }`}
-                      >
-                        {diferencia === null
-                          ? "—"
-                          : diferencia > 0
-                            ? `+${diferencia}`
-                            : diferencia === 0
-                              ? "0"
-                              : diferencia}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                {fotos.length > 0 && (
+                  <ul className="mt-3 divide-y divide-acero-100 rounded-md border border-acero-200">
+                    {fotos.map((f) => (
+                      <li key={f.clave} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                        <div>
+                          <p className="text-acero-800">
+                            {f.archivo.name} <span className="text-acero-500">· {codigoDe(f.materialId)}</span>
+                          </p>
+                          {f.estado === "contando" && <p className="text-xs text-solar-700">Contando con IA…</p>}
+                          {f.estado === "contada" && (
+                            <p className="text-xs text-acero-600">
+                              IA: {f.conteo} varillas
+                              {f.confianza !== null && ` · confianza ${Math.round(f.confianza * 100)} %`}
+                            </p>
+                          )}
+                          {f.mensaje && <p className="text-xs text-amber-800">{f.mensaje}</p>}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => quitarFoto(f)}
+                          disabled={f.estado === "contando"}
+                          className="control-tactil px-2 text-sm text-red-700 hover:underline disabled:opacity-50 sm:text-xs"
+                        >
+                          Quitar
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </>
+          )}
+
+          <div>
+            <div className="border-b border-acero-200 px-4 py-3">
+              <h2 className={TITULO_TARJETA}>MATERIALES DEL LOTE</h2>
+              <p className="mt-1 text-xs text-acero-500">
+                Escribe cuánto sale de cada material. Lo que dejes vacío queda pendiente por enviar.
+              </p>
+            </div>
+            <ul className="divide-y divide-acero-200">
+              {materiales.map((m) => {
+                const valor = valorDe(m.material_id);
+                const valida = valor.trim() === "" || esCantidad(valor);
+                const conteo = conteoPorMaterial[m.material_id];
+                return (
+                  <li
+                    key={m.material_id}
+                    data-testid={`fila-${m.codigo}`}
+                    className="grid grid-cols-[1fr_auto] items-start gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[1fr_auto_8.5rem] md:items-center"
+                  >
+                    <p className="min-w-0 text-sm text-acero-700">
+                      <span className="font-mono text-xs text-acero-500">{m.codigo}</span>
+                      <span className="block">{m.nombre}</span>
+                    </p>
+                    <p className="text-right md:order-last">
+                      <EstadoEnvio diferencia={valida ? enviadas(m) - m.falta_despachar : null} />
+                    </p>
+                    <div className="col-span-2 flex flex-wrap items-end gap-x-4 gap-y-2 md:col-span-1">
+                      <dl className="flex gap-x-4 text-right text-sm tabular-nums">
+                        <Dato titulo="Cotizada" valor={formatoCantidad(m.cantidad)} />
+                        {m.despachada > 0 && <Dato titulo="Ya enviada" valor={formatoCantidad(m.despachada)} />}
+                        {conteo !== undefined && <Dato titulo="Conteo IA" valor={formatoCantidad(conteo)} />}
+                      </dl>
+                      <div className="ml-auto flex items-end gap-2">
+                        <label className={ETIQUETA}>
+                          Se envía
+                          <input
+                            aria-label={`Despachada ${m.codigo}`}
+                            inputMode="numeric"
+                            aria-invalid={valida ? undefined : true}
+                            aria-describedby={valida ? undefined : "impedimento-despacho"}
+                            value={valor}
+                            onChange={(e) => setEditadas((c) => ({ ...c, [m.material_id]: e.target.value }))}
+                            className={`control-tactil texto-control mt-1 block w-24 rounded-md border px-2 py-1 text-right tabular-nums text-acero-900 ${
+                              valida ? `bg-acero-50 ${BORDE_CONTROL}` : "border-red-400 bg-red-50 ring-1 ring-red-400"
+                            }`}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          aria-label={`Enviar todo ${m.codigo}`}
+                          onClick={() => setEditadas((c) => ({ ...c, [m.material_id]: String(m.falta_despachar) }))}
+                          className={`w-32 whitespace-nowrap ${BOTON_SECUNDARIO}`}
+                        >
+                          Todo ({formatoCantidad(m.falta_despachar)})
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
 
           <div className={TARJETA}>
@@ -502,10 +567,21 @@ function LoteDespacho({ cotizacionId }: { cotizacionId: number }) {
               </label>
             </div>
             {diferencias.length > 0 && (
-              <p id="diferencias-despacho" className="mt-2 text-xs text-amber-800">
-                {diferencias.length === 1 ? "1 material difiere" : `${diferencias.length} materiales difieren`} de lo
-                cotizado: {diferencias.map((m) => m.codigo).join(", ")}.
-              </p>
+              <div id="diferencias-despacho" className="mt-2 space-y-1 text-sm text-amber-800">
+                {faltantes.length > 0 && (
+                  <p>
+                    Falta enviar:{" "}
+                    {faltantes.map((m) => `${formatoCantidad(m.falta_despachar - enviadas(m))} ${m.codigo}`).join(", ")}.
+                    Queda pendiente para otro despacho.
+                  </p>
+                )}
+                {sobrantes.length > 0 && (
+                  <p>
+                    Va de más:{" "}
+                    {sobrantes.map((m) => `${formatoCantidad(enviadas(m) - m.falta_despachar)} ${m.codigo}`).join(", ")}.
+                  </p>
+                )}
+              </div>
             )}
           </div>
 

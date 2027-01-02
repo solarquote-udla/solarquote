@@ -897,7 +897,10 @@ export interface CotizacionAValidar {
   proyecto_nombre: string | null;
   estado: EstadoCotizacion;
   created_at: string;
+  /** La del último despacho */
   fecha_despacho: string | null;
+  /** Ya se despachó una parte y queda material por enviar */
+  falta_despachar: boolean;
 }
 
 export interface MaterialAValidar {
@@ -907,10 +910,16 @@ export interface MaterialAValidar {
   unidad: string;
   /** Cantidad cotizada */
   cantidad: number;
-  /** Va en el despacho de planta (las varillas) */
+  /** Sale de planta (todo menos la logística) */
   se_despacha: boolean;
+  /** La IA lo cuenta en las fotos (las varillas) */
+  se_cuenta: boolean;
   /** Se revisa en la recepción (todo menos la logística) */
   se_recibe: boolean;
+  /** Suma de todos los despachos */
+  despachada: number;
+  /** Cotizada − despachada, sin bajar de cero */
+  falta_despachar: number;
 }
 
 export interface FotoValidacion {
@@ -925,12 +934,15 @@ export interface ItemDespacho {
   codigo: string;
   nombre: string;
   cantidad_cotizada: number;
+  /** Lo que ya había salido en los despachos anteriores */
+  cantidad_previa: number;
   cantidad_despachada: number;
   conteo_ia: number | null;
   diferencia: number;
 }
 
 export interface Despacho {
+  numero: number;
   /** Encargado de empaque y calidad: el usuario que registró el despacho */
   encargado: string;
   destino: string;
@@ -985,7 +997,8 @@ export interface Validacion {
   cancelada_at?: string | null;
   created_at: string;
   materiales: MaterialAValidar[];
-  despacho: Despacho | null;
+  /** En orden; el segundo y los siguientes completan lo que faltó */
+  despachos: Despacho[];
   recepcion: Recepcion | null;
   linea_tiempo: EventoEstado[];
   /** Dirección del proyecto, para el destino del despacho */
@@ -993,6 +1006,8 @@ export interface Validacion {
 }
 
 export interface DespachoCrear {
+  /** El que sigue: si el backend ya tiene ese número, la confirmación está repetida */
+  numero: number;
   destino: string;
   justificacion: string | null;
   items: { material_id: number; cantidad_despachada: number; conteo_ia: number | null }[];
