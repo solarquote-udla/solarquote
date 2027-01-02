@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     MAX_INTENTOS_LOGIN: int = Field(default=5, ge=1)
     MINUTOS_BLOQUEO_LOGIN: int = Field(default=15, ge=1)
 
+    # Cuánto dura el enlace de "¿Olvidaste tu contraseña?"
+    MINUTOS_ENLACE_PASSWORD: int = Field(default=30, ge=5, le=1440)
+
     # CORS
     # Orígenes permitidos, separados por coma en el .env
     CORS_ORIGINS: str = "http://localhost:5173"
@@ -126,6 +129,11 @@ class Settings(BaseSettings):
     # se usa la dirección con la que llegó la petición.
     BACKEND_URL_PUBLICA: str = ""
 
+    # Dirección del frontend, para el enlace de "¿Olvidaste tu contraseña?".
+    # Vacía: se usa el primer origen de CORS_ORIGINS. No se toma de la
+    # petición, porque quien la hace podría poner un dominio suyo.
+    FRONTEND_URL_PUBLICA: str = ""
+
     # Condiciones comerciales de la proforma (RF-07)
     # A diferencia de los datos del oferente, esto no es sensible: son
     # las condiciones comerciales de HEXtructure, no datos de contacto o
@@ -185,6 +193,12 @@ class Settings(BaseSettings):
     @property
     def codigos_despacho(self) -> frozenset[str]:
         return frozenset(c.strip().upper() for c in self.DESPACHO_CODIGOS.split(",") if c.strip())
+
+    @property
+    def url_frontend(self) -> str:
+        """Sin "/" al final. Vacía si no hay de dónde sacarla."""
+        origenes = [o for o in self.cors_origins_list if o != "*"]
+        return (self.FRONTEND_URL_PUBLICA.strip() or (origenes[0] if origenes else "")).rstrip("/")
 
     @property
     def cors_origins_list(self) -> list[str]:

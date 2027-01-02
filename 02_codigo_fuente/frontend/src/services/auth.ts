@@ -20,3 +20,13 @@ export async function cambiarPassword(datos: CambioPassword): Promise<RespuestaT
   const { data } = await api.post<RespuestaToken>("/api/auth/cambiar-password", datos);
   return data;
 }
+
+/** Envía por correo el enlace para restablecer la contraseña. Devuelve el mensaje para la pantalla. */
+export async function pedirEnlacePassword(email: string): Promise<string> {
+  const { data } = await api.post<{ mensaje: string }>("/api/auth/olvide-password", { email });
+  return data.mensaje;
+}
+
+export async function restablecerPassword(token: string, passwordNueva: string): Promise<void> {
+  await api.post("/api/auth/restablecer-password", { token, password_nueva: passwordNueva });
+}

@@ -62,10 +62,6 @@ export const MENU: GrupoMenu[] = [
           { ruta: "/validacion/recepcion", etiqueta: "Recepción en terreno", permiso: Permiso.RECEPCION },
         ],
       },
-      {
-        titulo: null,
-        opciones: [{ ruta: "/clientes", etiqueta: "Clientes", permiso: Permiso.CLIENTES }],
-      },
     ],
   },
   {
@@ -78,6 +74,9 @@ export const MENU: GrupoMenu[] = [
           { ruta: "/configuracion/inversores", etiqueta: "Inversores", permiso: Permiso.INVERSORES },
           { ruta: "/configuracion/materiales", etiqueta: "Materiales", permiso: Permiso.MATERIALES },
           { ruta: "/configuracion/precios", etiqueta: "Precios unitarios", permiso: Permiso.PRECIOS },
+          // Antes en Operaciones, debajo de Despacho y Recepción (revisión del 29 de diciembre):
+          // se registra una vez, como los paneles o los precios. La ruta sigue siendo /clientes.
+          { ruta: "/clientes", etiqueta: "Clientes", permiso: Permiso.CLIENTES },
         ],
       },
       {

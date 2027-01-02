@@ -1,11 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAccionUnica } from "@/hooks/useAccionUnica";
 import { useAuth } from "@/hooks/useAuth";
 import { mensajeDeError } from "@/services/api";
-
-const CONTACTO_ADMINISTRADOR = "Santiago";
 
 const claseCampo =
   "w-full rounded-md border border-acero-300 bg-superficie px-3 py-2 text-sm text-acero-900 placeholder:text-acero-400 outline-none transition focus:border-solar-500 focus:ring-2 focus:ring-solar-200";
@@ -24,12 +22,12 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [ayudaPassword, setAyudaPassword] = useState(false);
   // Un doble Enter con la contraseña equivocada contaría dos intentos para el bloqueo
   const unaVez = useAccionUnica();
 
   const sesionExpirada = parametros.get("expirado") === "1";
   const cerradaPorInactividad = parametros.get("inactividad") === "1";
+  const passwordRestablecida = parametros.get("restablecida") === "1";
   const destino = (ubicacion.state as EstadoUbicacion | null)?.destino ?? "/";
 
   // desdeLogin: si el destino no es para este perfil, la ruta protegida lleva al inicio
@@ -116,6 +114,12 @@ export function LoginPage() {
             </div>
           )}
 
+          {passwordRestablecida && !error && (
+            <div role="status" className="mb-4 rounded-md border border-solar-200 bg-solar-50 px-3 py-2 text-sm text-solar-800">
+              Tu contraseña nueva quedó guardada. Entra con ella.
+            </div>
+          )}
+
           {error && (
             <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               {error}
@@ -155,20 +159,9 @@ export function LoginPage() {
           </div>
 
           <div className="mb-6 text-right">
-            <button
-              type="button"
-              onClick={() => setAyudaPassword((v) => !v)}
-              className="text-xs font-medium text-solar-700 hover:underline"
-              aria-expanded={ayudaPassword}
-            >
+            <Link to="/olvide-password" state={{ email }} className="text-xs font-medium text-solar-700 hover:underline">
               ¿Olvidaste tu contraseña?
-            </button>
-            {ayudaPassword && (
-              <p className="mt-2 border-l-2 border-acero-300 pl-3 text-left text-xs text-acero-600">
-                Pide a {CONTACTO_ADMINISTRADOR} que la restablezca desde Seguridad, Usuarios. Te llega una contraseña
-                temporal y la cambias al entrar.
-              </p>
-            )}
+            </Link>
           </div>
 
           <button
