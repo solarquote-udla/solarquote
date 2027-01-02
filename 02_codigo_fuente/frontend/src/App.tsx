@@ -3,6 +3,7 @@
  *
  * Estructura (igual al menú del prototipo, ver components/menu.ts):
  *   /login, /sin-permisos        → públicas
+ *   /olvide-password, /restablecer-password → públicas, contraseña por correo
  *   /cambiar-password            → con sesión, fuera del shell
  *   todo lo demás                → dentro de <RutaProtegida> y del shell;
  *                                  cada opción exige su permiso (RF-11)
@@ -39,9 +40,11 @@ import { PanelesPage } from "@/pages/PanelesPage";
 import { LayoutPage } from "@/pages/LayoutPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { MaterialesPage } from "@/pages/MaterialesPage";
+import { OlvidePasswordPage } from "@/pages/OlvidePasswordPage";
 import { PerfilesPage } from "@/pages/PerfilesPage";
 import { PreciosPage } from "@/pages/PreciosPage";
 import { RecepcionPage } from "@/pages/RecepcionPage";
+import { RestablecerPasswordPage } from "@/pages/RestablecerPasswordPage";
 import { SeguimientoPage } from "@/pages/SeguimientoPage";
 import { SinPermisosPage } from "@/pages/SinPermisosPage";
 import { TerrenoPage } from "@/pages/TerrenoPage";
@@ -86,6 +89,8 @@ const router = createBrowserRouter(
     <Route element={<Raiz />}>
           {/* Públicas */}
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/olvide-password" element={<OlvidePasswordPage />} />
+          <Route path="/restablecer-password" element={<RestablecerPasswordPage />} />
           <Route path="/sin-permisos" element={<SinPermisosPage />} />
           <Route path="/cambiar-password" element={<CambiarPasswordPage />} />
 

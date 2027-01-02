@@ -200,7 +200,13 @@ def test_desactivar_cierra_las_sesiones_abiertas(api, db):
 def _rutas_protegidas():
     # La descarga de la proforma desde WhatsApp no pide sesión: la abre el
     # cliente. La protege el token firmado del enlace (test_proforma_enlace_whatsapp.py).
-    publicas = {"/api/auth/login", "/api/proformas/{token}"}
+    # Quien olvidó su contraseña tampoco tiene sesión (test_restablecer_password.py).
+    publicas = {
+        "/api/auth/login",
+        "/api/auth/olvide-password",
+        "/api/auth/restablecer-password",
+        "/api/proformas/{token}",
+    }
     for ruta in app.routes:
         if isinstance(ruta, APIRoute) and ruta.path.startswith("/api/") and ruta.path not in publicas:
             for metodo in ruta.methods - {"HEAD", "OPTIONS"}:

@@ -326,9 +326,10 @@ Producción en cualquier otro caso (el menor privilegio).
   backend le niega todo salvo `GET /api/auth/yo` y
   `POST /api/auth/cambiar-password` (403 con un mensaje que el frontend
   reconoce para llevarlo a la pantalla de cambio).
-- **"¿Olvidaste tu contraseña?"** no envía correos: el usuario contacta al
-  administrador, que le asigna una nueva contraseña temporal desde
-  Usuarios. Restablecerla también desbloquea la cuenta (DS-08).
+- **Restablecer la contraseña de otro:** el administrador le asigna una
+  nueva contraseña temporal desde Usuarios. También desbloquea la cuenta
+  (DS-08). Quien olvidó la suya puede restablecerla solo, por correo
+  (DS-10).
 - **Política:** mínimo 8 caracteres, al menos una letra y un número, sin
   espacios al inicio o al final, máximo 72 bytes (límite de bcrypt). La
   nueva contraseña debe ser distinta de la actual.
@@ -339,11 +340,6 @@ Que el administrador conozca la contraseña definitiva de otra persona
 rompe la responsabilidad individual: cualquier acción podría atribuirse a
 cualquiera de los dos. Con la temporal, solo el usuario conoce su
 contraseña definitiva.
-
-El restablecimiento por correo exige un servicio de correo, tokens de un
-solo uso y su expiración. Para un equipo de pocas personas en una misma
-empresa, el restablecimiento por el administrador cubre la necesidad con
-menos superficie de ataque.
 
 ---
 
@@ -367,8 +363,8 @@ cinco intentos sobre esa cuenta, y no ayuda a adivinar la contraseña. Se
 prefirió decirle al usuario legítimo por qué no puede entrar.
 
 Un atacante podría bloquear a propósito la cuenta de otro (denegación de
-servicio). El bloqueo es temporal y el administrador lo levanta al
-restablecer la contraseña.
+servicio). El bloqueo es temporal y se levanta al restablecer la
+contraseña, por el administrador o por correo (DS-10).
 
 ---
 
@@ -391,3 +387,48 @@ cuenta. `get_usuario_actual` compara la versión del token con la del
 usuario en cada petición: si no coinciden, responde 401. Cambiar la
 contraseña entrega un token nuevo, así que la sesión del propio usuario
 sigue abierta.
+
+---
+
+## DS-10 — Restablecer la contraseña por correo
+
+**Fecha:** diciembre 2026
+**Estado:** aceptada
+
+### Problema
+
+Hasta ahora solo otro Gerente General podía restablecer la contraseña de
+un Gerente (DS-06). Si HEXtructure tiene un único Gerente y la olvida,
+nadie puede devolverle el acceso.
+
+### Decisión
+
+En "¿Olvidaste tu contraseña?" el usuario escribe su correo y recibe un
+enlace para crear una contraseña nueva.
+
+- El enlace es un JWT firmado con `SECRET_KEY`, con su propia audiencia:
+  no sirve para entrar al sistema, y el token del login no sirve aquí.
+- **Vence en 30 minutos** (`MINUTOS_ENLACE_PASSWORD`).
+- **Sirve una sola vez.** Lleva el `version_token` del usuario (DS-09), que
+  sube al guardar la contraseña. Por eso no hace falta una tabla de
+  enlaces.
+- Tampoco sirve si la cuenta se desactivó o si cambió su correo.
+- El token va después de `#` en la dirección, así el navegador no lo manda
+  al servidor y no queda en sus registros.
+- La respuesta es la misma exista o no el correo, y el envío se hace
+  después de responder (DS-04).
+- Máximo 3 pedidos por hora para cada correo. La cuenta se lleva en
+  memoria, porque el backend corre en un solo proceso.
+- La dirección del enlace sale de `FRONTEND_URL_PUBLICA` o del primer
+  origen de `CORS_ORIGINS`, nunca de la petición: con un origen falso, el
+  correo llevaría a un sitio ajeno.
+- Al guardar, se desbloquea la cuenta y se cierran las sesiones abiertas.
+
+### Compromiso conocido
+
+Si Brevo rechaza un envío, el usuario no lo ve en pantalla: avisarle
+delataría que el correo está registrado. El fallo queda en el log del
+backend. Si el correo no está configurado en el servidor, la pantalla sí
+lo dice y pide acudir a otro Gerente General.
+
+Quien tenga acceso al correo de un usuario puede cambiarle la contraseña.

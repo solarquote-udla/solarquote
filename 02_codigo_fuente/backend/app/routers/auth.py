@@ -1,14 +1,16 @@
 """
 Endpoints de autenticación (RF-11, Seguridad).
 
-  POST /api/auth/login             → obtener token
-  GET  /api/auth/yo                → usuario autenticado, con perfil y permisos
-  POST /api/auth/cambiar-password  → cambiar la propia contraseña
+  POST /api/auth/login                 → obtener token
+  GET  /api/auth/yo                    → usuario autenticado, con perfil y permisos
+  POST /api/auth/cambiar-password      → cambiar la propia contraseña
+  POST /api/auth/olvide-password       → pedir por correo el enlace para restablecerla
+  POST /api/auth/restablecer-password  → crear la contraseña nueva con ese enlace
 
 El alta de usuarios está en /api/usuarios (routers/usuarios.py).
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -16,8 +18,17 @@ from app.core.database import get_db
 from app.core.dependencies import get_usuario_actual
 from app.core.security import crear_access_token
 from app.models.usuario import Usuario
-from app.schemas.usuario import CambioPassword, LoginPeticion, Token, UsuarioSesion
+from app.schemas.usuario import (
+    CambioPassword,
+    LoginPeticion,
+    Mensaje,
+    PasswordConEnlace,
+    PedidoEnlacePassword,
+    Token,
+    UsuarioSesion,
+)
 from app.services import auth as servicio_auth
+from app.services import restablecer_password as servicio_restablecer
 
 router = APIRouter()
 
@@ -109,3 +120,59 @@ def cambiar_password(
             detail="La nueva contraseña debe ser distinta de la actual",
         )
     return _token(usuario)
+
+
+@router.post(
+    "/olvide-password",
+    response_model=Mensaje,
+    summary="Pedir por correo un enlace para restablecer la contraseña",
+    description="Responde lo mismo esté o no registrado el correo.",
+    responses={
+        429: {"description": "Demasiados pedidos para ese correo en la última hora"},
+        503: {"description": "El envío de correos no está configurado"},
+    },
+)
+def olvide_password(
+    datos: PedidoEnlacePassword,
+    tareas: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> Mensaje:
+    try:
+        correo = servicio_restablecer.preparar_correo(db, datos.email)
+    except servicio_restablecer.EnvioNoDisponible:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Todavía no podemos enviarte el correo. "
+                "Pide a otro Gerente General que restablezca tu contraseña desde Usuarios."
+            ),
+        )
+    except servicio_restablecer.DemasiadosPedidos:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Ya pediste varios enlaces. Usa el último que te llegó o vuelve a intentarlo en una hora.",
+        )
+    if correo is not None:
+        tareas.add_task(servicio_restablecer.enviar, correo)
+    return Mensaje(
+        mensaje=(
+            "Si ese correo tiene una cuenta, te llegará un enlace para crear una contraseña nueva. "
+            f"Vence en {settings.MINUTOS_ENLACE_PASSWORD} minutos."
+        )
+    )
+
+
+@router.post(
+    "/restablecer-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Crear una contraseña nueva con el enlace del correo",
+    responses={400: {"description": "El enlace venció, ya se usó o no es válido"}},
+)
+def restablecer_password(datos: PasswordConEnlace, db: Session = Depends(get_db)) -> None:
+    try:
+        servicio_restablecer.restablecer(db, datos.token, datos.password_nueva)
+    except servicio_restablecer.EnlaceNoValido:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Este enlace ya venció o ya se usó. Pide uno nuevo.",
+        )

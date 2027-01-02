@@ -327,7 +327,8 @@ def actualizar_usuario(db: Session, actor: Usuario, usuario: Usuario, datos: Usu
 def restablecer_password(db: Session, actor: Usuario, usuario: Usuario, password_temporal: str) -> Usuario:
     """
     Asigna una contraseña temporal, desbloquea la cuenta y cierra las
-    sesiones abiertas. Es el camino de "¿Olvidaste tu contraseña?".
+    sesiones abiertas. El usuario también puede hacerlo solo, por correo
+    (ver services/restablecer_password.py).
     """
     if actor.id == usuario.id:
         raise OperacionNoPermitida("Para tu propia cuenta usa «Cambiar contraseña»")
