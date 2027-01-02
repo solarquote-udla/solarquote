@@ -48,9 +48,12 @@ class DespachoCrear(BaseModel):
     """
     El encargado de empaque y calidad no se envía: es el usuario conectado.
     Si no se indica el destino, es la dirección del proyecto. Los ítems son
-    solo los materiales que se despachan (las varillas).
+    los materiales que todavía faltan por enviar; los que no salen en este
+    despacho van con cero.
     """
 
+    # El que sigue según la pantalla: si ya se registró, la confirmación está repetida
+    numero: int = Field(default=1, ge=1)
     destino: str | None = Field(default=None, max_length=200)
     justificacion: str | None = Field(default=None, max_length=2000)
     items: list[ItemDespachoEntrada] = Field(min_length=1, max_length=100)
@@ -99,8 +102,11 @@ class MaterialAValidarLeer(BaseModel):
     nombre: str
     unidad: str
     cantidad: int
-    se_despacha: bool = Field(description="Va en el despacho de planta (las varillas)")
+    se_despacha: bool = Field(description="Sale de planta (todo menos la logística)")
+    se_cuenta: bool = Field(description="La IA lo cuenta en las fotos (las varillas)")
     se_recibe: bool = Field(description="Se revisa en la recepción (todo menos la logística)")
+    despachada: int = Field(description="Suma de todos los despachos")
+    falta_despachar: int = Field(description="Cotizada − despachada, sin bajar de cero")
 
 
 class FotoLeer(BaseModel):
@@ -115,12 +121,14 @@ class ItemDespachoLeer(BaseModel):
     codigo: str
     nombre: str
     cantidad_cotizada: int
+    cantidad_previa: int = Field(description="Lo que ya había salido en los despachos anteriores")
     cantidad_despachada: int
     conteo_ia: int | None
-    diferencia: int = Field(description="Despachada − cotizada")
+    diferencia: int = Field(description="Lo enviado hasta este despacho − cotizada")
 
 
 class DespachoLeer(BaseModel):
+    numero: int
     encargado: str = Field(description="Encargado de empaque y calidad: el usuario que registró el despacho")
     destino: str
     justificacion: str | None
@@ -175,7 +183,7 @@ class ValidacionLeer(BaseModel):
     cancelada_at: datetime | None
     created_at: datetime
     materiales: list[MaterialAValidarLeer]
-    despacho: DespachoLeer | None
+    despachos: list[DespachoLeer]
     recepcion: RecepcionLeer | None
     linea_tiempo: list[EventoEstadoLeer]
     destino_sugerido: str | None = Field(description="Dirección del proyecto, para el destino del despacho")
@@ -190,7 +198,8 @@ class CotizacionAValidarLeer(BaseModel):
     proyecto_nombre: str | None
     estado: EstadoCotizacion
     created_at: datetime
-    fecha_despacho: datetime | None
+    fecha_despacho: datetime | None = Field(description="La del último despacho")
+    falta_despachar: bool = Field(description="Ya se despachó una parte y queda material por enviar")
 
 
 class ConteoVarillasLeer(BaseModel):

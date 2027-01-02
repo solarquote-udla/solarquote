@@ -3,16 +3,16 @@ Validación de materiales (RF-14, RF-15 y RF-16).
 
 Cinco tablas:
 
-  despachos          el despacho en planta de una cotización (RF-14)
+  despachos          cada despacho en planta de una cotización (RF-14)
   items_despacho     cuánto se cotizó y cuánto salió de cada material
   recepciones        la recepción en terreno de ese despacho (RF-15)
   items_recepcion    el checklist: esperado, recibido y estado por material
   fotos_validacion   las fotos del lote o de la recepción, como evidencia
 
-Una cotización se despacha y se recibe una sola vez: el lote es la
-cotización completa. Los despachos parciales (varios camiones por
-proyecto) quedan como trabajo futuro; por eso la cotización tiene a lo
-sumo un despacho y una recepción (`cotizacion_id` único).
+El lote es la cotización completa, pero puede salir en varios despachos:
+si falta un material, se envía en el siguiente (pedido de Santiago del 30
+de diciembre). Los despachos se numeran 1, 2, 3... dentro de la
+cotización. La recepción es una sola (`cotizacion_id` único).
 
 Los ítems copian el código y el nombre del material: el reporte de un
 despacho no debe cambiar si después se renombra el material en el
@@ -36,11 +36,14 @@ ESTADOS_ITEM_RECEPCION = ("ok", "diferencia", "pendiente")
 
 class Despacho(Base):
     __tablename__ = "despachos"
+    __table_args__ = (UniqueConstraint("cotizacion_id", "numero", name="uq_despachos_cotizacion_numero"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     cotizacion_id: Mapped[int] = mapped_column(
-        ForeignKey("cotizaciones.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+        ForeignKey("cotizaciones.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    # 1 para el primero de la cotización, 2 para el que completa lo que faltó...
+    numero: Mapped[int] = mapped_column(nullable=False, default=1, server_default="1")
     # Quién registró el despacho en el sistema
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
 
@@ -64,7 +67,7 @@ class Despacho(Base):
     usuario: Mapped["Usuario"] = relationship()  # noqa: F821
 
     def __repr__(self) -> str:
-        return f"<Despacho cotizacion={self.cotizacion_id}>"
+        return f"<Despacho {self.numero} cotizacion={self.cotizacion_id}>"
 
 
 class ItemDespacho(Base):

@@ -179,7 +179,7 @@ def _resumen(db: Session, desde_dt: datetime, hasta_dt: datetime) -> ResumenTabl
         .scalar()
     )
     lotes_despachados = (
-        db.query(func.count(Despacho.id))
+        db.query(func.count(func.distinct(Despacho.cotizacion_id)))
         .filter(Despacho.created_at >= desde_dt, Despacho.created_at <= hasta_dt)
         .scalar()
     )

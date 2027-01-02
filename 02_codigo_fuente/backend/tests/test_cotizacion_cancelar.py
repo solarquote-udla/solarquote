@@ -121,7 +121,7 @@ def test_despachada_y_cancelada_no_se_recibe_pero_conserva_su_reporte(api, db, h
 
     consulta = api.get(f"/api/validacion/cotizaciones/{cotizacion.id}", headers=h).json()
     assert consulta["cancelada_at"] is not None
-    assert consulta["despacho"] is not None
+    assert consulta["despachos"]
 
 
 def test_el_filtro_de_estado_separa_las_canceladas(api, h, cotizacion):  # noqa: F811

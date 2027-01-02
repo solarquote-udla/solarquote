@@ -189,8 +189,10 @@ class Cotizacion(Base):
     instalada_por: Mapped["Usuario | None"] = relationship(foreign_keys=[instalada_por_id])  # noqa: F821
     cancelada_por: Mapped["Usuario | None"] = relationship(foreign_keys=[cancelada_por_id])  # noqa: F821
 
-    # Validación de materiales (RF-14 y RF-15): a lo sumo uno de cada uno
-    despacho: Mapped["Despacho | None"] = relationship(cascade="all, delete-orphan", uselist=False)  # noqa: F821
+    # Validación de materiales (RF-14 y RF-15): varios despachos, una recepción
+    despachos: Mapped[list["Despacho"]] = relationship(  # noqa: F821
+        cascade="all, delete-orphan", order_by="Despacho.numero"
+    )
     recepcion: Mapped["Recepcion | None"] = relationship(cascade="all, delete-orphan", uselist=False)  # noqa: F821
 
     def __repr__(self) -> str:

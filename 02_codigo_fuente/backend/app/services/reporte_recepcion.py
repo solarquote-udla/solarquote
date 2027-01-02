@@ -192,7 +192,6 @@ def _guia(pdf: FPDF, guia: FotoValidacion | None) -> None:
 def generar_pdf(cotizacion: Cotizacion) -> bytes:
     """`cotizacion` debe venir con la recepción y el despacho cargados (validacion.obtener)."""
     recepcion = cotizacion.recepcion
-    despacho = cotizacion.despacho
     fotos = [f for f in recepcion.fotos if not _es_guia(f)]
     guia = next((f for f in recepcion.fotos if _es_guia(f)), None)
 
@@ -223,7 +222,7 @@ def generar_pdf(cotizacion: Cotizacion) -> bytes:
     _dato(pdf, "Cliente", cotizacion.cliente_nombre)
     if cotizacion.proyecto_nombre:
         _dato(pdf, "Proyecto", cotizacion.proyecto_nombre)
-    if despacho is not None:
+    for despacho in cotizacion.despachos:
         _dato(pdf, "Destino", despacho.destino)
         _dato(pdf, "Despachado", _fecha(despacho.created_at))
         _dato(pdf, "Empaque y calidad", despacho.encargado)

@@ -155,7 +155,8 @@ erDiagram
 
     DESPACHOS {
         int id PK
-        int cotizacion_id FK, UK
+        int cotizacion_id FK "UK con (cotizacion_id, numero)"
+        int numero "UK con (cotizacion_id, numero)"
         int usuario_id FK
         string encargado "empaque y calidad"
         string destino
@@ -381,7 +382,7 @@ erDiagram
     COTIZACIONES ||--o{ ITEMS_COTIZACION : cotizacion
     COTIZACIONES ||--o{ MATERIALES_COTIZADOS : cotizacion
     COTIZACIONES ||--o{ TRAMOS_PAGO_COTIZACION : cotizacion
-    COTIZACIONES ||--o| DESPACHOS : cotizacion
+    COTIZACIONES ||--o{ DESPACHOS : cotizacion
     COTIZACIONES ||--o| RECEPCIONES : cotizacion
     DESPACHOS o|--o{ FOTOS_VALIDACION : despacho
     DESPACHOS ||--o{ ITEMS_DESPACHO : despacho
@@ -476,9 +477,10 @@ número negativo, que no corresponde a ningún inversor posible.
   de cotizar, aunque `PrecioMaterial` cambie después.
 - **1 a 1 por `unique=True` en la FK**, no por un modelo de herencia:
   `Terreno`, `ConfiguracionEquipo` y `Layout` son, cada uno, como mucho uno
-  por `Proyecto`; `Despacho` y `Recepcion` son, cada uno, como mucho uno
-  por `Cotizacion` (`cotizacion_id` único) — un lote por cotización, sin
-  despachos ni recepciones parciales.
+  por `Proyecto`; `Recepcion` es como mucho una por `Cotizacion`.
+- **Varios despachos por cotización, numerados:** `Despacho.numero` es único
+  dentro de la cotización (`cotizacion_id`, `numero`). Lo que no salió en uno
+  se envía en el siguiente.
 - **Un solo precio "vigente" por material:** índice único parcial en
   `precios_material` (`WHERE vigente_hasta IS NULL`), no una columna de
   precio en `Material`.

@@ -39,7 +39,6 @@ JPG = b"\xff\xd8\xff\xe0" + b"1" * 100
 PDF = b"%PDF-1.7\n" + b"0" * 100
 
 TRAZABILIDAD = {"destino": "Hacienda San José, Cayambe"}
-VARILLAS = {"VAR1650", "VAR1350", "ANT_VAR"}
 
 
 @pytest.fixture(autouse=True)
@@ -75,11 +74,12 @@ def _ids(db: Session, cotizacion: Cotizacion) -> dict[str, int]:
 
 
 def _items_despacho(db, cotizacion, cambios: dict[str, int] | None = None) -> list[dict]:
+    """Todo lo que sale de planta, con la cantidad cotizada salvo lo que diga `cambios`."""
     cambios = cambios or {}
     return [
         {"material_id": m.material_id, "cantidad_despachada": cambios.get(m.material.codigo, m.cantidad)}
         for m in cotizacion.materiales
-        if m.material.codigo in VARILLAS
+        if m.material.codigo != "LOG"
     ]
 
 
@@ -133,10 +133,10 @@ def test_despacho_sin_diferencias_pasa_a_despachada(api, db, h):
     cuerpo = _despachar(api, h, db, c)
 
     assert cuerpo["estado"] == "despachada"
-    d = cuerpo["despacho"]
-    assert d["con_diferencias"] is False and d["justificacion"] is None
+    [d] = cuerpo["despachos"]
+    assert d["numero"] == 1 and d["con_diferencias"] is False and d["justificacion"] is None
     assert d["encargado"] == d["registrado_por"] and d["destino"] == "Hacienda San José, Cayambe"
-    assert [i["codigo"] for i in d["items"]] == ["VAR1350", "VAR1650"], "solo las varillas pasan por el despacho"
+    assert [i["codigo"] for i in d["items"]] == ["CLAMP_F", "VAR1350", "VAR1650"], "todo menos la logística"
     assert all(i["cantidad_despachada"] == i["cantidad_cotizada"] and i["diferencia"] == 0 for i in d["items"])
     etapas = {e["estado"]: e for e in cuerpo["linea_tiempo"]}
     assert etapas["cotizada"]["alcanzado"] and etapas["cotizada"]["responsable"] == "Santiago Guagalango"
@@ -148,38 +148,117 @@ def test_el_encargado_de_empaque_y_calidad_es_el_usuario_conectado(api, db, h):
     """Plan del 19/12: un solo encargado, el que está conectado, aunque el cliente mande otro nombre."""
     c = _cotizacion(db)
     datos = {**TRAZABILIDAD, "encargado": "Otra persona", "fabricado_por": "Otra", "items": _items_despacho(db, c)}
-    d = _despacho(api, h, c.id, datos).json()["despacho"]
+    [d] = _despacho(api, h, c.id, datos).json()["despachos"]
     assert d["encargado"] == d["registrado_por"] != "Otra persona"
     assert not {"fabricado_por", "soldado_por", "contado_por", "despachado_por"} & set(d)
 
 
-def test_solo_las_varillas_van_en_el_despacho(api, db, h):
+def _materiales(api, h, c) -> dict[str, dict]:
+    return {m["codigo"]: m for m in api.get(f"/api/validacion/cotizaciones/{c.id}", headers=h).json()["materiales"]}
+
+
+def test_todo_se_despacha_menos_la_logistica_y_la_ia_solo_cuenta_varillas(api, db, h):
+    """Santiago (30/12): el despacho lleva todos los materiales, no solo las varillas."""
     c = _cotizacion(db, {"VAR1650": 352, "ANT_VAR": 90, "SOP_A": 40, "CLAMP_F": 120, "LOG": 1})
-    materiales = {m["codigo"]: m for m in api.get(f"/api/validacion/cotizaciones/{c.id}", headers=h).json()["materiales"]}
-    assert {k for k, m in materiales.items() if m["se_despacha"]} == {"VAR1650", "ANT_VAR"}
+    materiales = _materiales(api, h, c)
+    assert {k for k, m in materiales.items() if not m["se_despacha"]} == {"LOG"}
     assert {k for k, m in materiales.items() if not m["se_recibe"]} == {"LOG"}
+    assert {k for k, m in materiales.items() if m["se_cuenta"]} == {"VAR1650", "ANT_VAR"}
 
-    con_clamps = _items_despacho(db, c) + [{"material_id": _ids(db, c)["CLAMP_F"], "cantidad_despachada": 120}]
-    r = _despacho(api, h, c.id, {**TRAZABILIDAD, "items": con_clamps})
-    assert r.status_code == 422, "los clamps no se despachan en planta"
+    con_log = _items_despacho(db, c) + [{"material_id": _ids(db, c)["LOG"], "cantidad_despachada": 1}]
+    assert _despacho(api, h, c.id, {**TRAZABILIDAD, "items": con_log}).status_code == 422
 
-    d = _despachar(api, h, db, c)["despacho"]
-    assert [i["codigo"] for i in d["items"]] == ["ANT_VAR", "VAR1650"]
+    [d] = _despachar(api, h, db, c)["despachos"]
+    assert [i["codigo"] for i in d["items"]] == ["ANT_VAR", "CLAMP_F", "SOP_A", "VAR1650"]
 
 
-def test_los_codigos_del_despacho_salen_de_la_configuracion(api, db, h, monkeypatch):
-    monkeypatch.setattr(settings, "DESPACHO_CODIGOS", "var1650, ")
+def test_las_varillas_que_cuenta_la_ia_salen_de_la_configuracion(api, db, h, monkeypatch):
+    monkeypatch.setattr(settings, "VARILLAS_CODIGOS", "var1650, ")
+    materiales = _materiales(api, h, _cotizacion(db))
+    assert [codigo for codigo, m in materiales.items() if m["se_cuenta"]] == ["VAR1650"]
+
+
+def test_una_cotizacion_sin_varillas_tambien_se_despacha(api, db, h):
+    assert _despachar(api, h, db, _cotizacion(db, {"SOP_A": 40, "LOG": 1}))["estado"] == "despachada"
+
+
+def test_solo_logistica_no_tiene_que_despachar(api, db, h):
+    c = _cotizacion(db, {"LOG": 1})
+    r = _despacho(api, h, c.id, {**TRAZABILIDAD, "items": [{"material_id": _ids(db, c)["LOG"], "cantidad_despachada": 1}]})
+    assert r.status_code == 422 and r.json()["detail"] == "La cotización no tiene materiales para despachar."
+
+
+# Despacho en varias partes
+
+
+def _faltantes(cuerpo: dict) -> dict[str, int]:
+    return {m["codigo"]: m["falta_despachar"] for m in cuerpo["materiales"] if m["falta_despachar"]}
+
+
+def test_lo_que_no_salio_queda_por_enviar_y_va_en_otro_despacho(api, db, h):
+    """Santiago (30/12): si no llegaron los clamps, el sistema avisa cuántos faltan y se envían después."""
     c = _cotizacion(db)
-    materiales = api.get(f"/api/validacion/cotizaciones/{c.id}", headers=h).json()["materiales"]
-    assert [m["codigo"] for m in materiales if m["se_despacha"]] == ["VAR1650"]
-    solo_var1650 = [{"material_id": _ids(db, c)["VAR1650"], "cantidad_despachada": 352}]
-    assert _despacho(api, h, c.id, {**TRAZABILIDAD, "items": solo_var1650}).status_code == 201
+    ids = _ids(db, c)
+    cuerpo = _despachar(api, h, db, c, {"CLAMP_F": 0, "VAR1350": 354}, "Los clamps llegan la próxima semana")
+    assert cuerpo["estado"] == "despachada"
+    assert _faltantes(cuerpo) == {"CLAMP_F": 120, "VAR1350": 20}
+
+    segundo = {
+        "destino": "Hacienda San José, Cayambe",
+        "numero": 2,
+        "items": [
+            {"material_id": ids["CLAMP_F"], "cantidad_despachada": 120},
+            {"material_id": ids["VAR1350"], "cantidad_despachada": 20},
+        ],
+    }
+    r = _despacho(api, h, c.id, segundo)
+    assert r.status_code == 201, r.text
+    cuerpo = r.json()
+    assert _faltantes(cuerpo) == {}
+    assert {m["codigo"]: m["despachada"] for m in cuerpo["materiales"]} == {
+        "CLAMP_F": 120, "LOG": 0, "VAR1350": 374, "VAR1650": 352,
+    }
+    assert [d["numero"] for d in cuerpo["despachos"]] == [1, 2]
+    varilla = next(i for i in cuerpo["despachos"][1]["items"] if i["codigo"] == "VAR1350")
+    assert (varilla["cantidad_previa"], varilla["cantidad_despachada"], varilla["diferencia"]) == (354, 20, 0)
+    assert cuerpo["despachos"][1]["con_diferencias"] is False
+
+    r = _despacho(api, h, c.id, {**segundo, "numero": 3})
+    assert r.status_code == 409 and "no queda nada por enviar" in r.json()["detail"]
 
 
-def test_sin_varillas_no_hay_despacho(api, db, h):
-    c = _cotizacion(db, {"SOP_A": 40, "LOG": 1})
-    r = _despacho(api, h, c.id, {**TRAZABILIDAD, "items": [{"material_id": _ids(db, c)["SOP_A"], "cantidad_despachada": 40}]})
-    assert r.status_code == 422 and r.json()["detail"] == "La cotización no tiene varillas para despachar."
+def test_la_misma_confirmacion_repetida_no_despacha_dos_veces(api, db, h):
+    """Si todo salió a medias, los dos pedidos traen los mismos materiales: los separa el número."""
+    c = _cotizacion(db, {"VAR1650": 100, "LOG": 1})
+    datos = {**TRAZABILIDAD, "items": _items_despacho(db, c, {"VAR1650": 40}), "justificacion": "Un solo atado"}
+    assert _despacho(api, h, c.id, datos).status_code == 201
+    r = _despacho(api, h, c.id, datos)
+    assert r.status_code == 409 and "ya tiene 1 despacho registrado" in r.json()["detail"]
+    assert _materiales(api, h, c)["VAR1650"]["despachada"] == 40
+
+
+def test_el_segundo_despacho_solo_lleva_lo_que_falta(api, db, h):
+    c = _cotizacion(db)
+    _despachar(api, h, db, c, {"CLAMP_F": 0}, "Sin clamps")
+    r = _despacho(api, h, c.id, {**TRAZABILIDAD, "numero": 2, "items": _items_despacho(db, c)})
+    assert r.status_code == 422 and "sobran 2" in r.json()["detail"]
+
+
+def test_un_despacho_sin_nada_no_se_registra(api, db, h):
+    c = _cotizacion(db)
+    datos = {**TRAZABILIDAD, "justificacion": "Nada", "items": _items_despacho(db, c, {"VAR1650": 0, "VAR1350": 0, "CLAMP_F": 0})}
+    r = _despacho(api, h, c.id, datos)
+    assert r.status_code == 422 and r.json()["detail"] == "Escribe cuánto se envía de al menos un material."
+
+
+def test_la_lista_dice_a_cual_le_falta_material_por_enviar(api, db, h):
+    _cotizacion(db, numero="CT-941-2026")
+    _despachar(api, h, db, _cotizacion(db, numero="CT-942-2026"))
+    _despachar(api, h, db, _cotizacion(db, numero="CT-943-2026"), {"CLAMP_F": 0}, "Sin clamps")
+    filas = api.get("/api/validacion/despachos/pendientes", headers=h, params={"buscar": "CT-94"}).json()
+    assert {f["numero_proforma"]: f["falta_despachar"] for f in filas} == {
+        "CT-941-2026": False, "CT-942-2026": False, "CT-943-2026": True,
+    }
 
 
 def test_destino_por_defecto_es_la_direccion_del_proyecto(api, db, h):
@@ -205,7 +284,7 @@ def test_destino_por_defecto_es_la_direccion_del_proyecto(api, db, h):
     sin_destino = {k: v for k, v in TRAZABILIDAD.items() if k != "destino"}
 
     assert api.get(f"/api/validacion/cotizaciones/{c.id}", headers=h).json()["destino_sugerido"] == "Vía a Olmedo km 3, Cayambe"
-    d = _despacho(api, h, c.id, {**sin_destino, "items": _items_despacho(db, c)}).json()["despacho"]
+    [d] = _despacho(api, h, c.id, {**sin_destino, "items": _items_despacho(db, c)}).json()["despachos"]
     assert d["destino"] == "Vía a Olmedo km 3, Cayambe"
 
     otra = _cotizacion(db, numero="CT-903-2026")
@@ -230,8 +309,9 @@ def test_diferencia_en_el_despacho_exige_justificacion(api, db, h):
     assert r.status_code == 422, "una justificación en blanco no cuenta"
 
     cuerpo = _despachar(api, h, db, c, {"VAR1650": 350}, "Dos varillas con fallas de soldadura")
-    var = next(i for i in cuerpo["despacho"]["items"] if i["codigo"] == "VAR1650")
-    assert var["diferencia"] == -2 and cuerpo["despacho"]["con_diferencias"] is True
+    [d] = cuerpo["despachos"]
+    var = next(i for i in d["items"] if i["codigo"] == "VAR1650")
+    assert var["diferencia"] == -2 and d["con_diferencias"] is True
 
 
 @pytest.mark.parametrize(
@@ -273,7 +353,7 @@ def test_no_se_despacha_dos_veces(api, db, h):
     c = _cotizacion(db)
     _despachar(api, h, db, c)
     r = _despacho(api, h, c.id, {**TRAZABILIDAD, "items": _items_despacho(db, c)})
-    assert r.status_code == 409 and "despachada" in r.json()["detail"]
+    assert r.status_code == 409 and "Ya se despachó todo lo cotizado" in r.json()["detail"]
     assert db.scalar(select(Despacho).where(Despacho.cotizacion_id == c.id)) is not None
 
 
@@ -297,9 +377,10 @@ def test_fotos_del_despacho_se_guardan_y_se_pueden_ver(api, db, h):
     }
     r = _despacho(api, h, c.id, datos, [("lote-1.png", PNG), ("lote-2.jpg", JPG)])
     assert r.status_code == 201, r.text
-    fotos = r.json()["despacho"]["fotos"]
+    [d] = r.json()["despachos"]
+    fotos = d["fotos"]
     assert [(f["nombre_archivo"], f["conteo_ia"]) for f in fotos] == [("lote-1.png", 200), ("lote-2.jpg", 152)]
-    var = next(i for i in r.json()["despacho"]["items"] if i["codigo"] == "VAR1650")
+    var = next(i for i in d["items"] if i["codigo"] == "VAR1650")
     assert var["conteo_ia"] == 352
 
     foto = api.get(f"/api/validacion/cotizaciones/{c.id}/fotos/{fotos[1]['id']}", headers=h)
@@ -450,7 +531,6 @@ def test_checklist_con_ok_diferencia_y_pendiente(api, db, h):
     # Se compara contra lo despachado (350), no contra lo cotizado (352)
     assert por_codigo["VAR1650"]["cantidad_esperada"] == 350 and por_codigo["VAR1650"]["diferencia"] == -8
     assert por_codigo["VAR1350"]["cantidad_recibida"] == 374 and por_codigo["VAR1350"]["diferencia"] == 0
-    # Los clamps no pasan por el despacho: se esperan los cotizados y pueden quedar pendientes
     assert por_codigo["CLAMP_F"]["cantidad_esperada"] == 120
     assert por_codigo["CLAMP_F"]["cantidad_recibida"] is None and por_codigo["CLAMP_F"]["diferencia"] is None
     assert "LOG" not in por_codigo, "la logística no se revisa en la recepción"
@@ -581,7 +661,7 @@ def test_consultar_seguimiento(api, db, h):
     r = api.get(f"/api/validacion/cotizaciones/{c.id}", headers=h)
     assert r.status_code == 200
     cuerpo = r.json()
-    assert cuerpo["numero_proforma"] == "CT-901-2026" and cuerpo["despacho"] is None and cuerpo["recepcion"] is None
+    assert cuerpo["numero_proforma"] == "CT-901-2026" and cuerpo["despachos"] == [] and cuerpo["recepcion"] is None
     assert [(m["codigo"], m["cantidad"]) for m in cuerpo["materiales"]] == [("CLAMP_F", 120), ("LOG", 1), ("VAR1350", 374), ("VAR1650", 352)]
     assert api.get("/api/validacion/cotizaciones/999999", headers=h).status_code == 404
 
@@ -698,7 +778,7 @@ def test_dos_despachos_simultaneos_solo_uno_gana(_engine):
         preparar.commit()
         ids = {"cotizacion": c.id, "usuario": usuario.id, "perfil": usuario.perfil_id,
                "creador": c.usuario_id, "materiales": [m.material_id for m in c.materiales]}
-        cantidades = {m.material_id: m.cantidad for m in c.materiales if m.material.codigo in VARILLAS}
+        cantidades = {m.material_id: m.cantidad for m in c.materiales if m.material.codigo != "LOG"}
 
     from app.schemas.validacion import DespachoCrear
 
@@ -709,7 +789,7 @@ def test_dos_despachos_simultaneos_solo_uno_gana(_engine):
     primera, segunda = Session(_engine), Session(_engine)
     resultado = {}
     try:
-        servicio._bloquear(primera, ids["cotizacion"], EstadoCotizacion.COTIZADA, "despachar")
+        servicio._bloquear(primera, ids["cotizacion"], servicio.ESTADOS_POR_DESPACHAR, "despachar")
 
         def segundo_despacho():
             try:

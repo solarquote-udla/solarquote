@@ -173,10 +173,10 @@ class Settings(BaseSettings):
     # ejemplo, el motivo de una vigencia corta). Vacío = solo los días.
     PROFORMA_NOTA_VIGENCIA: str = ""
 
-    # Materiales que se cuentan y se despachan en planta (plan del 19 de
-    # diciembre con Santi: solo varillas). Códigos separados por comas; si
-    # Santi cambia la lista, se cambia la variable en Railway.
-    DESPACHO_CODIGOS: str = "VAR1650,VAR1350,ANT_VAR"
+    # Varillas: los materiales que la IA cuenta en las fotos del despacho.
+    # Los demás se despachan igual, pero la cantidad se escribe a mano.
+    # Códigos separados por comas.
+    VARILLAS_CODIGOS: str = "VAR1650,VAR1350,ANT_VAR"
 
     @field_validator("PROFORMA_PAGO_60_DIAS_PCT")
     @classmethod
@@ -191,8 +191,8 @@ class Settings(BaseSettings):
         return valor
 
     @property
-    def codigos_despacho(self) -> frozenset[str]:
-        return frozenset(c.strip().upper() for c in self.DESPACHO_CODIGOS.split(",") if c.strip())
+    def codigos_varillas(self) -> frozenset[str]:
+        return frozenset(c.strip().upper() for c in self.VARILLAS_CODIGOS.split(",") if c.strip())
 
     @property
     def url_frontend(self) -> str:

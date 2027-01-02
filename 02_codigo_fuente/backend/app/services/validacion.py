@@ -11,10 +11,11 @@ Cada paso exige el estado anterior y bloquea la fila de la cotización
 que confirman el mismo despacho a la vez no crean dos despachos ni hacen
 saltar el estado. El segundo recibe 409.
 
-En planta solo se despachan las varillas (DESPACHO_CODIGOS). En la
-recepción se revisan todos los materiales de la cotización menos la
-logística: las varillas contra lo despachado y lo demás (soportes,
-clamps) contra lo cotizado. Nunca contra el catálogo actual: lo que se
+Se despachan y se reciben todos los materiales de la cotización menos la
+logística. Si el lote no sale completo, la propuesta queda despachada y
+lo que falta se envía en otro despacho, hasta completar lo cotizado. La
+IA solo cuenta las varillas (VARILLAS_CODIGOS); la cantidad de los demás
+se escribe a mano. Nunca se compara contra el catálogo actual: lo que se
 valida es la propuesta tal como se emitió.
 """
 
@@ -22,7 +23,7 @@ import hashlib
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -53,6 +54,9 @@ from app.services.cotizacion import CODIGO_LOGISTICA
 
 TAMANO_MAXIMO_FOTO = 10 * 1024 * 1024
 LIMITE_LISTA = 100
+
+# Una propuesta despachada admite otro despacho mientras falte material por enviar
+ESTADOS_POR_DESPACHAR = (EstadoCotizacion.COTIZADA, EstadoCotizacion.DESPACHADA)
 
 
 class CotizacionNoEncontrada(LookupError):
@@ -146,9 +150,9 @@ def validar_foto(foto: Foto) -> str:
 def _consulta_con_detalle():
     return select(Cotizacion).options(
         selectinload(Cotizacion.materiales).selectinload(MaterialCotizado.material),
-        selectinload(Cotizacion.despacho).selectinload(Despacho.items),
-        selectinload(Cotizacion.despacho).selectinload(Despacho.fotos),
-        selectinload(Cotizacion.despacho).selectinload(Despacho.usuario),
+        selectinload(Cotizacion.despachos).selectinload(Despacho.items),
+        selectinload(Cotizacion.despachos).selectinload(Despacho.fotos),
+        selectinload(Cotizacion.despachos).selectinload(Despacho.usuario),
         selectinload(Cotizacion.recepcion).selectinload(Recepcion.items),
         selectinload(Cotizacion.recepcion).selectinload(Recepcion.fotos),
         selectinload(Cotizacion.recepcion).selectinload(Recepcion.usuario),
@@ -165,7 +169,7 @@ def obtener(db: Session, cotizacion_id: int) -> Cotizacion:
     return cotizacion
 
 
-def _bloquear(db: Session, cotizacion_id: int, estado_esperado: EstadoCotizacion, accion: str) -> Cotizacion:
+def _bloquear(db: Session, cotizacion_id: int, estados: tuple[EstadoCotizacion, ...], accion: str) -> Cotizacion:
     """
     Bloquea la fila y comprueba el estado. `populate_existing` relee la
     fila aunque la sesión ya la tuviera: el estado que cuenta es el que
@@ -183,7 +187,7 @@ def _bloquear(db: Session, cotizacion_id: int, estado_esperado: EstadoCotizacion
         raise EstadoNoPermitido(
             f"No se puede {accion}: la propuesta {cotizacion.numero_proforma or cotizacion.id} está cancelada."
         )
-    if cotizacion.estado != estado_esperado:
+    if cotizacion.estado not in estados:
         raise EstadoNoPermitido(
             f"No se puede {accion}: la propuesta {cotizacion.numero_proforma or cotizacion.id} "
             f"está {cotizacion.estado.value}."
@@ -200,6 +204,17 @@ def _materiales_cotizados(db: Session, cotizacion_id: int) -> dict[int, tuple[Ma
     return {mc.material_id: (mc, material) for mc, material in filas}
 
 
+def _ya_despachado(db: Session, cotizacion_id: int) -> dict[int, int]:
+    """Cuánto salió de cada material, sumando todos los despachos de la cotización."""
+    filas = db.execute(
+        select(ItemDespacho.material_id, func.sum(ItemDespacho.cantidad_despachada))
+        .join(Despacho, Despacho.id == ItemDespacho.despacho_id)
+        .where(Despacho.cotizacion_id == cotizacion_id)
+        .group_by(ItemDespacho.material_id)
+    ).all()
+    return {material_id: int(total) for material_id, total in filas}
+
+
 def _mismos_materiales(esperados: set[int], recibidos: list[int], que: str) -> None:
     # "de " + "el despacho" debe contraerse a "del despacho" ("la recepción" no contrae).
     de_que = f"del {que[3:]}" if que.startswith("el ") else f"de {que}"
@@ -208,7 +223,7 @@ def _mismos_materiales(esperados: set[int], recibidos: list[int], que: str) -> N
     faltan, sobran = esperados - set(recibidos), set(recibidos) - esperados
     if faltan or sobran:
         raise DatosNoValidos(
-            f"Los materiales {de_que} deben ser exactamente los de la cotización "
+            f"Los materiales {de_que} deben ser exactamente los que faltan de la cotización "
             f"(faltan {len(faltan)}, sobran {len(sobran)})."
         )
 
@@ -229,6 +244,33 @@ def _inicio_del_dia(dia: date) -> datetime:
     return datetime.combine(dia, time.min, tzinfo=ZONA_ECUADOR)
 
 
+def _con_faltantes(db: Session, cotizaciones_ids: list[int]) -> set[int]:
+    """De estas cotizaciones, las que ya tienen un despacho pero no completan lo cotizado."""
+    enviados = (
+        select(Despacho.cotizacion_id, ItemDespacho.material_id, func.sum(ItemDespacho.cantidad_despachada).label("total"))
+        .join(ItemDespacho, ItemDespacho.despacho_id == Despacho.id)
+        .where(Despacho.cotizacion_id.in_(cotizaciones_ids))
+        .group_by(Despacho.cotizacion_id, ItemDespacho.material_id)
+        .subquery()
+    )
+    return set(
+        db.scalars(
+            select(MaterialCotizado.cotizacion_id)
+            .join(Material, Material.id == MaterialCotizado.material_id)
+            .outerjoin(
+                enviados,
+                (enviados.c.cotizacion_id == MaterialCotizado.cotizacion_id)
+                & (enviados.c.material_id == MaterialCotizado.material_id),
+            )
+            .where(
+                MaterialCotizado.cotizacion_id.in_(cotizaciones_ids),
+                Material.codigo != CODIGO_LOGISTICA,
+                MaterialCotizado.cantidad > func.coalesce(enviados.c.total, 0),
+            )
+        )
+    )
+
+
 def listar(
     db: Session,
     estados: list[EstadoCotizacion],
@@ -246,9 +288,11 @@ def listar(
     buscar = buscar.strip() if buscar else None
     if exigir_filtro and not (buscar or desde or hasta):
         return []
+    ultimo_despacho = (
+        select(func.max(Despacho.created_at)).where(Despacho.cotizacion_id == Cotizacion.id).scalar_subquery()
+    )
     consulta = (
-        select(Cotizacion, Despacho.created_at)
-        .outerjoin(Despacho, Despacho.cotizacion_id == Cotizacion.id)
+        select(Cotizacion, ultimo_despacho)
         .where(Cotizacion.estado.in_(estados), Cotizacion.cancelada_at.is_(None))
         .order_by(Cotizacion.created_at.desc())
         .limit(LIMITE_LISTA)
@@ -266,6 +310,8 @@ def listar(
                 Cotizacion.proyecto_nombre.ilike(patron, escape="\\"),
             )
         )
+    filas = db.execute(consulta).all()
+    incompletas = _con_faltantes(db, [c.id for c, _ in filas if c.estado == EstadoCotizacion.DESPACHADA])
     return [
         CotizacionAValidarLeer(
             cotizacion_id=c.id,
@@ -275,14 +321,20 @@ def listar(
             estado=c.estado,
             created_at=c.created_at,
             fecha_despacho=fecha_despacho,
+            falta_despachar=c.id in incompletas,
         )
-        for c, fecha_despacho in db.execute(consulta).all()
+        for c, fecha_despacho in filas
     ]
 
 
 def se_despacha(codigo: str) -> bool:
-    """Solo las varillas pasan por el despacho de planta (DESPACHO_CODIGOS)."""
-    return codigo.upper() in settings.codigos_despacho
+    """Todo sale de planta menos la logística, que es un servicio (Santiago, 30/12)."""
+    return codigo != CODIGO_LOGISTICA
+
+
+def se_cuenta(codigo: str) -> bool:
+    """La IA solo sabe contar varillas (VARILLAS_CODIGOS)."""
+    return codigo.upper() in settings.codigos_varillas
 
 
 def destino_sugerido(cotizacion: Cotizacion) -> str | None:
@@ -309,8 +361,10 @@ def contar_varillas(db: Session, cotizacion_id: int, foto: Foto) -> dict:
         raise CotizacionNoEncontrada(f"No existe la cotización {cotizacion_id}")
     if cotizacion.cancelada_at is not None:
         raise EstadoNoPermitido("La propuesta está cancelada: no hay lote por contar.")
-    if cotizacion.estado != EstadoCotizacion.COTIZADA:
+    if cotizacion.estado not in ESTADOS_POR_DESPACHAR:
         raise EstadoNoPermitido(f"La propuesta ya está {cotizacion.estado.value}: no hay lote por contar.")
+    if cotizacion.estado == EstadoCotizacion.DESPACHADA and not _con_faltantes(db, [cotizacion_id]):
+        raise EstadoNoPermitido("Ya se despachó todo lo cotizado: no hay lote por contar.")
     validar_foto(foto)
     conteo = ia_service.contar_varillas(foto.nombre_archivo, foto.contenido)
     return {**conteo, "foto_repetida": aviso_foto_repetida(db, foto.contenido)}
@@ -325,29 +379,46 @@ def registrar_despacho(
         raise DatosNoValidos(f"Se admiten hasta {MAXIMO_FOTOS} fotos por despacho.")
     formatos = [validar_foto(f) for f in fotos]
 
-    cotizacion = _bloquear(db, cotizacion_id, EstadoCotizacion.COTIZADA, "registrar el despacho")
-    _revisar_fotos_repetidas(db, fotos)
-    destino = datos.destino or destino_sugerido(cotizacion)
-    if not destino:
-        raise DatosNoValidos("El proyecto no tiene dirección: escribe a dónde va el material.")
+    cotizacion = _bloquear(db, cotizacion_id, ESTADOS_POR_DESPACHAR, "registrar el despacho")
     cotizados = {
         material_id: fila
         for material_id, fila in _materiales_cotizados(db, cotizacion_id).items()
         if se_despacha(fila[1].codigo)
     }
-    if not cotizados:
-        raise DatosNoValidos("La cotización no tiene varillas para despachar.")
-    _mismos_materiales(set(cotizados), [i.material_id for i in datos.items], "el despacho")
+    enviados = _ya_despachado(db, cotizacion_id)
+    faltan = {
+        material_id: cotizado.cantidad - enviados.get(material_id, 0)
+        for material_id, (cotizado, _) in cotizados.items()
+        if cotizado.cantidad > enviados.get(material_id, 0)
+    }
+    anteriores = db.scalar(select(func.count()).select_from(Despacho).where(Despacho.cotizacion_id == cotizacion_id))
+    if anteriores and not faltan:
+        raise EstadoNoPermitido("Ya se despachó todo lo cotizado: no queda nada por enviar.")
+    if datos.numero != anteriores + 1:
+        raise EstadoNoPermitido(
+            f"Esta propuesta ya tiene {anteriores} {'despacho registrado' if anteriores == 1 else 'despachos registrados'}. "
+            "Vuelve a cargarla para ver lo que falta."
+        )
+    if not faltan:
+        raise DatosNoValidos("La cotización no tiene materiales para despachar.")
+    _revisar_fotos_repetidas(db, fotos)
+    destino = datos.destino or destino_sugerido(cotizacion)
+    if not destino:
+        raise DatosNoValidos("El proyecto no tiene dirección: escribe a dónde va el material.")
+    _mismos_materiales(set(faltan), [i.material_id for i in datos.items], "el despacho")
     for meta in datos.fotos:
-        if meta.material_id not in cotizados:
+        if meta.material_id not in faltan:
             raise DatosNoValidos("Una foto indica un material que no va en el despacho.")
+    if not any(i.cantidad_despachada for i in datos.items):
+        raise DatosNoValidos("Escribe cuánto se envía de al menos un material.")
 
-    con_diferencias = any(i.cantidad_despachada != cotizados[i.material_id][0].cantidad for i in datos.items)
+    con_diferencias = any(i.cantidad_despachada != faltan[i.material_id] for i in datos.items)
     if con_diferencias and not datos.justificacion:
         raise DatosNoValidos("Hay cantidades distintas a las cotizadas: escribe la justificación antes de despachar.")
 
     despacho = Despacho(
         cotizacion_id=cotizacion.id,
+        numero=datos.numero,
         usuario_id=usuario.id,
         encargado=usuario.nombre,
         destino=destino,
@@ -404,12 +475,11 @@ def registrar_recepcion(
     formato_guia = validar_foto(guia)
     formatos = [validar_foto(f) for f in fotos]
 
-    cotizacion = _bloquear(db, cotizacion_id, EstadoCotizacion.DESPACHADA, "registrar la recepción")
+    cotizacion = _bloquear(db, cotizacion_id, (EstadoCotizacion.DESPACHADA,), "registrar la recepción")
     _revisar_fotos_repetidas(db, [guia, *fotos])
-    despacho = db.scalar(select(Despacho).where(Despacho.cotizacion_id == cotizacion_id).options(selectinload(Despacho.items)))
-    if despacho is None:  # el CHECK de estados lo impide; se cubre igual
+    despachados = _ya_despachado(db, cotizacion_id)
+    if not despachados:  # una despachada siempre tiene su despacho; se cubre igual
         raise EstadoNoPermitido("La propuesta no tiene un despacho registrado.")
-    despachados = {i.material_id: i.cantidad_despachada for i in despacho.items}
     esperados = {
         material_id: (material, despachados.get(material_id, cotizado.cantidad))
         for material_id, (cotizado, material) in _materiales_cotizados(db, cotizacion_id).items()
@@ -469,7 +539,7 @@ def registrar_recepcion(
 
 
 def registrar_instalacion(db: Session, cotizacion_id: int, usuario: Usuario) -> Cotizacion:
-    cotizacion = _bloquear(db, cotizacion_id, EstadoCotizacion.RECIBIDA, "marcarla como instalada")
+    cotizacion = _bloquear(db, cotizacion_id, (EstadoCotizacion.RECIBIDA,), "marcarla como instalada")
     cotizacion.estado = EstadoCotizacion.INSTALADA
     cotizacion.instalada_at = datetime.now(timezone.utc)
     cotizacion.instalada_por_id = usuario.id
@@ -495,20 +565,23 @@ def _fotos(fotos: list[FotoValidacion]) -> list[FotoLeer]:
     return [FotoLeer(id=f.id, nombre_archivo=f.nombre_archivo, material_id=f.material_id, conteo_ia=f.conteo_ia) for f in fotos]
 
 
-def _despacho(d: Despacho) -> DespachoLeer:
+def _despacho(d: Despacho, previas: dict[int, int]) -> DespachoLeer:
+    """`previas`: lo que ya había salido de cada material antes de este despacho."""
     items = [
         ItemDespachoLeer(
             material_id=i.material_id,
             codigo=i.codigo,
             nombre=i.nombre,
             cantidad_cotizada=i.cantidad_cotizada,
+            cantidad_previa=previas.get(i.material_id, 0),
             cantidad_despachada=i.cantidad_despachada,
             conteo_ia=i.conteo_ia,
-            diferencia=i.cantidad_despachada - i.cantidad_cotizada,
+            diferencia=previas.get(i.material_id, 0) + i.cantidad_despachada - i.cantidad_cotizada,
         )
         for i in d.items
     ]
     return DespachoLeer(
+        numero=d.numero,
         encargado=d.encargado,
         destino=d.destino,
         justificacion=d.justificacion,
@@ -518,6 +591,16 @@ def _despacho(d: Despacho) -> DespachoLeer:
         fotos=_fotos(d.fotos),
         con_diferencias=any(i.diferencia for i in items),
     )
+
+
+def _despachos(c: Cotizacion) -> tuple[list[DespachoLeer], dict[int, int]]:
+    """Los despachos en orden y el total que salió de cada material."""
+    leidos, acumulado = [], {}
+    for despacho in c.despachos:
+        leidos.append(_despacho(despacho, dict(acumulado)))
+        for item in despacho.items:
+            acumulado[item.material_id] = acumulado.get(item.material_id, 0) + item.cantidad_despachada
+    return leidos, acumulado
 
 
 def _recepcion(r: Recepcion) -> RecepcionLeer:
@@ -550,10 +633,10 @@ def _recepcion(r: Recepcion) -> RecepcionLeer:
 
 def linea_de_tiempo(c: Cotizacion) -> list[EventoEstadoLeer]:
     """Las cuatro etapas, en orden, con la fecha y el responsable de las alcanzadas."""
+    primero = c.despachos[0] if c.despachos else None
     etapas = [
         (EstadoCotizacion.COTIZADA, c.created_at, c.usuario.nombre if c.usuario else None),
-        (EstadoCotizacion.DESPACHADA, c.despacho.created_at if c.despacho else None,
-         c.despacho.encargado if c.despacho else None),
+        (EstadoCotizacion.DESPACHADA, primero.created_at if primero else None, primero.encargado if primero else None),
         (EstadoCotizacion.RECIBIDA, c.recepcion.created_at if c.recepcion else None,
          c.recepcion.recibido_por if c.recepcion else None),
         (EstadoCotizacion.INSTALADA, c.instalada_at, c.instalada_por.nombre if c.instalada_por else None),
@@ -565,6 +648,7 @@ def linea_de_tiempo(c: Cotizacion) -> list[EventoEstadoLeer]:
 
 
 def a_respuesta(c: Cotizacion) -> ValidacionLeer:
+    despachos, despachadas = _despachos(c)
     materiales = sorted(
         (
             MaterialAValidarLeer(
@@ -574,7 +658,12 @@ def a_respuesta(c: Cotizacion) -> ValidacionLeer:
                 unidad=m.material.unidad,
                 cantidad=m.cantidad,
                 se_despacha=se_despacha(m.material.codigo),
+                se_cuenta=se_cuenta(m.material.codigo),
                 se_recibe=m.material.codigo != CODIGO_LOGISTICA,
+                despachada=despachadas.get(m.material_id, 0),
+                falta_despachar=(
+                    max(0, m.cantidad - despachadas.get(m.material_id, 0)) if se_despacha(m.material.codigo) else 0
+                ),
             )
             for m in c.materiales
         ),
@@ -589,7 +678,7 @@ def a_respuesta(c: Cotizacion) -> ValidacionLeer:
         cancelada_at=c.cancelada_at,
         created_at=c.created_at,
         materiales=materiales,
-        despacho=_despacho(c.despacho) if c.despacho else None,
+        despachos=despachos,
         recepcion=_recepcion(c.recepcion) if c.recepcion else None,
         linea_tiempo=linea_de_tiempo(c),
         destino_sugerido=destino_sugerido(c),

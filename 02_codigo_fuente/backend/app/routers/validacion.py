@@ -94,7 +94,8 @@ def por_despachar(
     db: Session = Depends(get_db),
 ):
     """
-    Cotizadas (por despachar) y despachadas (para consultar su reporte).
+    Cotizadas (por despachar) y despachadas (para completar lo que falta
+    o consultar su reporte).
     Lista vacía hasta que se busque una cotización o se elijan fechas.
     """
     if desde and hasta and desde > hasta:
@@ -146,8 +147,10 @@ def despachar(
 ) -> ValidacionLeer:
     """
     Registra el despacho y pasa la propuesta a despachada (RF-14 → RF-16).
-    409 si no está cotizada; 422 si faltan materiales o la justificación
-    de una diferencia.
+    Si no salió todo, se vuelve a llamar con el número siguiente y lo que
+    faltaba. 409 si ya se recibió, si no queda nada por enviar o si ese
+    número de despacho ya se registró; 422 si faltan materiales o la
+    justificación de una diferencia.
     """
     entrada = _leer_datos(DespachoCrear, datos)
     try:
