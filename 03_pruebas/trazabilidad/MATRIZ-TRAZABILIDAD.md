@@ -249,6 +249,7 @@ Evidencia: PR #39.
 | Perfiles con permisos; acceso por módulo | `test_seguridad`: `test_perfil_personalizado_y_cambio_de_permisos_inmediato`, `test_un_perfil_sin_permisos_no_entra_a_ningun_modulo`; `aplicacion.test.tsx` (menú) |
 | Producción solo accede a Validación | `test_seguridad`: `test_personal_de_produccion_solo_ve_validacion` |
 | Bloqueo por intentos; mensaje que no revela correos | `test_seguridad`: `test_bloqueo_tras_intentos_fallidos`, `test_login_no_revela_si_el_correo_existe`, `test_login_hace_el_mismo_trabajo_exista_o_no_el_correo` |
+| Restablecer la contraseña por correo: enlace de un solo uso que vence | `test_restablecer_password`; `restablecerPassword.test.tsx` |
 | Nadie se otorga más permisos de los que tiene | `test_seguridad`: `test_solo_se_otorgan_permisos_propios`, `test_no_se_asigna_ni_administra_un_perfil_con_mas_permisos`, `test_dos_desactivaciones_simultaneas_no_dejan_sin_gerente` |
 | Doble envío y cambios sin guardar | `escrituras.test.tsx`, `concurrencia.test.tsx` |
 

@@ -177,6 +177,23 @@ class CambioPassword(BaseModel):
     password_nueva: PasswordNueva
 
 
+class PedidoEnlacePassword(BaseModel):
+    """El correo escrito en "¿Olvidaste tu contraseña?"."""
+
+    email: EmailStr
+
+
+class PasswordConEnlace(BaseModel):
+    """La contraseña nueva y el token del enlace que llegó por correo."""
+
+    token: str = Field(max_length=2000)
+    password_nueva: PasswordNueva
+
+
+class Mensaje(BaseModel):
+    mensaje: str
+
+
 class Token(BaseModel):
     """Respuesta del login."""
 

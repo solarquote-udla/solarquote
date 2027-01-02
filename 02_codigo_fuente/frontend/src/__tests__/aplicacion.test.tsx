@@ -38,6 +38,16 @@ describe("Menú", () => {
     expect(titulos.indexOf("OPERACIONES")).toBe(titulos.indexOf("CONSULTAS") + 1);
   });
 
+  it("Clientes va en Configuración > Parametrización, no en Operaciones", () => {
+    const grupos = menuVisible(() => true);
+    const seccion = (titulo: string) =>
+      grupos.flatMap((g) => g.secciones.map((s) => ({ grupo: g.titulo, ...s }))).find((s) =>
+        s.opciones.some((o) => o.etiqueta === titulo),
+      );
+    expect(seccion("Clientes")).toMatchObject({ grupo: "CONFIGURACIÓN", titulo: "Parametrización" });
+    expect(rutas([Permiso.CLIENTES])).toEqual(["/", "/clientes"]);
+  });
+
   it("Personal de Producción ve solo Dashboard, Despacho y Recepción", () => {
     expect(rutas([Permiso.DESPACHO, Permiso.RECEPCION])).toEqual(["/", "/validacion/despacho", "/validacion/recepcion"]);
   });
