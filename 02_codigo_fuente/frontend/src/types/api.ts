@@ -920,6 +920,12 @@ export interface MaterialAValidar {
   despachada: number;
   /** Cotizada − despachada, sin bajar de cero */
   falta_despachar: number;
+  /** Suma de todas las recepciones */
+  recibida: number;
+  /** Despachada − recibida, sin bajar de cero */
+  por_recibir: number;
+  /** Se recibió todo: ni falta despachar ni falta recibir */
+  completo: boolean;
 }
 
 export interface FotoValidacion {
@@ -966,6 +972,7 @@ export interface ItemRecepcion {
 }
 
 export interface Recepcion {
+  numero: number;
   recibido_por: string;
   observaciones: string | null;
   registrado_por: string;
@@ -999,7 +1006,8 @@ export interface Validacion {
   materiales: MaterialAValidar[];
   /** En orden; el segundo y los siguientes completan lo que faltó */
   despachos: Despacho[];
-  recepcion: Recepcion | null;
+  /** En orden; la segunda y las siguientes traen lo que faltó */
+  recepciones: Recepcion[];
   linea_tiempo: EventoEstado[];
   /** Dirección del proyecto, para el destino del despacho */
   destino_sugerido: string | null;
@@ -1016,11 +1024,13 @@ export interface DespachoCrear {
 }
 
 export interface RecepcionCrear {
+  /** La que sigue: si el backend ya tiene ese número, la confirmación está repetida */
+  numero: number;
   recibido_por: string;
   observaciones: string | null;
   items: {
     material_id: number;
-    estado: EstadoItemRecepcion;
+    /** Nula si no se revisó. Si queda OK o pendiente lo decide el backend */
     cantidad_recibida: number | null;
     observacion: string | null;
   }[];

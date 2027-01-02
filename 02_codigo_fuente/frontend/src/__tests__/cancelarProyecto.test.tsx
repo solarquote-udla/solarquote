@@ -71,7 +71,7 @@ const VALIDACION = {
   created_at: "2026-12-28T10:00:00Z",
   materiales: [],
   despachos: [],
-  recepcion: null,
+  recepciones: [],
   linea_tiempo: [
     { estado: "cotizada", alcanzado: true, fecha: "2026-12-28T10:00:00Z", responsable: "Gerente" },
     { estado: "despachada", alcanzado: false, fecha: null, responsable: null },

@@ -69,15 +69,28 @@ const MATERIALES: MaterialAValidar[] = [
   se_recibe: m.codigo !== "LOG",
   despachada: 0,
   falta_despachar: m.codigo === "LOG" ? 0 : m.cantidad,
+  recibida: 0,
+  por_recibir: 0,
+  completo: false,
 }));
 
-/** Los materiales después de despachar estas cantidades */
-const conDespachadas = (enviadas: Record<string, number>): MaterialAValidar[] =>
-  MATERIALES.map((m) => ({
-    ...m,
-    despachada: enviadas[m.codigo] ?? 0,
-    falta_despachar: m.se_despacha ? Math.max(0, m.cantidad - (enviadas[m.codigo] ?? 0)) : 0,
-  }));
+/** Los materiales después de despachar y recibir estas cantidades */
+const conDespachadas = (
+  enviadas: Record<string, number>,
+  recibidas: Record<string, number> = {},
+): MaterialAValidar[] =>
+  MATERIALES.map((m) => {
+    const despachada = enviadas[m.codigo] ?? 0;
+    const recibida = recibidas[m.codigo] ?? 0;
+    return {
+      ...m,
+      despachada,
+      falta_despachar: m.se_despacha ? Math.max(0, m.cantidad - despachada) : 0,
+      recibida,
+      por_recibir: m.se_recibe ? Math.max(0, despachada - recibida) : 0,
+      completo: recibida >= Math.max(m.cantidad, despachada),
+    };
+  });
 const DESPACHADOS = conDespachadas({ VAR1650: 350, VAR1350: 374, CLAMP_F: 120 });
 
 const etapas = (alcanzadas: number) =>
@@ -132,6 +145,7 @@ const DESPACHO = {
 };
 
 const RECEPCION = {
+  numero: 1,
   recibido_por: "Ing. Pérez",
   observaciones: "Reposición en el próximo despacho.",
   registrado_por: "Operario",
@@ -185,7 +199,7 @@ const VALIDACION = (cambios: Partial<Validacion> = {}): Validacion => ({
   materiales: MATERIALES,
   destino_sugerido: null,
   despachos: [],
-  recepcion: null,
+  recepciones: [],
   linea_tiempo: etapas(1),
   ...cambios,
 });
@@ -439,14 +453,19 @@ describe("Despacho en planta", () => {
 
 // Recepción (RF-15)
 
-async function abrirRecepcion() {
+async function abrirRecepcion(materiales = DESPACHADOS, cambios: Partial<Validacion> = {}) {
   vi.mocked(servicio.obtenerValidacion).mockResolvedValue(
-    VALIDACION({ estado: "despachada", materiales: DESPACHADOS, despachos: [DESPACHO], linea_tiempo: etapas(2) }),
+    VALIDACION({ estado: "despachada", materiales, despachos: [DESPACHO], linea_tiempo: etapas(2), ...cambios }),
   );
   montar(<RecepcionPage />, "/validacion/recepcion/1", ["/validacion/recepcion/:cotizacionId"]);
   await screen.findByText("Checklist de materiales");
 }
 
+const llegoTodo = (...codigos: string[]) =>
+  codigos.forEach((codigo) => fireEvent.click(screen.getByLabelText(`Llegó todo ${codigo}`)));
+const llegaron = (codigo: string, cantidad: string) =>
+  fireEvent.change(screen.getByLabelText(`Recibidas ${codigo}`), { target: { value: cantidad } });
+const estadoDe = (codigo: string) => screen.getByTestId(`estado-${codigo}`).textContent;
 const botonRecibir = () => screen.getByText("Generar reporte de recepción") as HTMLButtonElement;
 
 function subirGuia() {
@@ -456,63 +475,71 @@ function subirGuia() {
 }
 
 describe("Recepción en terreno", () => {
-  it("espera lo despachado, no lo cotizado, y cuenta revisados y diferencias", async () => {
+  it("muestra cotizadas, despachadas y recibidas, y el estado lo pone el sistema", async () => {
     await abrirRecepcion();
+    // VAR1650: cotizadas 352, salieron 350
+    expect(within(fila("VAR1650")).getByText("352")).toBeTruthy();
     expect(within(fila("VAR1650")).getByText("350")).toBeTruthy();
-    expect(screen.getByText("0/3")).toBeTruthy();
+    expect(screen.queryByTestId("fila-LOG")).toBeNull();
+    expect(screen.queryByRole("group", { name: /^Estado de/ })).toBeNull();
+    for (const codigo of ["VAR1650", "VAR1350", "CLAMP_F"]) expect(estadoDe(codigo)).toBe("Pendiente");
+    expect(screen.getByText("3 de 3")).toBeTruthy();
 
-    fireEvent.click(within(fila("VAR1350")).getByText("OK"));
-    fireEvent.click(within(fila("VAR1650")).getByText("Diferencia"));
-    expect(screen.getByText("2/3")).toBeTruthy();
-    const diferencias = screen.getByText("Diferencias").parentElement as HTMLElement;
-    expect(within(diferencias).getByText("1")).toBeTruthy();
+    llegoTodo("VAR1350");
+    expect(estadoDe("VAR1350")).toBe("OK");
+    expect(screen.getByText("2 de 3")).toBeTruthy();
+  });
+
+  it("no queda en OK si en planta falta despachar, aunque llegue todo lo que salió (Santiago, 30/12)", async () => {
+    await abrirRecepcion();
+    llegoTodo("VAR1650");
+    expect(estadoDe("VAR1650")).toBe("Pendiente");
+    expect(within(fila("VAR1650")).getByText("Falta despachar 2")).toBeTruthy();
+  });
+
+  it("un material que no salió de planta no se puede recibir", async () => {
+    await abrirRecepcion(conDespachadas({ VAR1650: 352, VAR1350: 374 }));
+    expect(screen.queryByLabelText("Recibidas CLAMP_F")).toBeNull();
+    expect(within(fila("CLAMP_F")).getByText("Falta despachar 120")).toBeTruthy();
+    expect(estadoDe("CLAMP_F")).toBe("Pendiente");
   });
 
   it("las cantidades llevan punto de miles (corrida 3 de la E2E)", async () => {
-    vi.mocked(servicio.obtenerValidacion).mockResolvedValue(
-      VALIDACION({
-        estado: "despachada",
-        materiales: conDespachadas({ VAR1650: 352, VAR1350: 1043, CLAMP_F: 120 }),
-        despachos: [DESPACHO],
-        linea_tiempo: etapas(2),
-      }),
-    );
-    montar(<RecepcionPage />, "/validacion/recepcion/1", ["/validacion/recepcion/:cotizacionId"]);
-    await screen.findByText("Checklist de materiales");
+    await abrirRecepcion(conDespachadas({ VAR1650: 352, VAR1350: 1043, CLAMP_F: 120 }));
     expect(screen.getByText("1.515")).toBeTruthy();
     expect(within(fila("VAR1350")).getByText("1.043")).toBeTruthy();
     expect(screen.queryByText("1043")).toBeNull();
   });
 
-  it("una diferencia exige la cantidad recibida y la observación", async () => {
+  it("si llegan menos pide explicarlo y no deja pasar de lo despachado", async () => {
     await abrirRecepcion();
     fireEvent.change(screen.getByPlaceholderText(/Instalador u operario/), { target: { value: "Ing. Pérez" } });
+    expect(botonRecibir().title).toBe("Escribe cuánto llegó de al menos un material.");
+    llegoTodo("VAR1350");
     expect(botonRecibir().title).toBe("Sube la foto de la guía de remisión firmada.");
     subirGuia();
     expect(botonRecibir().disabled).toBe(false);
 
-    fireEvent.click(within(fila("VAR1650")).getByText("Diferencia"));
+    llegaron("VAR1650", "351");
+    expect(within(fila("VAR1650")).getByText(/No pueden llegar más de 350/)).toBeTruthy();
+    expect(screen.getByLabelText("Recibidas VAR1650").getAttribute("aria-invalid")).toBe("true");
     expect(botonRecibir().disabled).toBe(true);
-    expect(within(fila("VAR1650")).getByText("Indica cuántas llegaron.")).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText("Recibidas VAR1650"), { target: { value: "350" } });
-    expect(within(fila("VAR1650")).getByText(/márcalo como OK/)).toBeTruthy();
-
-    fireEvent.change(screen.getByLabelText("Recibidas VAR1650"), { target: { value: "342" } });
-    expect(within(fila("VAR1650")).getByText("-8")).toBeTruthy();
-    expect(within(fila("VAR1650")).getByText("Explica la diferencia.")).toBeTruthy();
+    llegaron("VAR1650", "342");
+    expect(within(fila("VAR1650")).getByText("Falta despachar 2 · Falta recibir 8")).toBeTruthy();
+    expect(within(fila("VAR1650")).getByText("Escribe qué pasó con las que no llegaron.")).toBeTruthy();
+    expect(botonRecibir().disabled).toBe(true);
 
     fireEvent.change(screen.getByLabelText("Observación VAR1650"), { target: { value: "8 dobladas" } });
     expect(botonRecibir().disabled).toBe(false);
   });
 
-  it("confirma el checklist una sola vez y abre el seguimiento", async () => {
-    vi.mocked(servicio.confirmarRecepcion).mockResolvedValue(VALIDACION({ estado: "recibida" }));
+  it("confirma una sola vez solo con cantidades y abre el seguimiento", async () => {
+    vi.mocked(servicio.confirmarRecepcion).mockResolvedValue(VALIDACION({ estado: "despachada" }));
     await abrirRecepcion();
     fireEvent.change(screen.getByPlaceholderText(/Instalador u operario/), { target: { value: "Ing. Pérez" } });
-    fireEvent.click(within(fila("VAR1350")).getByText("OK"));
-    fireEvent.click(within(fila("VAR1650")).getByText("Diferencia"));
-    fireEvent.change(screen.getByLabelText("Recibidas VAR1650"), { target: { value: "342" } });
+    llegoTodo("VAR1350");
+    llegaron("VAR1650", "342");
     fireEvent.change(screen.getByLabelText("Observación VAR1650"), { target: { value: "8 dobladas" } });
     const guia = subirGuia();
 
@@ -524,26 +551,58 @@ describe("Recepción en terreno", () => {
     expect(servicio.confirmarRecepcion).toHaveBeenCalledOnce();
     const [, datos, fotos, guiaEnviada] = vi.mocked(servicio.confirmarRecepcion).mock.calls[0];
     expect(datos).toEqual({
+      numero: 1,
       recibido_por: "Ing. Pérez",
       observaciones: null,
       items: [
-        { material_id: 10, estado: "diferencia", cantidad_recibida: 342, observacion: "8 dobladas" },
-        { material_id: 11, estado: "ok", cantidad_recibida: null, observacion: null },
-        { material_id: 12, estado: "pendiente", cantidad_recibida: null, observacion: null },
+        { material_id: 10, cantidad_recibida: 342, observacion: "8 dobladas" },
+        { material_id: 11, cantidad_recibida: 374, observacion: null },
+        { material_id: 12, cantidad_recibida: null, observacion: null },
       ],
     });
-    expect(datos.items.map((i) => i.material_id)).not.toContain(13);
     expect(fotos).toEqual([]);
     expect(guiaEnviada).toBe(guia);
     expect(await screen.findByText("SEGUIMIENTO")).toBeTruthy();
+  });
+
+  it("lo que faltaba se registra en la recepción 2, solo con lo que venía en camino", async () => {
+    vi.mocked(servicio.confirmarRecepcion).mockResolvedValue(VALIDACION({ estado: "recibida" }));
+    await abrirRecepcion(
+      conDespachadas({ VAR1650: 352, VAR1350: 374, CLAMP_F: 120 }, { VAR1650: 344, VAR1350: 374 }),
+      { recepciones: [RECEPCION] },
+    );
+    expect(estadoDe("VAR1350")).toBe("OK");
+    expect(screen.queryByLabelText("Recibidas VAR1350")).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText(/Instalador u operario/), { target: { value: "Ing. Pérez" } });
+    llegoTodo("VAR1650", "CLAMP_F");
+    expect(screen.getByText("0 de 3")).toBeTruthy();
+    subirGuia();
+    await act(async () => fireEvent.click(botonRecibir()));
+    const [, datos] = vi.mocked(servicio.confirmarRecepcion).mock.calls[0];
+    expect(datos.numero).toBe(2);
+    expect(datos.items.map((i) => [i.material_id, i.cantidad_recibida])).toEqual([[10, 8], [12, 120]]);
+  });
+
+  it("si ya llegó todo lo que salió, dice qué falta despachar", async () => {
+    vi.mocked(servicio.obtenerValidacion).mockResolvedValue(
+      VALIDACION({
+        estado: "despachada",
+        materiales: conDespachadas({ VAR1650: 352, VAR1350: 374 }, { VAR1650: 352, VAR1350: 374 }),
+        despachos: [DESPACHO],
+        recepciones: [RECEPCION],
+      }),
+    );
+    montar(<RecepcionPage />, "/validacion/recepcion/1", ["/validacion/recepcion/:cotizacionId"]);
+    expect(await screen.findByText(/Ya se recibió todo lo que salió de planta\. Falta despachar: 120 CLAMP_F\./)).toBeTruthy();
+    expect(screen.queryByText("Generar reporte de recepción")).toBeNull();
   });
 
   it("en el celular: el lote va antes que la lista, botones de 48 px y la acción principal fija abajo", async () => {
     await abrirRecepcion();
     const lista = screen.getByText("COTIZACIÓN DESPACHADA").closest("aside") as HTMLElement;
     expect(lista.className).toContain("order-2");
-    for (const boton of within(within(fila("VAR1650")).getByRole("group")).getAllByRole("button")) {
-      expect(boton.className).toContain("min-h-12");
+    for (const etiqueta of ["Recibidas VAR1650", "Llegó todo VAR1650"]) {
+      expect(screen.getByLabelText(etiqueta).className).toContain("control-tactil");
     }
     const acciones = screen.getByTestId("acciones-recepcion");
     expect(acciones.className).toContain("sticky");
@@ -551,17 +610,15 @@ describe("Recepción en terreno", () => {
     expect(principal.className).toContain("control-tactil");
     // Texto oscuro sobre el naranja también en modo claro (REGLAS-INTERFAZ.md)
     expect(principal.className).toContain("texto-sobre-solar");
-    fireEvent.click(within(fila("VAR1650")).getByText("OK"));
-    expect(within(within(fila("VAR1650")).getByRole("group")).getByText("OK").className).toContain("texto-sobre-solar");
     // Letra de 16 px en los campos: con menos, Safari del iPhone acerca la pantalla al escribir
     expect((screen.getByPlaceholderText("Instalador u operario que recibe en obra") as HTMLInputElement).className).toContain("text-base");
   });
 
   it("Limpiar vuelve todo el checklist a pendiente", async () => {
     await abrirRecepcion();
-    fireEvent.click(within(fila("VAR1350")).getByText("OK"));
+    llegoTodo("VAR1350");
     fireEvent.click(screen.getByText("Limpiar"));
-    expect(screen.getByText("0/3")).toBeTruthy();
+    expect(screen.getByText("3 de 3")).toBeTruthy();
   });
 });
 
@@ -576,7 +633,7 @@ async function abrirSeguimiento(v: Validacion) {
 describe("Reporte de recepción", () => {
   async function abrirRecibida() {
     vi.mocked(servicio.obtenerValidacion).mockResolvedValue(
-      VALIDACION({ estado: "recibida", materiales: DESPACHADOS, despachos: [DESPACHO], recepcion: RECEPCION, linea_tiempo: etapas(3) }),
+      VALIDACION({ estado: "recibida", materiales: DESPACHADOS, despachos: [DESPACHO], recepciones: [RECEPCION], linea_tiempo: etapas(3) }),
     );
     montar(<RecepcionPage />, "/validacion/recepcion/1", ["/validacion/recepcion/:cotizacionId"]);
     await screen.findByText(/La recepción ya se registró/);
@@ -630,7 +687,7 @@ describe("Reporte de recepción", () => {
 describe("Seguimiento de la propuesta", () => {
   it("muestra la línea de tiempo y los reportes de despacho y recepción", async () => {
     await abrirSeguimiento(
-      VALIDACION({ estado: "recibida", materiales: DESPACHADOS, despachos: [DESPACHO], recepcion: RECEPCION, linea_tiempo: etapas(3) }),
+      VALIDACION({ estado: "recibida", materiales: DESPACHADOS, despachos: [DESPACHO], recepciones: [RECEPCION], linea_tiempo: etapas(3) }),
     );
     const linea = screen.getByRole("list", { name: "Estado de la propuesta" });
     expect(within(linea).getByText("Ing. Pérez")).toBeTruthy();
@@ -640,7 +697,7 @@ describe("Seguimiento de la propuesta", () => {
     expect(screen.getByText("Dos varillas con fallas")).toBeTruthy();
     expect(screen.getByText("Reporte de recepción")).toBeTruthy();
     expect(screen.getByText("8 dobladas")).toBeTruthy();
-    expect(screen.getByText(/2 de 3 materiales revisados · 1 con diferencia · 1 pendientes/)).toBeTruthy();
+    expect(screen.getByText(/2 de 3 materiales revisados · 1 con diferencia · 1 pendiente$/)).toBeTruthy();
     await waitFor(() => expect(servicio.obtenerFoto).toHaveBeenCalledWith(1, 5));
   });
 
@@ -669,6 +726,21 @@ describe("Seguimiento de la propuesta", () => {
     expect(within(reporte).getByText("300")).toBeTruthy();
   });
 
+  it("con una recepción incompleta muestra su reporte y ofrece registrar la otra", async () => {
+    await abrirSeguimiento(
+      VALIDACION({
+        estado: "despachada",
+        materiales: conDespachadas({ VAR1650: 352, VAR1350: 374, CLAMP_F: 120 }, { VAR1650: 344, VAR1350: 374 }),
+        despachos: [DESPACHO],
+        recepciones: [RECEPCION],
+        linea_tiempo: etapas(2),
+      }),
+    );
+    expect(screen.getByText("Reporte de recepción")).toBeTruthy();
+    expect(screen.queryByText("Falta material por enviar")).toBeNull();
+    expect(screen.getByText("Registrar otra recepción").getAttribute("href")).toBe("/validacion/recepcion/1");
+  });
+
   it("las cantidades de los reportes llevan punto de miles (corrida 3 de la E2E)", async () => {
     const grande = { ...DESPACHO.items[1], cantidad_cotizada: 1044, cantidad_despachada: 1043, diferencia: -1 };
     const recibida = { ...RECEPCION.items[0], cantidad_esperada: 1043, cantidad_recibida: 1040, diferencia: -3 };
@@ -676,7 +748,7 @@ describe("Seguimiento de la propuesta", () => {
       VALIDACION({
         estado: "recibida",
         despachos: [{ ...DESPACHO, items: [grande] }],
-        recepcion: { ...RECEPCION, items: [recibida] },
+        recepciones: [{ ...RECEPCION, items: [recibida] }],
         linea_tiempo: etapas(3),
       }),
     );
@@ -690,10 +762,10 @@ describe("Seguimiento de la propuesta", () => {
   it("marca la propuesta recibida como instalada tras confirmar", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.mocked(servicio.marcarInstalada).mockResolvedValue(
-      VALIDACION({ estado: "instalada", materiales: DESPACHADOS, despachos: [DESPACHO], recepcion: RECEPCION, linea_tiempo: etapas(4) }),
+      VALIDACION({ estado: "instalada", materiales: DESPACHADOS, despachos: [DESPACHO], recepciones: [RECEPCION], linea_tiempo: etapas(4) }),
     );
     await abrirSeguimiento(
-      VALIDACION({ estado: "recibida", materiales: DESPACHADOS, despachos: [DESPACHO], recepcion: RECEPCION, linea_tiempo: etapas(3) }),
+      VALIDACION({ estado: "recibida", materiales: DESPACHADOS, despachos: [DESPACHO], recepciones: [RECEPCION], linea_tiempo: etapas(3) }),
     );
 
     await act(async () => {
@@ -709,7 +781,7 @@ describe("Seguimiento de la propuesta", () => {
   it("sin el permiso no ofrece marcarla como instalada", async () => {
     permisos.lista = ["despacho"];
     await abrirSeguimiento(
-      VALIDACION({ estado: "recibida", materiales: DESPACHADOS, despachos: [DESPACHO], recepcion: RECEPCION, linea_tiempo: etapas(3) }),
+      VALIDACION({ estado: "recibida", materiales: DESPACHADOS, despachos: [DESPACHO], recepciones: [RECEPCION], linea_tiempo: etapas(3) }),
     );
     expect(screen.queryByText("Marcar como instalada")).toBeNull();
   });

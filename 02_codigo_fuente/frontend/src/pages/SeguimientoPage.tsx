@@ -18,7 +18,7 @@ import { useAccionUnica } from "@/hooks/useAccionUnica";
 import { useAuth } from "@/hooks/useAuth";
 import { mensajeDeError } from "@/services/api";
 import { marcarInstalada, obtenerValidacion } from "@/services/validacion";
-import { ETIQUETAS_ESTADO_ITEM, EstadoCotizacion, Permiso, type Despacho, type Validacion } from "@/types/api";
+import { ETIQUETAS_ESTADO_ITEM, EstadoCotizacion, Permiso, type Despacho, type Recepcion, type Validacion } from "@/types/api";
 import { formatoCantidad } from "@/utils/dinero";
 import { cerrarFrase, fechaHora } from "@/utils/fechas";
 
@@ -79,10 +79,12 @@ export function SeguimientoPage() {
     );
   }
 
-  const { despachos, recepcion } = validacion;
+  const { despachos, recepciones } = validacion;
   const cancelada = Boolean(validacion.cancelada_at);
   const puedeInstalar =
     !cancelada && validacion.estado === EstadoCotizacion.RECIBIDA && tienePermiso(Permiso.RECEPCION, Permiso.HISTORIAL);
+  const porLlegar =
+    validacion.estado === EstadoCotizacion.DESPACHADA && validacion.materiales.some((m) => m.por_recibir > 0);
   const faltaEnviar =
     !cancelada && validacion.estado === EstadoCotizacion.DESPACHADA
       ? validacion.materiales.filter((m) => m.falta_despachar > 0)
@@ -178,73 +180,21 @@ export function SeguimientoPage() {
         </section>
       )}
 
-      {recepcion ? (
-        <section className={TARJETA}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-base font-semibold text-acero-900">Reporte de recepción</h2>
-            <p className="text-xs text-acero-500">
-              {fechaHora(recepcion.created_at)} · recibido por {recepcion.recibido_por}
-            </p>
-          </div>
-          <p className="mt-2 text-sm text-acero-600">
-            {recepcion.revisados} de {recepcion.items.length} materiales revisados · {recepcion.diferencias} con
-            diferencia · {recepcion.pendientes} pendientes
-          </p>
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[34rem] text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-acero-500">
-                <tr>
-                  <th className="py-2 font-medium">Material</th>
-                  <th className="py-2 text-right font-medium">Despachada</th>
-                  <th className="py-2 text-right font-medium">Recibida</th>
-                  <th className="py-2 text-right font-medium">Diferencia</th>
-                  <th className="py-2 pl-4 font-medium">Estado</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-acero-100">
-                {recepcion.items.map((i) => (
-                  <tr key={i.material_id}>
-                    <td className="py-1.5">
-                      <span className="font-mono text-xs text-acero-500">{i.codigo}</span>
-                      <span className="ml-2 text-acero-700">{i.nombre}</span>
-                      {i.observacion && <p className="text-xs text-amber-800">{i.observacion}</p>}
-                    </td>
-                    <td className="py-1.5 text-right text-acero-700">{formatoCantidad(i.cantidad_esperada)}</td>
-                    <td className="py-1.5 text-right text-acero-800">{i.cantidad_recibida === null ? "—" : formatoCantidad(i.cantidad_recibida)}</td>
-                    <td className={`py-1.5 text-right font-medium ${i.diferencia ? "text-amber-700" : "text-acero-400"}`}>
-                      {i.diferencia === null ? "—" : firmado(i.diferencia)}
-                    </td>
-                    <td className="py-1.5 pl-4 text-acero-700">{ETIQUETAS_ESTADO_ITEM[i.estado]}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {recepcion.observaciones && (
-            <div className="mt-4 rounded-md border border-acero-200 bg-acero-50 p-3 text-sm text-acero-700">
-              <p className="font-semibold">Observaciones</p>
-              <p className="mt-1">{recepcion.observaciones}</p>
-            </div>
+      {recepciones.map((r) => (
+        <ReporteRecepcion key={r.numero} recepcion={r} varias={recepciones.length > 1} cotizacionId={validacion.cotizacion_id} />
+      ))}
+      {despachos.length > 0 && porLlegar && (
+        <section className={`${TARJETA} text-sm text-acero-500`}>
+          {recepciones.length === 0 ? "El lote todavía no se recibe en obra." : "Falta recibir una parte de lo despachado."}{" "}
+          {!cancelada && tienePermiso(Permiso.RECEPCION) && (
+            <Link
+              to={`/validacion/recepcion/${validacion.cotizacion_id}`}
+              className="font-semibold text-solar-700 hover:underline"
+            >
+              {recepciones.length === 0 ? "Registrar la recepción" : "Registrar otra recepción"}
+            </Link>
           )}
-          <h3 className="mt-4 text-sm font-semibold text-acero-900">Evidencia de la recepción</h3>
-          <div className="mt-2">
-            <FotosValidacion cotizacionId={validacion.cotizacion_id} fotos={recepcion.fotos} />
-          </div>
         </section>
-      ) : (
-        despachos.length > 0 && (
-          <section className={`${TARJETA} text-sm text-acero-500`}>
-            El lote todavía no se recibe en obra.{" "}
-            {!cancelada && tienePermiso(Permiso.RECEPCION) && (
-              <Link
-                to={`/validacion/recepcion/${validacion.cotizacion_id}`}
-                className="font-semibold text-solar-700 hover:underline"
-              >
-                Registrar la recepción
-              </Link>
-            )}
-          </section>
-        )
       )}
     </div>
   );
@@ -319,6 +269,67 @@ function ReporteDespacho({ despacho, varios, validacion }: { despacho: Despacho;
       <h3 className="mt-4 text-sm font-semibold text-acero-900">Fotos del lote</h3>
       <div className="mt-2">
         <FotosValidacion cotizacionId={validacion.cotizacion_id} fotos={despacho.fotos} materialDe={codigoDe} />
+      </div>
+    </section>
+  );
+}
+
+/** Una recepción del lote: lo que venía en camino, lo que llegó y cómo quedó cada material. */
+function ReporteRecepcion({ recepcion, varias, cotizacionId }: { recepcion: Recepcion; varias: boolean; cotizacionId: number }) {
+  return (
+    <section className={TARJETA}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold text-acero-900">
+          {varias ? `Reporte de recepción ${recepcion.numero}` : "Reporte de recepción"}
+        </h2>
+        <p className="text-xs text-acero-500">
+          {fechaHora(recepcion.created_at)} · recibido por {recepcion.recibido_por}
+        </p>
+      </div>
+      <p className="mt-2 text-sm text-acero-600">
+        {recepcion.revisados} de {recepcion.items.length} materiales revisados
+        {recepcion.diferencias > 0 && ` · ${recepcion.diferencias} con diferencia`} ·{" "}
+        {recepcion.pendientes} {recepcion.pendientes === 1 ? "pendiente" : "pendientes"}
+      </p>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[34rem] text-sm">
+          <thead className="text-left text-xs uppercase tracking-wide text-acero-500">
+            <tr>
+              <th className="py-2 font-medium">Material</th>
+              <th className="py-2 text-right font-medium">{varias ? "En camino" : "Despachada"}</th>
+              <th className="py-2 text-right font-medium">Recibida</th>
+              <th className="py-2 text-right font-medium">Diferencia</th>
+              <th className="py-2 pl-4 font-medium">Estado</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-acero-100">
+            {recepcion.items.map((i) => (
+              <tr key={i.material_id}>
+                <td className="py-1.5">
+                  <span className="font-mono text-xs text-acero-500">{i.codigo}</span>
+                  <span className="ml-2 text-acero-700">{i.nombre}</span>
+                  {i.observacion && <p className="text-xs text-amber-800">{i.observacion}</p>}
+                </td>
+                <td className="py-1.5 text-right text-acero-700">{formatoCantidad(i.cantidad_esperada)}</td>
+                <td className="py-1.5 text-right text-acero-800">{i.cantidad_recibida === null ? "—" : formatoCantidad(i.cantidad_recibida)}</td>
+                <td className={`py-1.5 text-right font-medium ${i.diferencia ? "text-amber-700" : "text-acero-400"}`}>
+                  {i.diferencia === null ? "—" : firmado(i.diferencia)}
+                </td>
+                <td className="py-1.5 pl-4 text-acero-700">{ETIQUETAS_ESTADO_ITEM[i.estado]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {recepcion.observaciones && (
+        <div className="mt-4 rounded-md border border-acero-200 bg-acero-50 p-3 text-sm text-acero-700">
+          <p className="font-semibold">Observaciones</p>
+          <p className="mt-1">{recepcion.observaciones}</p>
+        </div>
+      )}
+      <h3 className="mt-4 text-sm font-semibold text-acero-900">Evidencia de la recepción</h3>
+      <div className="mt-2">
+        <FotosValidacion cotizacionId={cotizacionId} fotos={recepcion.fotos} />
       </div>
     </section>
   );

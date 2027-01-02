@@ -2,14 +2,15 @@
  * Recepción en terreno (RF-15).
  *
  * Como en el prototipo (Pantalla 8): se elige la cotización despachada y
- * se revisa material por material. Cada uno queda OK (llegó lo que salió
- * de planta), Diferencia (llegó otra cantidad, con su observación) o
- * Pendiente (todavía no se verifica). "Generar reporte de recepción"
- * confirma el checklist, la propuesta pasa a recibida (RF-16) y se abre
- * el reporte. Una recepción confirmada no se modifica.
+ * se revisa material por material, con lo cotizado, lo despachado y lo
+ * recibido. Quien recibe solo escribe cuánto llegó: el sistema pone OK
+ * cuando ya llegó todo lo cotizado y Pendiente si falta despacharlo o
+ * recibirlo (Santiago, 30/12).
  *
- * Se compara contra lo despachado, no contra lo cotizado: si en planta se
- * justificó una diferencia, en terreno se espera lo que realmente salió.
+ * "Generar reporte de recepción" confirma lo que llegó y abre el reporte.
+ * La propuesta pasa a recibida (RF-16) cuando todo está en OK; mientras
+ * tanto, lo que falta se registra aquí mismo en otra recepción. Una
+ * recepción confirmada no se modifica.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -30,7 +31,7 @@ import {
   obtenerValidacion,
   problemaDeLaFoto,
 } from "@/services/validacion";
-import { ETIQUETAS_ESTADO_ITEM, EstadoCotizacion, type EstadoItemRecepcion, type Validacion } from "@/types/api";
+import { ETIQUETAS_ESTADO_ITEM, EstadoCotizacion, type EstadoItemRecepcion, type MaterialAValidar, type Validacion } from "@/types/api";
 import { formatoCantidad } from "@/utils/dinero";
 import { guardarArchivo } from "@/utils/descargas";
 import { cerrarFrase, fechaHora } from "@/utils/fechas";
@@ -56,39 +57,13 @@ const BADGE_ESTADO: Record<EstadoItemRecepcion, string> = {
 };
 
 interface FilaChecklist {
-  estado: EstadoItemRecepcion;
   recibida: string;
   observacion: string;
 }
 
+const FILA_VACIA: FilaChecklist = { recibida: "", observacion: "" };
+
 const esCantidad = (texto: string) => /^\d+$/.test(texto.trim());
-
-interface MaterialPorRecibir {
-  material_id: number;
-  codigo: string;
-  nombre: string;
-  /** Lo que salió de planta, sumando todos los despachos */
-  esperada: number;
-}
-
-/** Todo lo cotizado menos la logística */
-function materialesPorRecibir(v: Validacion | null): MaterialPorRecibir[] {
-  if (!v) return [];
-  return v.materiales
-    .filter((m) => m.se_recibe)
-    .map((m) => ({
-      material_id: m.material_id,
-      codigo: m.codigo,
-      nombre: m.nombre,
-      esperada: m.despachada,
-    }));
-}
-
-function checklistInicial(v: Validacion): Record<number, FilaChecklist> {
-  return Object.fromEntries(
-    materialesPorRecibir(v).map((i) => [i.material_id, { estado: "pendiente", recibida: "", observacion: "" }]),
-  );
-}
 
 export function RecepcionPage() {
   const { cotizacionId: parametro } = useParams();
@@ -105,7 +80,7 @@ export function RecepcionPage() {
         <span className="text-acero-700">Recepción en terreno</span>
       </nav>
       <h1 className="mt-3 text-2xl font-bold text-acero-900">Recepción en terreno</h1>
-      <p className="mt-1 text-sm text-acero-500">Verificación de los materiales recibidos frente a los despachados.</p>
+      <p className="mt-1 text-sm text-acero-500">Verificación de los materiales recibidos frente a los cotizados y despachados.</p>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         {/* En el celular, con un lote elegido, el checklist va primero y la lista queda debajo */}
@@ -156,7 +131,6 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
       .then((v) => {
         if (cancelado) return;
         setValidacion(v);
-        setFilas(checklistInicial(v));
       })
       .catch((e) => {
         if (!cancelado) setErrorCarga(mensajeDeError(e, "No se pudo cargar la cotización"));
@@ -169,50 +143,66 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
     };
   }, [cotizacionId]);
 
-  const items = useMemo(() => materialesPorRecibir(validacion), [validacion]);
+  /** Todo lo cotizado menos la logística */
+  const items = useMemo(() => (validacion?.materiales ?? []).filter((m) => m.se_recibe), [validacion]);
+  /** Lo que salió de planta y todavía no se recibe: es lo que se registra ahora */
+  const enCamino = items.filter((m) => m.por_recibir > 0);
+  const faltaDespachar = items.filter((m) => m.falta_despachar > 0);
+  const recepciones = validacion?.recepciones ?? [];
+  const ultimaRecepcion = recepciones.at(-1);
   const ultimoDespacho = validacion?.despachos.at(-1);
-  const porRecibir = !validacion?.cancelada_at && validacion?.estado === EstadoCotizacion.DESPACHADA;
+  const porRecibir =
+    !validacion?.cancelada_at && validacion?.estado === EstadoCotizacion.DESPACHADA && enCamino.length > 0;
 
-  const conteo = {
-    esperadas: items.reduce((s, i) => s + i.esperada, 0),
-    revisados: items.filter((i) => filas[i.material_id]?.estado !== "pendiente").length,
-    diferencias: items.filter((i) => filas[i.material_id]?.estado === "diferencia").length,
-    pendientes: items.filter((i) => filas[i.material_id]?.estado === "pendiente").length,
-  };
+  const filaDe = (m: MaterialAValidar) => filas[m.material_id] ?? FILA_VACIA;
+  const cantidadValida = (m: MaterialAValidar) =>
+    esCantidad(filaDe(m).recibida) && Number(filaDe(m).recibida) <= m.por_recibir;
+  const llegaron = (m: MaterialAValidar) => (cantidadValida(m) ? Number(filaDe(m).recibida) : 0);
+  const llegoMenos = (m: MaterialAValidar) => cantidadValida(m) && llegaron(m) < m.por_recibir;
+  /** Lo decide el sistema, no quien recibe: OK si ya llegó todo lo cotizado (Santiago, 30/12) */
+  const estadoDe = (m: MaterialAValidar): EstadoItemRecepcion =>
+    m.falta_despachar === 0 && llegaron(m) === m.por_recibir ? "ok" : "pendiente";
 
-  /** Problema de una fila con diferencia, o null si está completa */
-  function problemaDeFila(materialId: number, esperada: number): string | null {
-    const fila = filas[materialId];
-    if (fila?.estado !== "diferencia") return null;
-    if (!esCantidad(fila.recibida)) return "Indica cuántas llegaron.";
-    if (Number(fila.recibida) === esperada) return "Llegó lo esperado: márcalo como OK.";
-    if (!fila.observacion.trim()) return "Explica la diferencia.";
+  function problemaDeFila(m: MaterialAValidar): string | null {
+    const fila = filaDe(m);
+    if (!fila.recibida.trim()) return null;
+    if (!esCantidad(fila.recibida)) return "Escribe un número entero, sin puntos ni letras.";
+    if (!cantidadValida(m)) return `No pueden llegar más de ${formatoCantidad(m.por_recibir)}, que es lo que salió de planta.`;
+    if (llegoMenos(m) && !fila.observacion.trim()) return "Escribe qué pasó con las que no llegaron.";
     return null;
   }
 
-  const filasConProblema = items.filter((i) => problemaDeFila(i.material_id, i.esperada) !== null);
+  const totales = {
+    cotizadas: items.reduce((s, m) => s + m.cantidad, 0),
+    despachadas: items.reduce((s, m) => s + m.despachada, 0),
+    recibidas: items.reduce((s, m) => s + m.recibida + llegaron(m), 0),
+    pendientes: items.filter((m) => estadoDe(m) === "pendiente").length,
+  };
+  const filasConProblema = enCamino.filter((m) => problemaDeFila(m) !== null);
   const hayCambios =
     porRecibir &&
     !enviando &&
-    (conteo.revisados > 0 || recibidoPor.trim() !== "" || observaciones.trim() !== "" || fotos.length > 0 || guia !== null);
+    (Object.values(filas).some((f) => f.recibida.trim() !== "" || f.observacion.trim() !== "") ||
+      recibidoPor.trim() !== "" ||
+      observaciones.trim() !== "" ||
+      fotos.length > 0 ||
+      guia !== null);
   const permitirSalida = useCambiosSinGuardar(hayCambios);
 
   const impedimento = !validacion
     ? "Selecciona una cotización."
     : filasConProblema.length > 0
-      ? `Completa los materiales con diferencia: ${filasConProblema.map((i) => i.codigo).join(", ")}.`
-      : !recibidoPor.trim()
-        ? "Indica quién recibió el lote."
-        : !guia
-          ? "Sube la foto de la guía de remisión firmada."
-          : null;
+      ? `Revisa estos materiales: ${filasConProblema.map((m) => m.codigo).join(", ")}.`
+      : enCamino.every((m) => llegaron(m) === 0)
+        ? "Escribe cuánto llegó de al menos un material."
+        : !recibidoPor.trim()
+          ? "Indica quién recibió el lote."
+          : !guia
+            ? "Sube la foto de la guía de remisión firmada."
+            : null;
 
   function cambiarFila(materialId: number, cambios: Partial<FilaChecklist>) {
-    setFilas((actuales) => ({ ...actuales, [materialId]: { ...actuales[materialId], ...cambios } }));
-  }
-
-  function marcar(materialId: number, estado: EstadoItemRecepcion) {
-    cambiarFila(materialId, estado === "diferencia" ? { estado } : { estado, recibida: "", observacion: "" });
+    setFilas((actuales) => ({ ...actuales, [materialId]: { ...FILA_VACIA, ...actuales[materialId], ...cambios } }));
   }
 
   function agregarFoto(lista: FileList | null) {
@@ -245,7 +235,7 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
 
   function limpiar() {
     if (!validacion) return;
-    setFilas(checklistInicial(validacion));
+    setFilas({});
     setObservaciones("");
     setFotos([]);
     setGuia(null);
@@ -277,17 +267,14 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
       await confirmarRecepcion(
         validacion.cotizacion_id,
         {
+          numero: recepciones.length + 1,
           recibido_por: recibidoPor.trim(),
           observaciones: observaciones.trim() || null,
-          items: items.map((i) => {
-            const fila = filas[i.material_id];
-            return {
-              material_id: i.material_id,
-              estado: fila.estado,
-              cantidad_recibida: fila.estado === "diferencia" ? Number(fila.recibida) : null,
-              observacion: fila.estado === "diferencia" ? fila.observacion.trim() : fila.observacion.trim() || null,
-            };
-          }),
+          items: enCamino.map((m) => ({
+            material_id: m.material_id,
+            cantidad_recibida: filaDe(m).recibida.trim() ? llegaron(m) : null,
+            observacion: filaDe(m).observacion.trim() || null,
+          })),
         },
         fotos,
         guia,
@@ -330,14 +317,18 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
       {!porRecibir ? (
         <div className={TARJETA}>
           <p className="text-sm text-acero-700">
-            {validacion.cancelada_at && !validacion.recepcion
+            {validacion.cancelada_at && !ultimaRecepcion
               ? "Esta propuesta está cancelada: el lote no se recibe."
               : validacion.estado === EstadoCotizacion.COTIZADA
                 ? "Este lote todavía no se despacha."
-                : cerrarFrase(`La recepción ya se registró${validacion.recepcion ? ` el ${fechaHora(validacion.recepcion.created_at)}` : ""}`)}
+                : validacion.estado === EstadoCotizacion.DESPACHADA && !validacion.cancelada_at
+                  ? `Ya se recibió todo lo que salió de planta. Falta despachar: ${faltaDespachar
+                      .map((m) => `${formatoCantidad(m.falta_despachar)} ${m.codigo}`)
+                      .join(", ")}.`
+                  : cerrarFrase(`La recepción ya se registró${ultimaRecepcion ? ` el ${fechaHora(ultimaRecepcion.created_at)}` : ""}`)}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            {validacion.recepcion && (
+            {ultimaRecepcion && (
               <button
                 type="button"
                 onClick={() => void unaVez("reporte", descargarReporte)}
@@ -368,12 +359,12 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
             </div>
           )}
 
-          <dl className="grid grid-cols-4 gap-2 sm:gap-3">
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
             {[
-              { titulo: "Esperadas", valor: formatoCantidad(conteo.esperadas), color: "text-sky-700" },
-              { titulo: "Revisados", valor: `${conteo.revisados}/${items.length}`, color: "text-green-700" },
-              { titulo: "Diferencias", valor: conteo.diferencias, color: "text-amber-700" },
-              { titulo: "Pendientes", valor: conteo.pendientes, color: "text-acero-700" },
+              { titulo: "Cotizadas", valor: formatoCantidad(totales.cotizadas), color: "text-acero-700" },
+              { titulo: "Despachadas", valor: formatoCantidad(totales.despachadas), color: "text-sky-800" },
+              { titulo: "Recibidas", valor: formatoCantidad(totales.recibidas), color: "text-green-700" },
+              { titulo: "Materiales pendientes", valor: `${totales.pendientes} de ${items.length}`, color: "text-amber-700" },
             ].map((c) => (
               <div key={c.titulo} className="rounded-md border border-acero-200 bg-superficie px-1 py-2 text-center sm:p-3">
                 <dd className={`text-lg font-bold tabular-nums sm:text-2xl ${c.color}`}>{c.valor}</dd>
@@ -384,97 +375,98 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
 
           <div>
             <h2 className="text-sm font-semibold text-acero-900">Checklist de materiales</h2>
+            <p className="mt-1 text-xs text-acero-500">
+              Escribe cuánto llegó de cada material. El sistema lo pone en OK cuando ya llegó todo lo cotizado.
+            </p>
             <ul className="mt-3 space-y-3">
-              {items.map((i) => {
-                const fila = filas[i.material_id] ?? { estado: "pendiente", recibida: "", observacion: "" };
-                const problema = problemaDeFila(i.material_id, i.esperada);
-                const diferencia =
-                  fila.estado === "diferencia" && esCantidad(fila.recibida)
-                    ? Number(fila.recibida) - i.esperada
-                    : null;
+              {items.map((m) => {
+                const fila = filaDe(m);
+                const estado = estadoDe(m);
+                const problema = problemaDeFila(m);
+                const faltaPorLlegar = m.por_recibir - llegaron(m);
                 return (
                   <li
-                    key={i.material_id}
-                    data-testid={`fila-${i.codigo}`}
-                    className={`rounded-md border p-3 sm:p-4 ${ESTILO_ESTADO[fila.estado]}`}
+                    key={m.material_id}
+                    data-testid={`fila-${m.codigo}`}
+                    className={`rounded-md border p-3 sm:p-4 ${ESTILO_ESTADO[estado]}`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm font-semibold text-acero-900">
-                        {i.codigo} <span className="font-normal text-acero-600">· {i.nombre}</span>
+                        {m.codigo} <span className="font-normal text-acero-600">· {m.nombre}</span>
                       </p>
-                      <span className={`rounded-sm px-1.5 py-px text-xs font-medium ${BADGE_ESTADO[fila.estado]}`}>
-                        {ETIQUETAS_ESTADO_ITEM[fila.estado]}
+                      <span
+                        data-testid={`estado-${m.codigo}`}
+                        className={`rounded-sm px-1.5 py-px text-xs font-medium ${BADGE_ESTADO[estado]}`}
+                      >
+                        {ETIQUETAS_ESTADO_ITEM[estado]}
                       </span>
                     </div>
                     <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-3 text-sm">
-                      <div>
-                        <p className="text-xs text-acero-500">Esperadas</p>
-                        <p className="font-semibold tabular-nums text-acero-800">{formatoCantidad(i.esperada)}</p>
-                      </div>
-                      {fila.estado === "diferencia" ? (
-                        <>
-                          <label className={ETIQUETA}>
-                            Recibidas *
+                      <dl className="flex gap-x-6 text-right tabular-nums">
+                        {[
+                          ["Cotizadas", m.cantidad],
+                          ["Despachadas", m.despachada],
+                          ...(m.por_recibir === 0 || m.recibida > 0 ? [["Ya recibidas", m.recibida] as const] : []),
+                        ].map(([titulo, cantidad]) => (
+                          <div key={titulo}>
+                            <dt className="text-xs text-acero-500">{titulo}</dt>
+                            <dd className="font-semibold text-acero-800">{formatoCantidad(Number(cantidad))}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      {m.por_recibir > 0 && (
+                        <div className="flex w-full items-end gap-2 sm:ml-auto sm:w-auto">
+                          <label className={`${ETIQUETA} flex-1 sm:flex-none`}>
+                            Recibidas
                             <input
-                              aria-label={`Recibidas ${i.codigo}`}
+                              aria-label={`Recibidas ${m.codigo}`}
                               inputMode="numeric"
+                              aria-invalid={fila.recibida.trim() && !cantidadValida(m) ? true : undefined}
+                              aria-describedby={problema ? `problema-${m.codigo}` : undefined}
                               value={fila.recibida}
-                              onChange={(e) => cambiarFila(i.material_id, { recibida: e.target.value })}
-                              className="mt-1 block min-h-12 w-28 rounded-md border border-acero-300 bg-acero-50 px-2 py-1 text-right text-base tabular-nums text-acero-900 sm:min-h-0 sm:w-24 sm:text-sm"
+                              onChange={(e) => cambiarFila(m.material_id, { recibida: e.target.value })}
+                              className="control-tactil texto-control mt-1 block w-full rounded-md border border-acero-400 bg-acero-50 px-2 py-1 text-right tabular-nums text-acero-900 sm:w-28 claro:border-acero-500"
                             />
                           </label>
-                          <div>
-                            <p className="text-xs text-acero-500">Diferencia</p>
-                            <p className="font-semibold tabular-nums text-amber-700">
-                              {diferencia === null ? "—" : diferencia > 0 ? `+${formatoCantidad(diferencia)}` : formatoCantidad(diferencia)}
-                            </p>
-                          </div>
-                        </>
-                      ) : (
-                        <div>
-                          <p className="text-xs text-acero-500">Recibidas</p>
-                          <p className="font-semibold tabular-nums text-acero-800">
-                            {fila.estado === "ok" ? formatoCantidad(i.esperada) : "—"}
-                          </p>
+                          <button
+                            type="button"
+                            aria-label={`Llegó todo ${m.codigo}`}
+                            onClick={() => cambiarFila(m.material_id, { recibida: String(m.por_recibir), observacion: "" })}
+                            className="control-tactil w-40 whitespace-nowrap rounded-md border border-acero-400 px-3 text-sm text-acero-700 hover:bg-acero-100 claro:border-acero-500"
+                          >
+                            Llegó todo ({formatoCantidad(m.por_recibir)})
+                          </button>
                         </div>
                       )}
-                      <div
-                        className="grid w-full grid-cols-3 gap-2 sm:ml-auto sm:flex sm:w-auto"
-                        role="group"
-                        aria-label={`Estado de ${i.codigo}`}
-                      >
-                        {(["ok", "diferencia", "pendiente"] as const).map((estado) => (
-                          <button
-                            key={estado}
-                            type="button"
-                            aria-pressed={fila.estado === estado}
-                            onClick={() => marcar(i.material_id, estado)}
-                            className={[
-                              "min-h-12 rounded-md border px-3 py-1.5 text-sm font-medium transition sm:min-h-0 sm:text-xs",
-                              fila.estado === estado
-                                ? "border-solar-500 bg-solar-500 texto-sobre-solar"
-                                : "border-acero-300 text-acero-700 hover:bg-acero-100",
-                            ].join(" ")}
-                          >
-                            {ETIQUETAS_ESTADO_ITEM[estado]}
-                          </button>
-                        ))}
-                      </div>
                     </div>
-                    {fila.estado === "diferencia" && (
+                    {estado === "pendiente" && (
+                      <p className="mt-2 text-xs font-medium text-amber-800">
+                        {[
+                          m.falta_despachar > 0 && `Falta despachar ${formatoCantidad(m.falta_despachar)}`,
+                          faltaPorLlegar > 0 && `Falta recibir ${formatoCantidad(faltaPorLlegar)}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    )}
+                    {(llegoMenos(m) || fila.observacion !== "") && (
                       <label className={`mt-3 ${ETIQUETA}`}>
-                        Observación *
+                        Observación {llegoMenos(m) && "*"}
                         <input
-                          aria-label={`Observación ${i.codigo}`}
+                          aria-label={`Observación ${m.codigo}`}
                           className={`mt-1 ${CAMPO}`}
                           value={fila.observacion}
                           maxLength={500}
-                          placeholder="Qué pasó: varillas dobladas, faltantes, sobrantes…"
-                          onChange={(e) => cambiarFila(i.material_id, { observacion: e.target.value })}
+                          placeholder="Qué pasó con las que no llegaron"
+                          onChange={(e) => cambiarFila(m.material_id, { observacion: e.target.value })}
                         />
                       </label>
                     )}
-                    {problema && <p className="mt-2 text-xs text-amber-800">{problema}</p>}
+                    {problema && (
+                      <p id={`problema-${m.codigo}`} className="mt-2 text-xs text-amber-800">
+                        {problema}
+                      </p>
+                    )}
                   </li>
                 );
               })}
@@ -584,9 +576,10 @@ function ChecklistRecepcion({ cotizacionId }: { cotizacionId: number }) {
               {enviando ? "Registrando…" : "Generar reporte de recepción"}
             </button>
           </div>
-          {conteo.pendientes > 0 && !impedimento && (
+          {totales.pendientes > 0 && !impedimento && (
             <p className="text-right text-xs text-acero-500">
-              Quedan {conteo.pendientes} materiales pendientes: el reporte los registra como pendientes de revisión.
+              {totales.pendientes === 1 ? "Queda 1 material pendiente" : `Quedan ${totales.pendientes} materiales pendientes`}:
+              la propuesta se cierra cuando llegue todo.
             </p>
           )}
         </>
