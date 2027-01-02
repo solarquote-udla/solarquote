@@ -40,6 +40,15 @@ describe("inversoresEnPasillos", () => {
     expect(cajas[0].centro[1]).toBeCloseTo(esperado[1]);
   });
 
+  it("mover uno no hace saltar al otro del mismo pasillo (revisión del #229)", () => {
+    const antes = inversoresEnPasillos(PLANTA, 1);
+    const despues = inversoresEnPasillos(PLANTA, 1, { fijos: [{ inversor: 0, centro: [40, 40] }] });
+    expect(despues[0].centro).toEqual([40, 40]);
+    // El Inversor 2 sigue donde estaba, en tres cuartos del pasillo, no en el centro
+    expect(despues[1].centro[0]).toBeCloseTo(antes[1].centro[0]);
+    expect(despues[1].centro[1]).toBeCloseTo(antes[1].centro[1]);
+  });
+
   it("sin pasillo de inversores no dibuja ninguno", () => {
     const sinPasillo = [0, 10, 20, 30].flatMap((x) => [bloque(x, 0, 0)]);
     expect(inversoresEnPasillos(sinPasillo, 1)).toEqual([]);
@@ -64,7 +73,7 @@ describe("VistaLayout con inversores", () => {
     render(<VistaLayout {...props} separacionColumnas={1} />);
     const cajas = screen.getAllByTestId("inversor-en-pasillo");
     expect(cajas.map((c) => c.querySelector("title")?.textContent)).toEqual(["Inversor 1", "Inversor 2"]);
-    expect(screen.getByText("Inversor en su pasillo")).toBeTruthy();
+    expect(screen.getByText("Inversor")).toBeTruthy();
   });
 
   it("sin pasillo de inversores en el layout no dibuja cajas", () => {

@@ -10,6 +10,7 @@ import json
 import math
 from dataclasses import asdict
 
+from shapely.geometry import Point, Polygon
 from sqlalchemy.orm import Session
 
 from app.models.equipo import ConfiguracionEquipo
@@ -24,9 +25,11 @@ from app.schemas.layout import (
     LayoutGenerar,
     LayoutLeer,
     TipoBloqueLeer,
+    UbicacionInversor,
 )
 from app.services.calculo_layout import (
     Bloque,
+    EdicionInvalida,
     InversorLayout,
     PASILLO_INVERSORES_DEFECTO_M,
     PanelLayout,
@@ -361,12 +364,33 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: LayoutEditar) -> Layo
     separacion_ancho = _separacion_ancho_del_layout(layout)
     angulo = _angulo_del_layout(layout)
 
+    # Inversores colocados a mano: dentro del terreno y uno por inversor
+    ubicaciones: list[dict] | None = None
+    if datos.inversores is not None:
+        cantidad_inversores = len(equipo.inversores)
+        vistos: set[int] = set()
+        terreno_poligono = Polygon(terreno.vertices)
+        for u in datos.inversores:
+            if u.inversor >= cantidad_inversores:
+                raise EdicionInvalida(f"El inversor {u.inversor + 1} no existe en el equipo.")
+            if u.inversor in vistos:
+                raise EdicionInvalida(f"El inversor {u.inversor + 1} viene dos veces.")
+            if not terreno_poligono.buffer(1e-6).contains(Point(u.centro)):
+                raise EdicionInvalida(f"El inversor {u.inversor + 1} quedó fuera del terreno.")
+            vistos.add(u.inversor)
+        ubicaciones = [{"inversor": u.inversor, "centro": [round(c, 3) for c in u.centro]} for u in datos.inversores]
+
     poligonos = [
         construir_bloque(
             tuple(b.origen), largo_planta, medida_fila(b.paneles_ancho, lado_menor, separacion_ancho), angulo
         )
         for b in datos.bloques
     ]
+    # Un inversor no puede quedar encima de un bloque, ni un bloque encima de un inversor (revisión de Esteban del #229)
+    for u in ubicaciones or []:
+        if any(p.contains(Point(u["centro"])) for p in poligonos):
+            raise EdicionInvalida(f"El inversor {u['inversor'] + 1} queda encima de un bloque.")
+
     advertencias_pasillo = validar_bloques(
         terreno.vertices,
         [c.vertices for c in terreno.caminos],
@@ -440,6 +464,8 @@ def editar_bloques(db: Session, proyecto: Proyecto, datos: LayoutEditar) -> Layo
         lado_menor_m=lado_menor,
         ediciones_manuales=resumen.get("ediciones_manuales", 0) + ediciones,
     )
+    if ubicaciones is not None:
+        resumen["ubicacion_inversores"] = ubicaciones
 
     layout.total_paneles = total
     layout.potencia_kwp = round(potencia, 2)
@@ -508,6 +534,12 @@ def reagrupar_si_hay_layout(db: Session, proyecto: Proyecto, equipo: Configuraci
     layout = obtener_layout(db, proyecto.id)
     if layout is not None:
         _repartir(layout, equipo)
+        # Los inversores colocados a mano eran de la lista anterior: si se quita uno y se vuelve a
+        # agregar no debe aparecer en su posición vieja (revisión de Esteban del #229)
+        if "ubicacion_inversores" in layout.resumen:
+            resumen = dict(layout.resumen)
+            resumen.pop("ubicacion_inversores")
+            layout.resumen = resumen
 
 
 # Respuesta
@@ -660,6 +692,12 @@ def a_respuesta(layout: Layout, huella: str, equipo: ConfiguracionEquipo | None)
         ),
         paneles_por_orientacion=resumen.get("paneles_por_orientacion"),
         ediciones_manuales=resumen.get("ediciones_manuales", 0),
+        # Solo los de inversores que siguen en el equipo
+        ubicacion_inversores=[
+            UbicacionInversor(**u)
+            for u in resumen.get("ubicacion_inversores", [])
+            if equipo and u["inversor"] < len(equipo.inversores)
+        ],
         desactualizado=layout.huella != huella,
         created_at=layout.created_at,
         updated_at=layout.updated_at,
