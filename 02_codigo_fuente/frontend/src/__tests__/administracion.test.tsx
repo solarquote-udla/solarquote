@@ -31,7 +31,7 @@ vi.mock("@/services/clientes", () => ({
 }));
 vi.mock("@/services/seguridad", () => ({
   listarPermisos: vi.fn(async () => [
-    { codigo: "clientes", nombre: "Clientes", grupo: "OPERACIONES", descripcion: "" },
+    { codigo: "clientes", nombre: "Clientes", grupo: "CONFIGURACIÓN", descripcion: "" },
     { codigo: "despacho", nombre: "Despacho en planta", grupo: "OPERACIONES", descripcion: "" },
   ]),
   listarPerfiles: vi.fn(async () => [
