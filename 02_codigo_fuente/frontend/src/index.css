@@ -61,10 +61,14 @@
   --color-green-50: #10261b;
   --color-green-100: #143322;
   --color-green-200: #1f5136;
+  --color-green-300: #2f6b48;
+  --color-green-700: #4ade80;
   --color-green-800: #86efac;
+  --color-green-900: #bbf7d0;
 
   --color-amber-50: #2b2112;
   --color-amber-100: #3d2e14;
+  --color-amber-200: #5c4417;
   --color-amber-300: #7a5a1c;
   --color-amber-700: #fbbf24;
   --color-amber-800: #fcd34d;
@@ -126,10 +130,14 @@
   --color-green-50: #f0fdf4;
   --color-green-100: #dcfce7;
   --color-green-200: #bbf7d0;
+  --color-green-300: #86efac;
+  --color-green-700: #15803d;
   --color-green-800: #166534;
+  --color-green-900: #14532d;
 
   --color-amber-50: #fffbeb;
   --color-amber-100: #fef3c7;
+  --color-amber-200: #fde68a;
   --color-amber-300: #fcd34d;
   --color-amber-700: #b45309;
   --color-amber-800: #92400e;
