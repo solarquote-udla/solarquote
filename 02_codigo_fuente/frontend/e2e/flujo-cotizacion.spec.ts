@@ -64,6 +64,21 @@ async function marcarTodo(page: Page) {
   await expect(page.getByLabel("Despachada LOG", { exact: true })).toHaveCount(0);
 }
 
+/** Quien recibe escribe cuánto llegó; el estado lo pone el sistema. */
+async function llegoTodo(page: Page, codigos: string[]) {
+  for (const codigo of codigos) {
+    await page.getByRole("button", { name: `Llegó todo ${codigo}`, exact: true }).click();
+  }
+}
+
+async function confirmarRecepcion(page: Page, id: string) {
+  await page.getByLabel(/^Recibido por/).fill("Instalador de obra");
+  await page.getByTestId("foto-recepcion").setInputFiles(fotoNueva("lote-en-obra.png"));
+  await page.getByTestId("foto-guia").setInputFiles(fotoNueva("guia-firmada.png"));
+  await page.getByRole("button", { name: "Generar reporte de recepción" }).click();
+  await expect(page).toHaveURL(new RegExp(`/validacion/seguimiento/${id}$`));
+}
+
 test.describe.configure({ mode: "serial" });
 
 let proforma = "";
@@ -215,20 +230,32 @@ test("Caso de referencia: despacho en planta y recepción en terreno", async ({ 
     await capturar(page, info, "09-reporte-despacho");
   });
 
-  await test.step("Recepción: llega lo despachado", async () => {
+  await test.step("Recepción: llega lo despachado, pero la varilla que falta no deja cerrar", async () => {
     await page.goto("/validacion/recepcion");
     await page.getByRole("searchbox", { name: "Buscar cotización" }).fill(proforma);
     await page.getByRole("link", { name: new RegExp(proforma) }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/recepcion/${cotizacionId}$`));
-    for (const codigo of Object.keys(MATERIALES)) {
-      await page.getByRole("group", { name: `Estado de ${codigo}`, exact: true }).getByRole("button", { name: "OK", exact: true }).click();
-    }
-    await page.getByLabel(/^Recibido por/).fill("Instalador de obra");
-    await page.getByTestId("foto-recepcion").setInputFiles(fotoNueva("lote-en-obra.png"));
-    await page.getByTestId("foto-guia").setInputFiles(fotoNueva("guia-firmada.png"));
+    await llegoTodo(page, Object.keys(MATERIALES));
+    await expect(page.getByTestId("estado-VAR1650")).toHaveText("OK");
+    await expect(page.getByTestId("estado-VAR1350")).toHaveText("Pendiente");
+    await expect(page.getByTestId("fila-VAR1350")).toContainText("Falta despachar 1");
     await capturar(page, info, "10-recepcion");
-    await page.getByRole("button", { name: "Generar reporte de recepción" }).click();
-    await expect(page).toHaveURL(new RegExp(`/validacion/seguimiento/${cotizacionId}$`));
+    await confirmarRecepcion(page, cotizacionId);
+    await expect(page.getByText("Falta material por enviar")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Marcar como instalada" })).toBeHidden();
+  });
+
+  await test.step("La varilla que faltaba sale en otro despacho y llega", async () => {
+    await page.getByRole("link", { name: "Registrar otro despacho" }).click();
+    await expect(page.getByLabel(/^Despachada /)).toHaveCount(1);
+    await page.getByRole("button", { name: "Enviar todo VAR1350", exact: true }).click();
+    await page.getByLabel(/^Destino/).fill("Planta de referencia");
+    await page.getByRole("button", { name: "Confirmar despacho" }).click();
+    await expect(page.getByText("Reporte de despacho 2")).toBeVisible();
+    await page.getByRole("link", { name: "Registrar otra recepción" }).click();
+    await llegoTodo(page, ["VAR1350"]);
+    await confirmarRecepcion(page, cotizacionId);
+    await expect(page.getByText("Reporte de recepción 2")).toBeVisible();
     const etapas = page.getByRole("list", { name: "Estado de la propuesta" }).getByRole("listitem");
     await expect(etapas.nth(2)).toContainText("Instalador de obra");
     await capturar(page, info, "11-reporte-recepcion");
@@ -296,23 +323,25 @@ test("Personal de Producción: despacho completo y recepción con faltantes", as
     await page.getByRole("searchbox", { name: "Buscar cotización" }).fill(numero);
     await page.getByRole("link", { name: new RegExp(numero) }).click();
     await expect(page).toHaveURL(new RegExp(`/validacion/recepcion/${id}$`));
-    for (const codigo of Object.keys(MATERIALES)) {
-      const estado = codigo === "VAR1650" ? "Diferencia" : "OK";
-      await page.getByRole("group", { name: `Estado de ${codigo}`, exact: true }).getByRole("button", { name: estado, exact: true }).click();
-    }
+    await llegoTodo(page, Object.keys(MATERIALES));
     await page.getByLabel("Recibidas VAR1650", { exact: true }).fill("868");
     await page.getByLabel("Observación VAR1650", { exact: true }).fill("Llegaron 2 varillas dobladas por el transporte.");
-    await page.getByLabel(/^Recibido por/).fill("Instalador de obra");
-    await page.getByTestId("foto-recepcion").setInputFiles(fotoNueva("lote-en-obra.png"));
-    await page.getByTestId("foto-guia").setInputFiles(fotoNueva("guia-firmada.png"));
+    await expect(page.getByTestId("estado-VAR1650")).toHaveText("Pendiente");
     await capturar(page, info, "14-recepcion-con-faltantes");
-    await page.getByRole("button", { name: "Generar reporte de recepción" }).click();
-    await expect(page).toHaveURL(new RegExp(`/validacion/seguimiento/${id}$`));
-    await expect(page.getByText(/10 de 10 materiales revisados · 1 con diferencia · 0 pendientes/)).toBeVisible();
+    await confirmarRecepcion(page, id);
+    await expect(page.getByText(/10 de 10 materiales revisados · 1 pendiente$/)).toBeVisible();
     await expect(page.getByText("Llegaron 2 varillas dobladas por el transporte.")).toBeVisible();
     const filas = page.getByRole("row").filter({ has: page.getByRole("cell", { name: /^VAR1650/ }) });
     await expect(filas.last().getByRole("cell").nth(2)).toHaveText("868");
     await expect(filas.last().getByRole("cell").nth(3)).toHaveText("-2");
+  });
+
+  await test.step("Recepción: llegan las 2 que se repusieron", async () => {
+    await page.getByRole("link", { name: "Registrar otra recepción" }).click();
+    await expect(page.getByLabel(/^Recibidas /)).toHaveCount(1);
+    await llegoTodo(page, ["VAR1650"]);
+    await expect(page.getByTestId("estado-VAR1650")).toHaveText("OK");
+    await confirmarRecepcion(page, id);
   });
 
   await test.step("Seguimiento: Producción marca la propuesta como instalada", async () => {

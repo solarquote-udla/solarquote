@@ -304,11 +304,11 @@ Evidencia: PR #40 y #43.
 
 | Regla del requisito | Pruebas |
 |---|---|
-| Checklist por material con OK, Diferencia o Pendiente | `test_validacion`: `test_checklist_con_ok_diferencia_y_pendiente`; `validacion.test.tsx`: "espera lo despachado, no lo cotizado" |
-| Toda diferencia con cantidad y observación | `test_validacion`: `test_checklist_incoherente_se_rechaza` (6 casos), `test_la_base_rechaza_un_item_de_recepcion_incoherente`; `validacion.test.tsx`: "una diferencia exige la cantidad recibida y la observación" |
-| Se compara contra lo despachado | `test_validacion`: `test_checklist_con_ok_diferencia_y_pendiente` |
-| Solo después del despacho; confirmada no se modifica | `test_validacion`: `test_recepcion_antes_del_despacho`, `test_la_recepcion_confirmada_no_se_modifica` |
-| Reporte de recepción con evidencia fotográfica | `test_validacion`: `test_checklist_con_ok_diferencia_y_pendiente`; `validacion.test.tsx`: "confirma el checklist una sola vez y abre el seguimiento" |
+| El sistema pone OK o pendiente; no queda en OK si falta despachar o recibir | `test_validacion`: `test_el_sistema_pone_ok_solo_si_llego_todo_lo_cotizado`, `test_el_estado_que_mande_la_pantalla_no_cuenta`, `test_lo_enviado_de_mas_tambien_tiene_que_llegar`; `validacion.test.tsx`: "muestra cotizadas, despachadas y recibidas, y el estado lo pone el sistema", "no queda en OK si en planta falta despachar" |
+| Lo pendiente se completa con otra recepción, con su propia guía | `test_validacion`: `test_lo_pendiente_se_completa_con_otro_despacho_y_otra_recepcion`, `test_lo_que_no_llego_se_registra_cuando_llega`; `validacion.test.tsx`: "lo que faltaba se registra en la recepción 2" |
+| Si llega menos de lo despachado se explica; no puede llegar más | `test_validacion`: `test_recepcion_incoherente_se_rechaza` (3 casos), `test_la_base_rechaza_un_item_de_recepcion_incoherente`; `validacion.test.tsx`: "si llegan menos pide explicarlo y no deja pasar de lo despachado" |
+| Solo después del despacho; confirmada no se modifica ni se repite | `test_validacion`: `test_recepcion_antes_del_despacho`, `test_la_recepcion_confirmada_no_se_modifica`, `test_la_misma_recepcion_repetida_no_se_guarda_dos_veces` |
+| Reporte de recepción con evidencia fotográfica | `test_reporte_recepcion`; `validacion.test.tsx`: "confirma una sola vez solo con cantidades y abre el seguimiento" |
 
 ### RF-16 Seguimiento del estado de la propuesta
 
