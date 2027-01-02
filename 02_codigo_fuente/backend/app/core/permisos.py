@@ -26,12 +26,12 @@ class Permiso(str, Enum):
     # OPERACIONES
     DESPACHO = "despacho"
     RECEPCION = "recepcion"
-    CLIENTES = "clientes"
     # CONFIGURACIÓN
     INVERSORES = "inversores"
     PANELES = "paneles"
     MATERIALES = "materiales"
     PRECIOS = "precios"
+    CLIENTES = "clientes"
     PERFILES = "perfiles"
     USUARIOS = "usuarios"
 
@@ -55,8 +55,6 @@ CATALOGO: tuple[DefinicionPermiso, ...] = (
                       "Validar los materiales que salen de planta"),
     DefinicionPermiso(Permiso.RECEPCION, "Recepción en terreno", "OPERACIONES",
                       "Validar los materiales que llegan a obra"),
-    DefinicionPermiso(Permiso.CLIENTES, "Clientes", "OPERACIONES",
-                      "Registrar, editar y dar de baja clientes"),
     DefinicionPermiso(Permiso.INVERSORES, "Inversores", "CONFIGURACIÓN",
                       "Administrar el catálogo de inversores"),
     DefinicionPermiso(Permiso.PANELES, "Paneles", "CONFIGURACIÓN",
@@ -65,6 +63,8 @@ CATALOGO: tuple[DefinicionPermiso, ...] = (
                       "Administrar el catálogo de materiales"),
     DefinicionPermiso(Permiso.PRECIOS, "Precios unitarios", "CONFIGURACIÓN",
                       "Actualizar los precios vigentes de los materiales"),
+    DefinicionPermiso(Permiso.CLIENTES, "Clientes", "CONFIGURACIÓN",
+                      "Registrar, editar y dar de baja clientes"),
     DefinicionPermiso(Permiso.PERFILES, "Perfiles", "CONFIGURACIÓN",
                       "Crear perfiles y asignarles permisos"),
     DefinicionPermiso(Permiso.USUARIOS, "Usuarios", "CONFIGURACIÓN",
