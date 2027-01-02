@@ -13,7 +13,8 @@ automatizadas no pueden verificar. De aquí salen las cifras de la sección
 | Registro | [REGISTRO-SESION.md](REGISTRO-SESION.md), una copia por sesión, y el acta de aceptación que firma HEXtructure |
 
 Los casos CA-05, CA-07 y CA-08 y la medición M3 se ajustaron al cambio de
-alcance CC-17 (sección 2).
+alcance CC-17 (sección 2). CA-07 y CA-08 se volvieron a ajustar con lo que
+pidió HEXtructure en la sesión del 30 de diciembre (sección 2.1).
 
 ## 1. Qué se mide y con qué criterio
 
@@ -63,6 +64,16 @@ acta de aceptación:
 | La IA cuenta las varillas del atado | La IA queda como ayuda para comprobar los atados de 100; vale el número del encargado |
 | Proforma en Word y Excel | Proforma en PDF y Excel (el Excel queda para editar). El PDF se envía por correo como adjunto y por WhatsApp con un enlace que vence con la validez |
 
+### 2.1 Ajuste del 30 de diciembre de 2026
+
+Al probar el sistema, Santiago pidió cambiar dos puntos del CC-17. El
+resto sigue igual:
+
+| CC-17 | Desde el 30 de diciembre |
+|---|---|
+| Despacho solo de varillas | Despacho de todos los materiales menos la logística. El encargado escribe cuánto sale de cada uno y el sistema dice si va completo o cuánto falta. Lo que falta se envía después en otro despacho |
+| Cada material se marca como OK, diferencia o pendiente | Se ven las cantidades cotizadas, despachadas y recibidas. El sistema pone OK o pendiente, y no queda en OK si falta despachar o recibir una parte. Lo pendiente se completa con otra recepción, con su propia guía |
+
 ## 3. Preparación (una semana antes)
 
 1. **Bocetos con su respuesta correcta.** Pedir a HEXtructure 10 bocetos
@@ -111,8 +122,8 @@ observación.
 | CA-04 | RF-04 | Santiago carga un plano DXF (si HEXtructure tiene uno) | Los bloques coinciden sin correcciones |
 | CA-05 | RF-06, RF-07 | Con el resultado de CA-02 o CA-03, Santiago revisa la cotización, ajusta cantidades o precios si hace falta, descarga la proforma en PDF y en Excel y la envía por correo y por WhatsApp | Los diez materiales coinciden con su proforma manual; la proforma sale en PDF y Excel y se envía por correo y por WhatsApp; Santiago acepta el formato para enviarla a un cliente |
 | CA-06 | RF-08 a RF-10, RF-12, RF-13 | Santiago actualiza un precio, registra un cliente, busca la cotización en Consultas > Cotizaciones y revisa el tablero | El precio nuevo se usa en la siguiente cotización y no cambia las anteriores; el tablero refleja las cotizaciones de la sesión |
-| CA-07 | RF-14 | El encargado de empaque y calidad registra el despacho del lote de CA-05 con la foto de un atado real | El despacho es solo de varillas y queda a nombre del encargado conectado; el número que sugiere la IA se puede corregir; si difiere de lo cotizado, el sistema pide justificación; avisa si la foto se repite |
-| CA-08 | RF-15, RF-16 | El encargado registra la recepción con la foto de la guía de remisión firmada por el comprador y Santiago marca la instalación | La recepción queda con la foto de la guía y cada material como OK, diferencia o pendiente, con su reporte en PDF; la línea de tiempo muestra cotizada, despachada, recibida e instalada con fechas y responsables |
+| CA-07 | RF-14 | El encargado de empaque y calidad registra el despacho del lote de CA-05 con la foto de un atado real | El despacho lleva todos los materiales menos la logística y queda a nombre del encargado conectado; el sistema dice cuánto falta por enviar de cada material y deja completarlo en otro despacho; el número de varillas que sugiere la IA se puede corregir; si difiere de lo cotizado, el sistema pide justificación; avisa si la foto se repite |
+| CA-08 | RF-15, RF-16 | El encargado registra la recepción con la foto de la guía de remisión firmada por el comprador y Santiago marca la instalación | Se ven las cantidades cotizadas, despachadas y recibidas; el sistema pone cada material en OK o pendiente y no lo deja en OK si falta despachar o recibir; la recepción queda con la foto de la guía y su reporte en PDF; la línea de tiempo muestra cotizada, despachada, recibida e instalada con fechas y responsables |
 
 Si el día de la sesión el envío por correo todavía no funciona en el
 ambiente, en CA-05 se prueba solo el envío por WhatsApp y el correo queda
