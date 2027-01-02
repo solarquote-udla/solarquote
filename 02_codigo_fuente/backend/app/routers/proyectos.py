@@ -5,6 +5,7 @@ Endpoints de proyectos.
   POST /api/proyectos        → alta
   GET  /api/proyectos/{id}   → detalle
   PATCH /api/proyectos/{id}  → corregir nombre, ubicación, coordenadas o notas
+  DELETE /api/proyectos/{id} → eliminarlo, si su proforma no se ha enviado
 
 Solo Gerente General. El terreno de cada proyecto se gestiona en
 `routers/terreno.py`, bajo /api/proyectos/{id}/terreno.
@@ -109,3 +110,18 @@ def actualizar(
     """
     proyecto = servicio.actualizar_proyecto(db, _proyecto_o_404(db, proyecto_id), datos)
     return _respuesta(proyecto, servicio.avance_de(db, [proyecto_id]))
+
+
+@router.delete("/{proyecto_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(escritura)])
+def eliminar(proyecto_id: int, db: Session = Depends(get_db)) -> None:
+    """
+    Elimina el proyecto con todo su diseño y su cotización. 404 si no
+    existe, 409 si la proforma ya se envió o ya se despachó material.
+    """
+    try:
+        eliminado = servicio.eliminar_proyecto(db, proyecto_id)
+    except servicio.ProyectoNoEliminable as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    if not eliminado:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No existe el proyecto {proyecto_id}")

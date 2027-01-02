@@ -15,12 +15,13 @@
  *
  * La proforma se descarga en PDF (la que se envía) o en Excel (para
  * editarla), y se envía por correo o WhatsApp desde el sistema (ver
- * EnvioProforma). Al primer envío ya no se puede corregir.
+ * EnvioProforma). Al primer envío ya no se puede corregir ni eliminar.
  */
 
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
+import { DialogoConfirmar } from "@/components/DialogoConfirmar";
 import { EdicionCotizacion } from "@/components/EdicionCotizacion";
 import { EnvioProforma } from "@/components/EnvioProforma";
 import { EstadoCotizacionBadge } from "@/components/EstadoCotizacionBadge";
@@ -28,6 +29,8 @@ import { LineaTiempoPropuesta } from "@/components/LineaTiempoPropuesta";
 import { PlantaCotizacion } from "@/components/PlantaCotizacion";
 import { mensajeDeError } from "@/services/api";
 import { obtenerCotizacion, obtenerProformaExcel, obtenerProformaPdf } from "@/services/cotizaciones";
+import { eliminarProyecto } from "@/services/proyectos";
+import { useAccionUnica } from "@/hooks/useAccionUnica";
 import { useAuth } from "@/hooks/useAuth";
 import { obtenerValidacion } from "@/services/validacion";
 import { CondicionesCotizacion } from "@/components/CondicionesCotizacion";
@@ -61,6 +64,9 @@ export function CotizacionDetallePage() {
   const [lineaTiempo, setLineaTiempo] = useState<EventoEstado[] | null>(null);
   const { tienePermiso } = useAuth();
   const [editando, setEditando] = useState(false);
+  const [confirmandoEliminar, setConfirmandoEliminar] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
+  const unaVez = useAccionUnica();
   const [avisoEdicion, setAvisoEdicion] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const enviada = Boolean(cotizacion?.enviada_at);
   const puedeEditar =
@@ -68,6 +74,19 @@ export function CotizacionDetallePage() {
     !enviada &&
     cotizacion.estado === EstadoCotizacion.COTIZADA &&
     (tienePermiso(Permiso.GENERAR_LAYOUT) || tienePermiso(Permiso.CARGAR_BOCETO));
+
+  async function eliminar(proyectoId: number) {
+    setConfirmandoEliminar(false);
+    setAvisoEdicion(null);
+    setEliminando(true);
+    try {
+      await eliminarProyecto(proyectoId);
+      navegar(volverA, { replace: true });
+    } catch (e) {
+      setAvisoEdicion({ tipo: "error", texto: mensajeDeError(e, "No se pudo eliminar el proyecto") });
+      setEliminando(false);
+    }
+  }
 
   async function descargarProforma(extension: "pdf" | "xlsx") {
     if (!cotizacion) return;
@@ -202,6 +221,16 @@ export function CotizacionDetallePage() {
                   }}
                 />
               </div>
+              {puedeEditar && cotizacion.proyecto_id !== null && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmandoEliminar(true)}
+                  disabled={editando || eliminando}
+                  className="mt-3 text-sm font-medium text-red-600 hover:underline disabled:opacity-50"
+                >
+                  {eliminando ? "Eliminando…" : "Eliminar proyecto"}
+                </button>
+              )}
             </div>
           </div>
 
@@ -379,6 +408,15 @@ export function CotizacionDetallePage() {
         </>
       ) : null}
 
+      {confirmandoEliminar && cotizacion && cotizacion.proyecto_id !== null && (
+        <DialogoConfirmar
+          titulo={`¿Eliminar ${cotizacion.proyecto_nombre ?? "el proyecto"}?`}
+          mensaje={`Se borra el proyecto con su diseño y la proforma ${cotizacion.numero_proforma ?? ""}. Si ya se la entregaste al cliente por otro medio, no lo elimines. No se puede deshacer.`}
+          confirmar="Eliminar proyecto"
+          onConfirmar={() => void unaVez("eliminar", () => eliminar(cotizacion.proyecto_id as number))}
+          onCancelar={() => setConfirmandoEliminar(false)}
+        />
+      )}
     </div>
   );
 }

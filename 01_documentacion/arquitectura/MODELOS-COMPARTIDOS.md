@@ -78,12 +78,16 @@ Tabla `proyectos`. Raíz del trabajo técnico.
 ### Gestión de proyectos
 
 Endpoints mínimos, de Joseph, bajo `/api/proyectos` (solo Gerente General):
-alta, listado, detalle y corrección (`PATCH`). Consumen el modelo sin
+alta, listado, detalle, corrección (`PATCH`) y eliminación (`DELETE`). Consumen el modelo sin
 modificar su estructura.
 
 El `PATCH` corrige nombre, ubicación, coordenadas y notas. **No** cambia
 `cliente_id` (rompería el historial de cotizaciones del proyecto) ni
 `estado` (lo avanza el sistema según el trabajo hecho).
+
+El `DELETE` borra el proyecto con su terreno, equipo, layout, boceto y
+cotización. Responde `409` si la proforma ya se envió al cliente o si ya se
+despachó material: ese proyecto se queda por el historial.
 
 Un detalle de diseño: el listado indica si cada proyecto ya tiene terreno
 (`tiene_terreno`). Se resuelve con una consulta aparte en el servicio y no
